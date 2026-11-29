@@ -32,7 +32,7 @@ from config import Config, RELEASE
 from presentation import changes, checkpoint_status, export_marker
 from store_schema import upgrade_store
 from race import calculate, empty, phase, token
-from race_support import is_shuffle_week
+from race_support import shuffle_week, is_shuffle_week
 from race_support import (DEFAULT_PRIZES, WEIGHTING_RULES, TEXT_LIMITS, URL_FIELDS,
                           canonical_site, clean_overrides, clean_snapshots, csv_text,
                           decimal_amount, eastern_epoch, empty_snapshots, fmt_et,
@@ -294,7 +294,9 @@ def create_app(root=None, testing=False):
                                change_review=change_review, review_token=review_token,
                                recovery_review=recovery_review, admin_receipt=receipt,
                                empire_admin=runtime.empiredrop.private_status(g.admin['site_settings']),
-                               empire_api_token=hashlib.sha256(json.dumps(g.admin.get('empiredrop_api',{}),sort_keys=True).encode()).hexdigest()[:24]), status
+                               empire_api_token=hashlib.sha256(json.dumps(g.admin.get('empiredrop_api',{}),sort_keys=True).encode()).hexdigest()[:24],
+                               shuffle_current_start=local_input(shuffle_week()[0]),
+                               shuffle_current_end=local_input(shuffle_week()[1])), status
 
     def admin_saved(message, tab, target):
         """A receipt is created only after the state commit succeeds.
@@ -402,6 +404,19 @@ def create_app(root=None, testing=False):
                       'qualified_players': len(rows)}
             status = 200
         return jsonify(result), status
+
+    @app.post('/admin/empiredrop/races')
+    @protected
+    def empire_admin_races():
+        """List the partner's RUNNING races on an explicit admin request."""
+        require_csrf()
+        if not g.superadmin:
+            abort(403)
+        try:
+            result = runtime.empiredrop.list_races()
+            return jsonify(ok=True,races=result)
+        except ProviderError as exc:
+            return jsonify(ok=False,kind=exc.kind,message=str(exc)[:220]),422
 
     @app.post('/admin/empiredrop/schedule')
     @protected

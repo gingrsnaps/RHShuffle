@@ -139,7 +139,15 @@
     id("f-end_et").value = daysAfter(id("f-start_et").value, 7);
     id("f-start_et").dispatchEvent(new Event("input", { bubbles: true }));
   });
-  id("nextRace")?.addEventListener("click", () => {
+  id("shuffleResetWeek")?.addEventListener("click", () => {
+    const button=id("shuffleResetWeek"),start=id("f-start_et"),end=id("f-end_et");
+    if(!button||!start||!end)return;
+    start.value=button.dataset.start;end.value=button.dataset.end;
+    start.dispatchEvent(new Event("input",{bubbles:true}));
+    end.dispatchEvent(new Event("input",{bubbles:true}));
+    toast("Current Tuesday 6 PM Eastern week selected. Review and save to publish.");
+  });
+    id("nextRace")?.addEventListener("click", () => {
     const start = id("f-start_et"),
       end = id("f-end_et");
     const duration = Math.max(
@@ -476,7 +484,7 @@
     site = value.site;
     offset = value.server_time * 1000 - (began + Date.now()) / 2;
     sourceAt = value.freshness.updated_at;
-    text(id("raceTitle"), site.race_title);
+    text(id("raceTitle"), "RedHunllef Wager Race");
     text(id("raceDescription"), site.race_description);
     text(id("sponsorName"), site.sponsor_name);
     text(id("poolTotal"), site.total_prize);
@@ -492,7 +500,7 @@
     );
     document
       .querySelectorAll("[data-site-text]")
-      .forEach((node) => text(node, site[node.dataset.siteText]));
+      .forEach((node) => text(node, node.dataset.siteText === "site_name" ? "RedHunllef Wager Race" : site[node.dataset.siteText]));
     document.querySelectorAll("[data-site-link]").forEach((a) => {
       const href = site[a.dataset.siteLink];
       a.hidden = !href;
@@ -615,7 +623,7 @@
       document.dispatchEvent(new CustomEvent('shuffle:update',{detail:{rows:value.rows||[],server_time:value.server_time}}));
       if (id('shuffleNext')) id('shuffleNext').textContent = value.shuffle_next_check ? 'Next check: '+date(value.shuffle_next_check) : 'Provider check queued';
       if (value.empiredrop)
-        document.dispatchEvent(new CustomEvent('empiredrop:update', { detail: {...value.empiredrop, shuffle_site: value.site} }));
+        document.dispatchEvent(new CustomEvent('empiredrop:update', { detail: {...value.empiredrop, shuffle_site: value.site, server_time: value.server_time} }));
       text(
         id("streamStatus"),
         !value.stream?.available

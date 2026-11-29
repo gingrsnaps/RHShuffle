@@ -14,7 +14,12 @@ html{scroll-behavior:smooth}body{background:radial-gradient(ellipse 82% 42% at 5
 .rank-move.up{background:rgba(33,190,115,.13);color:#52e0a1}
 .rank-move.down{background:rgba(230,65,81,.14);color:#ff8496}
 .rank-move[hidden]{display:none!important}
-#empireRaceMode{font-size:clamp(1.2rem,2.2vw,1.65rem);font-weight:800;letter-spacing:-.02em}
+#empireRaceMode{font-size:.84rem;font-weight:500;letter-spacing:0;color:#b4aebd;margin-top:.25rem}
+#empireRaceClock #empireCountdown{font-size:clamp(1.65rem,3vw,3rem);letter-spacing:-.055em;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:visible}
+#empireClockLabel{color:#ffc2cf}
+#empireFxNote{color:#d6c6c9}
+.admin-main .provider-diagnostics{background:linear-gradient(145deg,#1b151d,#211720);border-color:#47303b}
+.admin-main .provider-diagnostics .health-grid{margin-top:10px}
 #empireNext,#shuffleNext{font-variant-numeric:tabular-nums}
 #shuffleRaceClock[hidden],#empireRaceClock[hidden],#shuffleBoard[hidden],#empireBoard[hidden]{display:none!important}
 @media(max-width:740px){.site-header .header-inner{gap:12px}.site-header nav{gap:8px;flex-wrap:wrap}.site-header nav a{font-size:.83rem}.hero{padding-block:22px}.hero-links{gap:9px}.race-clock{padding:16px}.podium{gap:9px}.podium-card{padding:13px}.podium-values{gap:7px}.public-table td,.public-table th{padding:12px 9px}.provider-tabs{max-width:none}}

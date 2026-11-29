@@ -20,3 +20,8 @@
 /* Only the selected provider's race schedule is visible. */
 #shuffleRaceClock[hidden], #empireRaceClock[hidden] {display:none!important}
 #empireRaceClock .clock {font-size:clamp(1.1rem,2vw,1.5rem);white-space:normal}
+
+/* Keep the live countdown readable; the cadence label is secondary. */
+#empireRaceClock .clock{white-space:nowrap!important;font-size:clamp(1.65rem,3vw,3rem)!important;font-variant-numeric:tabular-nums;letter-spacing:-.055em}
+#empireRaceClock #empireRaceMode{font-size:.88rem!important;font-weight:500}
+@media(max-width:410px){#empireRaceClock .clock{font-size:clamp(1.32rem,5.5vw,2rem)!important}}

@@ -10,3 +10,18 @@
 .admin-main .admin-quick-actions{display:flex;flex-wrap:wrap;gap:8px;padding-block:14px}
 .admin-main .panel:focus-within{border-color:#805163}input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid #ff7086;outline-offset:2px}
 @media(max-width:650px){.admin-main .tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.admin-main .tabs a{text-align:center}.admin-main .auto-label{grid-column:1/-1}.admin-main .admin-heading form{width:100%}.admin-main .admin-heading form button{width:100%}}
+
+/* Dual-provider admin polish: clear status, focused inputs, consistent grids. */
+.admin-main .tabs{box-shadow:0 12px 28px rgba(0,0,0,.14);align-items:center}
+.admin-main .tabs a{font-weight:600;transition:background-color .16s ease,border-color .16s ease}
+.admin-main .tabs a:hover{background:rgba(221,55,83,.14)}
+.admin-main .health-card{border:1px solid #39313c;border-radius:13px;background:#1c1821;padding:15px;min-width:0;overflow-wrap:anywhere}
+.admin-main .health-card strong{font-variant-numeric:tabular-nums}
+.admin-main .form-panel>h2{letter-spacing:-.025em}
+.admin-main .notice.warning{border-radius:11px;overflow-wrap:anywhere}
+.admin-main .form-grid .field small{max-width:65ch;line-height:1.4}
+.admin-main .button-row{gap:8px;flex-wrap:wrap}
+#empireAdminRows td{font-variant-numeric:tabular-nums}
+@media(max-width:720px){.admin-main .health-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}}
+@media(max-width:420px){.admin-main .tabs a{min-width:0;font-size:.89rem;padding:10px 6px}.admin-main .button-row .button{max-width:100%}}
+@media(prefers-reduced-motion:reduce){.admin-main .tabs a{transition:none}}

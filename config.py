@@ -8,7 +8,7 @@ from pathlib import Path
 
 from race_support import DEFAULT_PRIZES, canonical_site, read_json
 
-RELEASE = "2026.11.29-schedule-corrected-monthly"
+RELEASE = "2026.11.29-empiredrop-restored-usd-countdown"
 INTERVAL = 90
 
 
@@ -51,7 +51,7 @@ class Config:
             "private_header": str(defaults.get("empiredrop_private_header", "X-Private-Key")),
             "start_param": str(defaults.get("empiredrop_start_param", "startTime")),
             "end_param": str(defaults.get("empiredrop_end_param", "endTime")),
-            "currency": str(defaults.get("empiredrop_currency", "EUR")).upper(),
+            "currency": "USD",  # Uniform presentation; original provider units remain recorded.
             "wager_divisor": str(defaults.get("empiredrop_wager_divisor", "1")),
             "code_param": str(defaults.get("empiredrop_code_param", "")),
             "code_field": str(defaults.get("empiredrop_code_field", "referralCode")),

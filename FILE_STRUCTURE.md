@@ -1,7 +1,8 @@
-# RedHunllef — Weekly Shuffle / Monthly EmpireDrop, complete file map
+# RedHunllef Wager Race — full project file map
 
 - `BUILD_MANIFEST.json`
 - `CHANGES.md`
+- `FILE_STRUCTURE.md`
 - `Procfile`
 - `README.md`
 - `START_HERE.md`

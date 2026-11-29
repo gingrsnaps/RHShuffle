@@ -22,3 +22,14 @@
 - Updated docs and removed obsolete gameplay screenshots/test assets.
 
 No live provider requests are made by unit tests. Actual affiliate-key authorization/race ownership must be verified in production.
+
+## 2026-11-29 · EmpireDrop restored + admin countdown + USD
+
+- Restored the documented deprecated EmpireDrop affiliate API for exact administrator-selected date windows, while retaining the modern slug-based endpoint for manually selected provider races. Deprecated endpoint remains a compatibility fallback and can be removed by the provider.
+- Kept independent Shuffle Tuesday-to-Tuesday and EmpireDrop 28th-to-28th monthly schedules; no Community Boss or RedPoints runtime.
+- Replaced EmpireDrop's static monthly clock label with a real days/hours/minutes/seconds countdown; updates every second without extra API calls.
+- Both tab hero titles and header branding read exactly `RedHunllef Wager Race`.
+- Always display verified wagering values as USD. EUR amounts are converted from minor units using a dated Frankfurter EUR→USD reference rate (cached up to 12 hours, with a limited 7-day outage fallback). A missing rate blocks re-labelling rather than inventing USD totals.
+- Added explicit EmpireDrop race discovery and admin diagnostics for source type, selected slug, currency provenance and status; monthly reset button and Shuffle current-week reset button (both require saving afterward).
+- Preserved saved results after failed requests, kept provider refresh baseline at 90 seconds (longer when provider cache/rate-limit requires it), and retained 45-second placement indicators.
+- Retained previously saved user/account/application data, and added mock-based API, FX, JavaScript and schedule tests.

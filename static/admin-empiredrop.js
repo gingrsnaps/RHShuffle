@@ -26,6 +26,10 @@
     });
   }
   mode?.addEventListener('change', updateSchedulePreview);
+  id('empireResetMonthly')?.addEventListener('click', () => {
+    if (mode) { mode.value='monthly'; mode.dispatchEvent(new Event('change',{bubbles:true})); }
+    updateSchedulePreview();
+  });
   updateSchedulePreview();
   const fmt = t => t ? new Intl.DateTimeFormat('en-US', {timeZone:'America/New_York', dateStyle:'medium', timeStyle:'short'}).format(new Date(t*1000)) + ' ET' : 'Not yet verified';
   const render = data => {
@@ -45,6 +49,10 @@
     id('empireError').hidden = !data.error;
     id('empireError').textContent = data.error || '';
     const provider = data.provider_race || {};
+    if (id('empireSourceMode')) id('empireSourceMode').textContent =
+      provider.source_mode === 'legacy_date_range' ? 'Legacy affiliate date-range feed' :
+      provider.source_mode === 'partner_race' ? 'Modern partner race' : 'Awaiting first connection';
+    if (id('empireCurrencyNote')) id('empireCurrencyNote').textContent = data.fx_note || 'USD totals pending validation';
     if (id('empireOfficialSlug')) id('empireOfficialSlug').textContent = provider.race_slug || data.configuration?.race_slug || 'Auto-discovery';
     if (id('empireOfficialWindow')) id('empireOfficialWindow').textContent = provider.provider_start_et ? provider.provider_start_et + ' → ' + provider.provider_end_et : 'No matched provider race yet';
     if (id('empireCacheDuration')) id('empireCacheDuration').textContent = String(provider.cache_duration || data.effective_interval || 90) + ' seconds';
@@ -79,6 +87,32 @@
     } catch { if (!expired) id('empireAdminStatus').textContent = 'Status request failed; last known results may be stale.'; }
     finally { pending = false; }
   }
+  const discover = id('empireDiscoverRaces');
+  discover?.addEventListener('click', async () => {
+    discover.disabled = true;
+    const out=id('empireRacesResult'),picker=id('empireRacePicker'),wrap=id('empireRacePickerWrap');
+    if(out)out.textContent='Retrieving running EmpireDrop races…';
+    try {
+      const response=await fetch('/admin/empiredrop/races', {method:'POST',credentials:'same-origin',cache:'no-store',
+        headers:{'X-CSRF-Token':discover.dataset.csrf,'Accept':'application/json'}});
+      const body=await response.json();
+      if(!response.ok)throw Error(body.message||'Provider discovery unsuccessful');
+      if(picker) {
+        picker.replaceChildren(new Option('Select a running race',''));
+        for(const item of (body.races||[])) {
+          const label=String(item.name||item.slug)+' · '+String(item.currency||'')+' · '+String(item.start_date||'').slice(0,10);
+          picker.add(new Option(label,item.slug));
+        }
+      }
+      if(wrap)wrap.hidden=!body.races?.length;
+      if(out)out.textContent=(body.races?.length||0)+' running races found. Choose a race to fill the slug, then save.';
+    } catch(error){if(out)out.textContent=String(error?.message||'Could not list races').slice(0,220);}
+    finally{discover.disabled=false;}
+  });
+  id('empireRacePicker')?.addEventListener('change',event=>{
+    const slug=id('empire-race-slug');
+    if(slug){slug.value=event.target.value;slug.dispatchEvent(new Event('input',{bubbles:true}));}
+  });
   const test = id('testEmpireConnection');
   if (test) test.addEventListener('click', async () => {
     test.disabled = true;

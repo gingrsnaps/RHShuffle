@@ -13,4 +13,6 @@ Based on `docs/empiredrop-openapi.yaml`, the original user-supplied official v2.
 * The referral code `red` is the affiliate signup link; this API is scoped by partner credentials, not an invented `referralCode` per-row field.
 * API payload is validated and normalized using only a full race snapshot; failures preserve the previous confirmed snapshot.
 
-The deprecated `/api/v1/race/affiliates/{publicKey}` endpoint is not used.
+The documented deprecated `/api/v1/race/affiliates/{publicKey}` endpoint IS supported as the default compatibility path when no slug is saved. It takes the explicitly saved UTC `start_timestamp`/`end_timestamp` and authenticates with `X-Private-Key` while the public key is in the path. This restores independently selectable monthly dates; the endpoint may later be retired by EmpireDrop. Switching to the modern slug API requires a selected matching race.
+
+**USD display:** race amounts reported as EUR are converted using a dated EUR→USD reference rate provided by `https://api.frankfurter.dev/v2/rate/eur/usd`. The backend caches rates, records the original currency and reference rate, and never treats EUR as USD without conversion. Both public and private leaderboards display USD. No affiliate credentials go to Frankfurter.

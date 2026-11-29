@@ -52,6 +52,24 @@ test('EmpireDrop uses a monthly admin schedule and publishes its saved dates',()
  assert.match(html,/empireSavedMode/);
  assert.match(publicPage,/empireRaceWindow/);
  assert.match(controller,/data\.schedule\.start_et/);
- assert.match(publicController,/board\.schedule\.mode === 'monthly'/);
+ assert.match(publicController,/schedule\?\.mode==='monthly'/);
  assert.doesNotMatch(html,/Auto-repeat Tuesday 6 PM Eastern/);
+});
+
+test('EmpireDrop renders a real second-by-second clock and both provider headers match',()=>{
+ const html=read('templates/index.html');
+ const source=read('static/empiredrop.js');
+ assert.match(html,/id="empireCountdown"/);
+ assert.match(html,/id="empireClockLabel"/);
+ assert.match(html,/id="raceTitle">RedHunllef Wager Race/);
+ assert.match(source,/function renderCountdown\(\)/);
+ assert.match(source,/window\.setInterval/);
+ assert.match(source,/1000/);
+ assert.match(source,/setText\('raceTitle', 'RedHunllef Wager Race'\)/);
+});
+test('admin has separate reset buttons and modern/legacy race choice',()=>{
+ assert.match(read('templates/admin_empiredrop.html'),/empireResetMonthly/);
+ assert.match(read('templates/admin_race.html'),/shuffleResetWeek/);
+ assert.match(read('templates/admin_empiredrop.html'),/api\/v1\/race\/affiliates/);
+ assert.match(read('wager_backend.py'),/admin\/empiredrop\/races/);
 });

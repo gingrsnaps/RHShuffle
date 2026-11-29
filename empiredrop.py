@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import copy
 from datetime import datetime, timedelta
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import hashlib
 import json
 import logging
@@ -51,6 +51,10 @@ EDITABLE = frozenset(DEFAULTS)
 FIELD = re.compile(r'^[a-zA-Z][a-zA-Z0-9_-]{0,49}$')
 SLUG = re.compile(r'^[a-z0-9][a-z0-9-]{0,127}$')
 API_ROOT = 'https://api.empiredrop.com/api/v1/affiliate-partner/races'
+LEGACY_ROOT = 'https://api.empiredrop.com/api/v1/race/affiliates/'
+FX_URL = 'https://api.frankfurter.dev/v2/rate/eur/usd'
+FX_TTL = 12*3600
+FX_MAX_AGE = 7*86400
 HEADER = re.compile(r'^[a-zA-Z][a-zA-Z0-9-]{0,49}$')
 
 
@@ -270,6 +274,7 @@ class EmpireDropBoard:
         self.lock, self.stop_event, self.wakeup = threading.RLock(), threading.Event(), threading.Event()
         self.thread, self.interval = None, 90
         self.saved = store.live('empiredrop') or {}
+        self.fx_cache = {k:self.saved.get(k) for k in ('fx_rate','fx_date','fx_checked_at') if self.saved.get(k) is not None}
         self.last_manual, self.queued_at, self.checking, self.next_check = 0.0, 0, False, 0
 
     def _settings(self):
@@ -288,35 +293,145 @@ class EmpireDropBoard:
                 'X-Public-Key': keys['empiredrop_public_key'],
                 'X-Private-Key': keys['empiredrop_private_key']}
 
-    def _request(self, url):
-        # Authenticated requests can only target the two literal paths defined in
-        # the supplied OpenAPI document. Never follow redirects with both keys.
-        if url != API_ROOT and not (url.startswith(API_ROOT + '/') and
-                SLUG.fullmatch(url[len(API_ROOT)+1:])):
-            raise ProviderError('Unsupported EmpireDrop API path.', kind='configuration')
+    def _request(self, url, *, params=None, legacy=False):
+        """Send only documented requests to the literal EmpireDrop HTTPS API.
+
+        Legacy partner windows use the public identifier in the URL, plus the
+        private key header. New races use BOTH key headers. Never redirect.
+        """
+        keys = self.config.credentials
+        if legacy:
+            public = keys.get('empiredrop_public_key','')
+            if not public or not re.fullmatch(r'[A-Za-z0-9_-]{10,160}', public):
+                raise ProviderError('EmpireDrop public API key is missing or invalid.', kind='configuration')
+            if url != LEGACY_ROOT + public:
+                raise ProviderError('Unsupported legacy EmpireDrop API path.', kind='configuration')
+            if not keys.get('empiredrop_private_key'):
+                raise ProviderError('EmpireDrop private API key is missing.', kind='configuration')
+            headers = {'Accept':'application/json', 'User-Agent':'RedHunllef-EmpireDrop/4.0',
+                       'X-Private-Key':keys['empiredrop_private_key']}
+            if not isinstance(params, dict) or set(params) != {'start_timestamp','end_timestamp'}:
+                raise ProviderError('Legacy date-range parameters were not provided.',kind='configuration')
+        else:
+            if url != API_ROOT and not (url.startswith(API_ROOT + '/') and SLUG.fullmatch(url[len(API_ROOT)+1:])):
+                raise ProviderError('Unsupported EmpireDrop API path.',kind='configuration')
+            headers = self._auth_headers()
+            if params:
+                raise ProviderError('The new partner API does not accept arbitrary race dates.',kind='configuration')
         try:
-            with requests.get(url, headers=self._auth_headers(), timeout=(5, 20),
+            with requests.get(url, params=params, headers=headers, timeout=(5,20),
                               allow_redirects=False, stream=True) as response:
-                status = response.status_code
+                status=response.status_code
                 if status == 429:
-                    raise ProviderError('EmpireDrop API rate limit (HTTP 429); retry later.', kind='rate_limit', status=status)
-                if status in (401, 403):
-                    raise ProviderError('EmpireDrop rejected the partner API credentials or server IP (HTTP ' + str(status) + ').', kind='access', status=status)
-                if status == 404:
-                    raise ProviderError('EmpireDrop race slug not found or not owned by this partner (HTTP 404).', kind='not_found', status=status)
+                    raise ProviderError('EmpireDrop rate limit (HTTP 429); delaying retry.',kind='rate_limit',status=status)
+                if status in (401,403):
+                    raise ProviderError('EmpireDrop rejected API credentials or permitted server IP (HTTP '+str(status)+').',kind='access',status=status)
+                if status in (404,410):
+                    raise ProviderError('Requested EmpireDrop endpoint or race is unavailable (HTTP '+str(status)+').',kind='not_found',status=status)
                 if status != 200:
-                    raise ProviderError('EmpireDrop API returned HTTP ' + str(status), kind='http', status=status)
-                body = bytearray()
+                    raise ProviderError('EmpireDrop returned HTTP '+str(status)+'.',kind='http',status=status)
+                raw=bytearray()
                 for chunk in response.iter_content(65536):
-                    body.extend(chunk)
-                    if len(body) > 4*1024*1024:
-                        raise ProviderError('EmpireDrop API response exceeded 4 MB.', kind='format')
+                    raw.extend(chunk)
+                    if len(raw)>4*1024*1024:
+                        raise ProviderError('EmpireDrop response exceeded 4 MB.',kind='format')
                 try:
-                    return json.loads(body)
-                except (ValueError, UnicodeError, TypeError):
-                    raise ProviderError('EmpireDrop API returned invalid JSON.', kind='format') from None
+                    return json.loads(raw)
+                except (ValueError,UnicodeError,TypeError):
+                    raise ProviderError('EmpireDrop returned invalid JSON.',kind='format') from None
         except requests.RequestException:
-            raise ProviderError('EmpireDrop API connection failed (no saved result was replaced).', kind='connection') from None
+            raise ProviderError('EmpireDrop could not be reached; last confirmed standings retained.',kind='connection') from None
+
+    def _usd_rate(self):
+        """Get a reference FX rate once per 12h; reuse recent saved rate on outage.
+
+        Only the fixed Frankfurter endpoint is called (without EmpireDrop keys).
+        Never label an EUR amount USD without an actual exchange rate.
+        """
+        now=int(time.time())
+        old=self.fx_cache
+        def usable(max_age):
+            try:
+                rate=Decimal(str(old['fx_rate']))
+                return rate.is_finite() and 0 < rate < 100 and 0 <= now-int(old['fx_checked_at'])<=max_age
+            except (KeyError,ValueError,TypeError,InvalidOperation): return False
+        if usable(FX_TTL):
+            return Decimal(str(old['fx_rate'])),old['fx_date'],int(old['fx_checked_at'])
+        try:
+            response=requests.get(FX_URL,timeout=(4,8),allow_redirects=False,headers={'Accept':'application/json'})
+            if response.status_code!=200: raise ValueError('reference service unavailable')
+            payload=response.json()
+            if not isinstance(payload,dict) or str(payload.get('base','')).upper()!='EUR' or str(payload.get('quote','')).upper()!='USD':
+                raise ValueError('unexpected exchange rate pair')
+            rate=Decimal(str(payload.get('rate')))
+            asof=str(payload.get('date',''))
+            if not rate.is_finite() or not Decimal('0.2') < rate < Decimal('5') or not re.fullmatch(r'\d{4}-\d{2}-\d{2}',asof):
+                raise ValueError('invalid exchange rate')
+            self.fx_cache={'fx_rate':str(rate),'fx_date':asof,'fx_checked_at':now}
+            return rate,asof,now
+        except (requests.RequestException,ValueError,TypeError,InvalidOperation):
+            if usable(FX_MAX_AGE):
+                return Decimal(str(old['fx_rate'])),old['fx_date'],int(old['fx_checked_at'])
+            raise ProviderError('USD conversion rate is unavailable; awaiting verified EUR→USD rate.',kind='currency') from None
+
+    def _as_usd(self, rows, metadata):
+        """Convert documented minor-unit totals to USD without changing rank."""
+        original=metadata.get('currency')
+        if original not in ('USD','EUR'):
+            raise ProviderError('Unsupported EmpireDrop provider currency.',kind='currency')
+        rate,asof,checked=(Decimal(1),'',int(time.time())) if original=='USD' else self._usd_rate()
+        result=[]
+        for item in rows:
+            cents=item.get('native_minor')
+            if type(cents) is not int or cents<0:
+                raise ProviderError('EmpireDrop returned an unsupported amount.',kind='format')
+            amount=(Decimal(cents)*rate/100).quantize(Decimal('0.01'),rounding=ROUND_HALF_UP)
+            result.append({**item,'wager':'$'+format(amount,',.2f')})
+        metadata={**metadata,'currency':'USD','source_currency':original,
+                  'fx_rate':str(rate),'fx_date':asof,'fx_checked_at':checked,
+                  'fx_note':('Native USD amounts' if original=='USD' else
+                             'EUR→USD reference rate '+str(rate)+' · '+asof+' · Frankfurter')}
+        return result,metadata
+
+    def _legacy_details(self,site):
+        """Deprecated but documented API: exact arbitrary time-range leaderboard.
+
+        This is the compatibility behavior used before races gained slugs. It
+        allows independent admin dates without pretending a race's own window
+        matches those dates; clearly identify the source as legacy.
+        """
+        public=self.config.credentials.get('empiredrop_public_key','')
+        payload=self._request(LEGACY_ROOT+public, legacy=True,
+                              params={'start_timestamp':site['start_time'],'end_timestamp':site['end_time']})
+        if not isinstance(payload,dict) or not isinstance(payload.get('ranking'),list):
+            raise ProviderError('Legacy EmpireDrop response is missing ranking[].',kind='format')
+        ranked=payload['ranking']
+        if len(ranked)>MAX_ROWS:
+            raise ProviderError('EmpireDrop ranking is too large.',kind='format')
+        rows=[]; seen=set(); origin=None
+        for item in ranked:
+            if not isinstance(item,dict) or not isinstance(item.get('user'),dict):
+                raise ProviderError('Legacy EmpireDrop record is invalid.',kind='format')
+            user=item['user']; uid=user.get('hash_id'); name=user.get('name')
+            rank,total,unit=item.get('rank'),item.get('total'),str(item.get('currency','')).upper()
+            if (not isinstance(uid,str) or not uid or uid in seen or len(uid)>160 or
+                not isinstance(name,str) or not name.strip() or len(name)>128 or
+                type(rank) is not int or rank<1 or type(total) is not int or total<0 or
+                unit not in ('EUR','USD')):
+                raise ProviderError('Legacy EmpireDrop record has invalid rank, total, identity or currency.',kind='format')
+            if origin is None: origin=unit
+            if unit != origin: raise ProviderError('Mixed currencies in EmpireDrop legacy ranking.',kind='format')
+            seen.add(uid)
+            rows.append(dict(source_rank=rank,username=name.strip(),provider_id=uid,native_minor=total))
+        rows.sort(key=lambda x:(x['source_rank'],x['username'].casefold()))
+        for i,row in enumerate(rows,1): row['rank']=i
+        cache=payload.get('cache_duration',90)
+        cache=max(90,min(3600,cache)) if type(cache) is int else 90
+        metadata=dict(currency=origin or 'USD',source_mode='legacy_date_range',
+                      race_slug='',provider_name='Affiliate date-range leaderboard',
+                      provider_start_et=fmt_et(site['start_time']),provider_end_et=fmt_et(site['end_time']),
+                      provider_active=True,provider_rows_limit=len(rows),cache_duration=cache)
+        return self._as_usd(rows[:15],metadata)
 
     def list_races(self):
         """Read currently running partner races; never returns rankings or keys."""
@@ -376,7 +491,7 @@ class EmpireDropBoard:
             seen_ids.add(identity)
             value = Decimal(total) / 100  # Contract: currency amounts are MINOR units.
             rows.append(dict(source_rank=rank, username=name.strip(), provider_id=identity,
-                             wager=symbol + format(value, ',.2f')))
+                             wager=symbol + format(value, ',.2f'),native_minor=total))
         rows.sort(key=lambda item:(item['source_rank'],item['username'].casefold()))
         # Tied provider players share rank; render each in its own visual slot
         # without losing players in a Map keyed by the provider rank.
@@ -389,31 +504,38 @@ class EmpireDropBoard:
                        provider_end_et=fmt_et(cls._epoch(race['end_date'])),
                        currency=currency, cache_duration=cache,
                        provider_active=race.get('is_active',True),
-                       provider_rows_limit=race.get('ranks_limit',0))
+                       provider_rows_limit=race.get('ranks_limit',0),source_mode='partner_race')
         return rows[:15], details
 
     def fetch_details(self, site):
-        options = self._settings()
-        slug = options.get('race_slug','')
+        """Explicit slug -> modern API; no slug -> documented arbitrary-range API.
+
+        The modern API is preferred once the admin selects a matching race slug;
+        legacy preserves older code-red leaderboards and customizable dates.
+        """
+        options=self._settings()
+        slug=options.get('race_slug','')
         if not slug:
-            saved = self._visible(site)
-            slug = saved.get('race_slug','')
-        if not slug:
-            # List only currently running races; their ranking is NOT included.
-            # Auto-select solely when exactly one official race matches date+type.
-            candidates = [race for race in self.list_races()
-                          if race.get('type')=='WAGER' and race.get('engine')=='RANKING'
-                          and self._dates_match(race, site)]
-            if len(candidates)!=1:
-                raise ProviderError('Could not uniquely identify a running WAGER/RANKING race matching EmpireDrop dates. Enter its official race slug in Admin (or check the dashboard).', kind='configuration')
-            slug = candidates[0]['slug']
+            try:
+                return self._legacy_details(site)
+            except ProviderError as first:
+                if first.kind not in ('not_found','http'):
+                    raise
+                # Legacy is deprecated. If retired, discover exactly one active
+                # matching race through the new API instead of fabricating data.
+                candidates=[race for race in self.list_races()
+                            if race.get('type')=='WAGER' and race.get('engine')=='RANKING'
+                            and self._dates_match(race,site)]
+                if len(candidates)!=1:
+                    raise ProviderError('Legacy affiliate period endpoint is unavailable. Set an official race slug in the EmpireDrop admin panel.',kind='configuration') from None
+                slug=candidates[0]['slug']
         if not SLUG.fullmatch(slug):
-            raise ProviderError('EmpireDrop race slug contains invalid characters.', kind='configuration')
-        payload = self._request(API_ROOT + '/' + slug)
-        rows, metadata = self._parse_detail(payload, site)
-        if metadata['race_slug'] != slug:
-            raise ProviderError('EmpireDrop returned an unexpected race slug.', kind='format')
-        return rows, metadata
+            raise ProviderError('EmpireDrop race slug contains invalid characters.',kind='configuration')
+        payload=self._request(API_ROOT+'/'+slug)
+        rows,metadata=self._parse_detail(payload,site)
+        if metadata['race_slug']!=slug:
+            raise ProviderError('EmpireDrop returned an unexpected race slug.',kind='format')
+        return self._as_usd(rows,metadata)
 
     def fetch(self, site):
         """Compatibility for manual connection checks (does not save rankings)."""
@@ -464,6 +586,14 @@ class EmpireDropBoard:
             value = copy.deepcopy(self.saved)
         if value.get('scope') != scope_id(site):
             value = {'rows':[], 'updated_at':0, 'attempt_at':0, 'error':'', 'error_kind':''}
+        # An older release may have cached EUR-formatted totals. Never label
+        # those as USD after upgrading. Retain the original saved JSON intact
+        # and wait for a verified USD re-fetch/conversion.
+        if any(not isinstance(row,dict) or not str(row.get('wager','')).startswith('$')
+               for row in value.get('rows', [])):
+            value = {**value,'rows':[],
+                     'error':'Saved values are in an older currency format; refresh to verify USD totals.',
+                     'error_kind':'currency_migration'}
         return value
 
     def public(self, unused_shuffle_site=None):
@@ -480,8 +610,10 @@ class EmpireDropBoard:
                          'source_rank':r.get('source_rank',r['rank'])}
                         for r in rows],
                 'label':label[:260], 'updated_at':saved.get('updated_at',0),
-                'currency':saved.get('currency', self._settings()['currency']), 'referral_url':REFERRAL_URL,
-                'provider_race':{k:saved.get(k) for k in ('race_slug','provider_name','provider_start_et','provider_end_et','cache_duration','provider_rows_limit')},
+                'currency':'USD', 'source_currency':saved.get('source_currency',''),
+                'fx_note':saved.get('fx_note','USD · waiting for verified data'),
+                'referral_url':REFERRAL_URL,
+                'provider_race':{k:saved.get(k) for k in ('race_slug','provider_name','provider_start_et','provider_end_et','cache_duration','provider_rows_limit','source_mode','source_currency','fx_date','fx_rate')},
                 'schedule':{k:site[k] for k in ('start_time','end_time','start_et','end_et','mode')},
                 'code':CODE, 'next_check':self.next_check}
 

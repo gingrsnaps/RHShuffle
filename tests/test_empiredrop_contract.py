@@ -1,5 +1,7 @@
 """Isolated synthetic tests. No live EmpireDrop requests or real credentials."""
 import copy
+from decimal import Decimal
+import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
 import json
@@ -99,26 +101,37 @@ class EmpireDropTests(unittest.TestCase):
     def test_hidden_keys_in_public(self):
         store=FakeStore();board=EmpireDropBoard(FakeConfig(),store)
         with board.lock:
-            board.saved=dict(scope=scope_id(schedule(store._admin)),rows=[{'rank':1,'username':'SampleRed','wager':'€42.00'}],updated_at=1)
+            board.saved=dict(scope=scope_id(schedule(store._admin)),rows=[{'rank':1,'username':'SampleRed','wager':'$42.00'}],updated_at=1)
         public=board.public()
         self.assertEqual(public['rows'][0]['username'],'Sa******')
         self.assertEqual(len(public['rows'][0]['id']),16)
         self.assertNotIn('synthetic-private',json.dumps(public))
+    def test_older_euro_snapshot_is_not_mislabelled_as_usd(self):
+        store=FakeStore();board=EmpireDropBoard(FakeConfig(),store)
+        with board.lock:
+            board.saved=dict(scope=scope_id(schedule(store._admin)),
+                rows=[{'rank':1,'username':'SampleRed','wager':'€42.00'}],updated_at=1)
+        result=board.public()
+        self.assertEqual(result['rows'],[])
+        self.assertIn('older currency',result['label'])
     def test_failed_connection_keeps_previous(self):
         store=FakeStore();board=EmpireDropBoard(FakeConfig(),store)
-        state=dict(scope=scope_id(schedule(store._admin)),rows=[{'rank':1,'username':'SampleRed','wager':'€42.00'}],updated_at=1)
+        state=dict(scope=scope_id(schedule(store._admin)),rows=[{'rank':1,'username':'SampleRed','wager':'$42.00'}],updated_at=1)
         store.saved['empiredrop']=copy.deepcopy(state)
         board.saved=copy.deepcopy(state)
-        board.check() # No verified endpoint: must not call external hosts.
+        with patch.object(board,'_request',side_effect=ProviderError('Synthetic connection failed',kind='connection')):
+            board.check()
         self.assertEqual(board.saved['rows'],state['rows'])
         self.assertEqual(board.saved['updated_at'],1)
         self.assertIn('connection failed',board.saved['error'])
     def test_fetch_requests_official_partner_path(self):
-        from empiredrop import API_ROOT
+        from empiredrop import LEGACY_ROOT
         board=EmpireDropBoard(FakeConfig(),FakeStore())
+        period=schedule({})
         with patch.object(board,'_request',side_effect=ProviderError('fake network disabled',kind='connection')) as request:
-            with self.assertRaises(ProviderError):board.fetch(schedule({}))
-        request.assert_called_once_with(API_ROOT)
+            with self.assertRaises(ProviderError):board.fetch(period)
+        request.assert_called_once_with(LEGACY_ROOT+'synthetic-public',legacy=True,
+                                        params={'start_timestamp':period['start_time'], 'end_timestamp':period['end_time']})
     def test_provider_page_envelope(self):
         self.assertEqual(len(extract_page({'data':{'rows':[{'username':'A'}]}})[0]),1)
     def test_no_live_key_output(self):
@@ -135,6 +148,8 @@ class OfficialPartnerAPIContractTests(unittest.TestCase):
         self.store=FakeStore();self.config=FakeConfig()
         self.config.empiredrop={**DEFAULTS,'race_slug':'november-wager-race-2026'}
         self.board=EmpireDropBoard(self.config,self.store)
+        fx=patch.object(self.board,'_usd_rate',return_value=(Decimal('1.10'),'2026-11-27',1795740000))
+        fx.start();self.addCleanup(fx.stop)
         self.site=schedule(self.store._admin)
         def iso(epoch):
             return datetime.fromtimestamp(epoch,ZoneInfo('UTC')).isoformat().replace('+00:00','Z')
@@ -149,17 +164,20 @@ class OfficialPartnerAPIContractTests(unittest.TestCase):
     def test_list_and_detail_official_payloads(self):
         from empiredrop import API_ROOT
         self.config.empiredrop={**DEFAULTS,'race_slug':''}
-        def reply(url):
+        def reply(url,**kwargs):
+            if kwargs.get('legacy'):
+                raise ProviderError('Legacy endpoint retired',kind='not_found')
             if url==API_ROOT:
                 return {'races':[self.race]}
             self.assertEqual(url,API_ROOT+'/'+self.race['slug'])
             return {'race':self.race,'ranking':self.entries}
         with patch.object(self.board,'_request',side_effect=reply) as req:
             rows,meta=self.board.fetch_details(self.site)
-        self.assertEqual(req.call_count,2)
-        self.assertEqual(rows[0]['wager'],'€123.45')
-        self.assertEqual(rows[1]['wager'],'€4.00')
+        self.assertEqual(req.call_count,3)
+        self.assertEqual(rows[0]['wager'],'$135.80')
+        self.assertEqual(rows[1]['wager'],'$4.40')
         self.assertEqual(rows[0]['provider_id'],'player-01')
+        self.assertEqual(meta['currency'],'USD')
         self.assertEqual(meta['cache_duration'],300)
     def test_explicit_slug_skips_running_races_listing(self):
         from empiredrop import API_ROOT
@@ -208,8 +226,9 @@ class OfficialPartnerAPIContractTests(unittest.TestCase):
         self.assertTrue(self.board.saved['error'])
     def test_ambiguous_discovery_never_chooses_random_slug(self):
         self.config.empiredrop={**DEFAULTS,'race_slug':''}
-        with patch.object(self.board,'list_races',return_value=[self.race,{**self.race,'slug':'alternate-race'}]):
-            with self.assertRaises(ProviderError):self.board.fetch_details(self.site)
+        with patch.object(self.board,'_request',side_effect=ProviderError('Legacy endpoint retired',kind='not_found')):
+            with patch.object(self.board,'list_races',return_value=[self.race,{**self.race,'slug':'alternate-race'}]):
+                with self.assertRaises(ProviderError):self.board.fetch_details(self.site)
     def test_headers_and_no_redirects(self):
         from empiredrop import API_ROOT
         class FakeResponse:
@@ -229,6 +248,86 @@ class OfficialPartnerAPIContractTests(unittest.TestCase):
         with patch.object(self.board,'_request',return_value={'race':{**self.race,'is_active':False},'ranking':[]}):self.board.check()
         self.assertEqual(old,self.board.saved['rows'])
         self.assertEqual(self.board.saved['error_kind'],'closed')
+    def test_legacy_exact_date_window_and_usd_conversion(self):
+        from empiredrop import LEGACY_ROOT
+        self.config.empiredrop={**DEFAULTS,'race_slug':''}
+        data={'cache_duration':120,'ranking':[
+            {'rank':1,'total':12345,'currency':'EUR','active':True,
+             'user':{'hash_id':'empire-a','name':'First****'}},
+            {'rank':2,'total':400,'currency':'EUR','active':True,
+             'user':{'hash_id':'empire-b','name':'Second****'}}]}
+        with patch.object(self.board,'_request',return_value=data) as request:
+            rows,details=self.board.fetch_details(self.site)
+        request.assert_called_once_with(LEGACY_ROOT+'synthetic-public',legacy=True,
+            params={'start_timestamp':self.site['start_time'],'end_timestamp':self.site['end_time']})
+        self.assertEqual([r['wager'] for r in rows],['$135.80','$4.40'])
+        self.assertEqual(details['source_mode'],'legacy_date_range')
+        self.assertEqual(details['cache_duration'],120)
+        self.assertEqual(details['source_currency'],'EUR')
+        self.assertEqual(details['currency'],'USD')
+
+    def test_usd_native_amount_is_not_converted_twice(self):
+        self.config.empiredrop={**DEFAULTS,'race_slug':''}
+        with patch.object(self.board,'_request',return_value={'ranking':[
+            {'rank':1,'total':12455,'currency':'USD','user':{'hash_id':'a','name':'A'}}]}) as request:
+            with patch.object(self.board,'_usd_rate',side_effect=AssertionError('USD must not need FX')):
+                rows,details=self.board.fetch_details(self.site)
+        self.assertEqual(rows[0]['wager'],'$124.55')
+        self.assertEqual(details['source_currency'],'USD')
+
+    def test_legacy_bad_currency_never_published(self):
+        self.config.empiredrop={**DEFAULTS,'race_slug':''}
+        with patch.object(self.board,'_request',return_value={'ranking':[
+             {'rank':1,'total':100,'currency':'GBP','user':{'hash_id':'a','name':'A'}}]}):
+            with self.assertRaises(ProviderError): self.board.fetch_details(self.site)
+
+    def test_reference_currency_without_rate_does_not_relabel_euros(self):
+        self.config.empiredrop={**DEFAULTS,'race_slug':''}
+        with patch.object(self.board,'_request',return_value={'ranking':[
+            {'rank':1,'total':100,'currency':'EUR','user':{'hash_id':'a','name':'A'}}]}):
+            with patch.object(self.board,'_usd_rate',side_effect=ProviderError('no rate',kind='currency')):
+                with self.assertRaises(ProviderError):self.board.fetch_details(self.site)
+
     def test_anonymous_provider_names_are_not_falsely_unmasked(self):
         with patch.object(self.board,'_request',return_value={'race':self.race,'ranking':self.entries}):self.board.check()
         self.assertEqual(self.board.private_status()['rows'][0]['username'],'Al******')
+
+class CompatibilityAndCurrencyTests(unittest.TestCase):
+    """No live network calls: older date-window API and USD FX cache checks."""
+    def setUp(self):
+        self.board=EmpireDropBoard(FakeConfig(),FakeStore())
+    def test_legacy_http_uses_private_header_and_exact_timestamps(self):
+        from empiredrop import LEGACY_ROOT
+        class Response:
+            status_code=200
+            def __enter__(self): return self
+            def __exit__(self,*args): return False
+            def iter_content(self,size): yield b'{"ranking":[]}'
+        site=schedule({})
+        with patch('empiredrop.requests.get',return_value=Response()) as get:
+            value=self.board._request(LEGACY_ROOT+'synthetic-public',legacy=True,
+                    params={'start_timestamp':site['start_time'],'end_timestamp':site['end_time']})
+        self.assertEqual(value,{'ranking':[]})
+        options=get.call_args.kwargs
+        self.assertEqual(set(options['headers'])&{'X-Public-Key','X-Private-Key'},{'X-Private-Key'})
+        self.assertFalse(options['allow_redirects'])
+        self.assertEqual(options['params']['start_timestamp'],site['start_time'])
+        self.assertEqual(options['params']['end_timestamp'],site['end_time'])
+    def test_fx_reference_is_cached_and_never_guessed(self):
+        class Response:
+            status_code=200
+            def json(self): return dict(base='EUR',quote='USD',rate=1.13,date='2026-11-27')
+        with patch('empiredrop.requests.get',return_value=Response()) as request:
+            result=self.board._usd_rate()
+            again=self.board._usd_rate()
+        self.assertEqual(result[0],Decimal('1.13'))
+        self.assertEqual(again,result)
+        self.assertEqual(request.call_count,1)
+        with patch('empiredrop.requests.get',side_effect=ValueError('offline')):
+            self.board.fx_cache['fx_checked_at']=int(time.time())-13*3600
+            cached=self.board._usd_rate()
+        self.assertEqual(cached[0],Decimal('1.13'))
+    def test_no_fx_rate_is_not_dollar_labelled(self):
+        with patch('empiredrop.requests.get',side_effect=ValueError('offline')):
+            with self.assertRaises(ProviderError) as error:self.board._usd_rate()
+        self.assertEqual(error.exception.kind,'currency')
