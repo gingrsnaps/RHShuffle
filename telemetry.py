@@ -81,16 +81,20 @@ def health_view(runtime, measurements, status):
         state = 'warning' if error or stalled or delayed or not last else 'good'
         detail = ('Automatic worker stopped; check runtime logs.' if stalled else
                   'The provider has not confirmed a recent update. Saved data stays visible.' if state == 'warning' else
-                  'Automatic checks run every 60 seconds; values may remain unchanged.')
+                  'Automatic checks run on the provider cadence; values may remain unchanged.')
         cards.append(dict(key=key, label=label, state=state,
                           status='Needs attention' if state == 'warning' else 'Connected', detail=detail,
                           last_success=last, last_check=job.get('attempt_at', 0),
                           last_change=job.get('changed_at', 0), next_check=job.get('next_check', 0),
                           action='/admin?tab=settings#diagnostics'))
-    cards.append(dict(key='games', label='Games', state='good' if probe['ok'] else 'error',
-                      status='Ready to save play' if probe['ok'] else 'Saving unavailable',
-                      detail='Results are acknowledged after their save completes. Retry receipts prevent duplicate bets.',
-                      last_success=storage['last_write'], action='/admin/gaming'))
+    # Third provider has an independent worker and last verified timestamp.
+    empire = runtime.empiredrop.private_status()
+    empire_ok = bool(empire.get('updated_at')) and not empire.get('error')
+    cards.append(dict(key='empiredrop', label='EmpireDrop', state='good' if empire_ok else 'warning',
+                      status='Connected' if empire_ok else 'Awaiting verified data',
+                      detail='Independent affiliate wager source; previous confirmed results remain on failures.',
+                      last_success=empire.get('updated_at',0), last_check=empire.get('attempt_at',0),
+                      action='/admin?tab=empiredrop'))
     cards.append(dict(key='storage', label='Saved data', state='good' if probe['ok'] else 'error',
                       status='Readable and writable' if probe['ok'] else 'Needs attention',
                       detail=probe['message'], last_success=probe['checked_at'], action='/admin?tab=settings#recovery'))

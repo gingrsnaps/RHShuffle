@@ -1922,10 +1922,7 @@ details[open] > summary .expand-icon {
 .saved-receipt {
   scroll-margin-top: 170px;
 }
-.boss-settings-grid .boss-setting {
-  border-color: var(--line);
-  background: var(--panel);
-}
+
 @media (max-width: 900px) {
   .hero {
     gap: 18px;

@@ -1,68 +1,92 @@
-/* Private EmpireDrop status only. No Shuffle request or credential handling.
- * Polling replaces only this panel. On session expiry it removes private names.
- */
+/* Protected EmpireDrop-only admin panel. No raw keys are transmitted to the browser. */
 (() => {
   'use strict';
-  const root = document.getElementById('empireAdminTitle');
-  if (!root) return;
-  const status = document.getElementById('empireAdminStatus');
-  const tbody = document.getElementById('empireAdminRows');
-  const check = document.getElementById('empireAdminLastCheck');
-  if (!status || !tbody || !check) return;
-  let pending = false;
-  const fmt = unix => unix ? new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/New_York', dateStyle: 'medium', timeStyle: 'short',
-  }).format(new Date(unix * 1000)) + ' ET' : 'No verified update';
-
-  function clearPrivate(message) {
-    tbody.replaceChildren();
-    status.textContent = message;
+  if (!document.getElementById('empireAdminTitle')) return;
+  const id = x => document.getElementById(x);
+  let pending = false, expired = false;
+  const mode = id('empireMode');
+  const start = id('empireStart');
+  const end = id('empireEnd');
+  const preview = id('empireSchedulePreview');
+  function updateSchedulePreview() {
+    if (!mode) return;
+    const custom = mode.value === 'custom';
+    if (start) start.required = custom;
+    if (end) end.required = custom;
+    if (preview) preview.textContent = custom
+      ? `Will save EmpireDrop: ${(start?.value || 'start required').replace('T', ' ')} Eastern → ${(end?.value || 'end required').replace('T', ' ')} Eastern`
+      : 'Weekly mode selected. Dates above are ignored until Custom is selected.';
   }
-  function draw(data) {
-    // textContent and createElement prevent provider names being interpreted as HTML.
-    const items = document.createDocumentFragment();
-    (Array.isArray(data.rows) ? data.rows.slice(0, 15) : []).forEach(row => {
-      const tr = document.createElement('tr');
-      for (const value of [String(row.rank).padStart(2, '0'), row.username, row.wager]) {
-        const td = document.createElement('td');
-        td.textContent = String(value ?? '');
-        tr.appendChild(td);
-      }
-      items.appendChild(tr);
+  // Editing either date must activate custom mode. The old interface could
+  // silently accept Weekly while ignoring both newly entered values.
+  for (const field of [start, end]) {
+    for (const event of ['input', 'change']) field?.addEventListener(event, () => {
+      if (mode) mode.value = 'custom';
+      updateSchedulePreview();
     });
-    if (!items.childNodes.length) {
-      const tr = document.createElement('tr');
-      const td = document.createElement('td');
-      td.colSpan = 3;
-      td.textContent = 'No confirmed EmpireDrop results in this race window.';
-      tr.appendChild(td);
-      items.appendChild(tr);
-    }
-    tbody.replaceChildren(items);
-    status.textContent = data.label || 'Waiting for EmpireDrop';
-    check.textContent = 'Confirmed: ' + fmt(data.updated_at) + ' · Last attempt: ' + fmt(data.attempt_at);
   }
+  mode?.addEventListener('change', updateSchedulePreview);
+  updateSchedulePreview();
+  const fmt = t => t ? new Intl.DateTimeFormat('en-US', {timeZone:'America/New_York', dateStyle:'medium', timeStyle:'short'}).format(new Date(t*1000)) + ' ET' : 'Not yet verified';
+  const render = data => {
+    if (expired) return;
+    id('empireAdminStatus').textContent = data.label || 'Awaiting verified EmpireDrop data';
+    id('empireAdminConfirmed').textContent = fmt(data.updated_at);
+    id('empireAdminAttempted').textContent = fmt(data.attempt_at);
+    id('empireAdminChecking').textContent = data.checking ? 'Checking provider' : data.queued_at > data.attempt_at ? 'Refresh queued' : 'Idle';
+    id('empireError').hidden = !data.error;
+    id('empireError').textContent = data.error || '';
+    const provider = data.provider_race || {};
+    if (id('empireOfficialSlug')) id('empireOfficialSlug').textContent = provider.race_slug || data.configuration?.race_slug || 'Auto-discovery';
+    if (id('empireOfficialWindow')) id('empireOfficialWindow').textContent = provider.provider_start_et ? provider.provider_start_et + ' → ' + provider.provider_end_et : 'No matched provider race yet';
+    if (id('empireCacheDuration')) id('empireCacheDuration').textContent = String(provider.cache_duration || data.effective_interval || 90) + ' seconds';
+    const body = document.createDocumentFragment();
+    (Array.isArray(data.rows) ? data.rows.slice(0,15) : []).forEach(r => {
+      const tr = document.createElement('tr');
+      for (const v of [String(r.source_rank || r.rank).padStart(2,'0'), r.username, r.wager]) {
+        const td = document.createElement('td'); td.textContent = String(v ?? ''); tr.appendChild(td);
+      }
+      body.appendChild(tr);
+    });
+    if (!body.childNodes.length) {
+      const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 3;
+      td.textContent = 'No verified EmpireDrop wagers for the selected period.'; tr.appendChild(td); body.appendChild(tr);
+    }
+    id('empireAdminRows').replaceChildren(body);
+  };
+  const clear = () => {
+    expired = true; id('empireAdminRows').replaceChildren();
+    id('empireAdminStatus').textContent = 'Admin session expired. Sign in again.';
+    id('empireAdminConfirmed').textContent = 'Private data hidden';
+    id('empireAdminAttempted').textContent = 'Private data hidden';
+  };
   async function poll() {
-    if (pending || document.hidden) return;
+    if (pending || document.hidden || expired) return;
     pending = true;
     try {
-      const controller = new AbortController();
-      // Prefer a simple fixed short-lived request; no app secret is in the browser.
-      const response = await fetch('/admin/empiredrop/status', {
-        credentials: 'same-origin', cache: 'no-store', headers: {'Accept': 'application/json'}, signal: controller.signal,
-      });
-      if (response.status === 401 || response.status === 403) {
-        clearPrivate('Admin session expired. Sign in again to see private rankings.');
-        return;
-      }
-      if (!response.ok) throw new Error('The EmpireDrop status request failed.');
-      draw(await response.json());
-    } catch {
-      status.textContent = 'Connection interrupted. Previously displayed results may be outdated.';
-    } finally {
-      pending = false;
-    }
+      const response = await fetch('/admin/empiredrop/status', {credentials:'same-origin', cache:'no-store'});
+      if (response.status === 401 || response.status === 403) { clear(); return; }
+      if (!response.ok) throw new Error('Status unavailable');
+      render(await response.json());
+    } catch { if (!expired) id('empireAdminStatus').textContent = 'Status request failed; last known results may be stale.'; }
+    finally { pending = false; }
   }
+  const test = id('testEmpireConnection');
+  if (test) test.addEventListener('click', async () => {
+    test.disabled = true;
+    id('empireTestResult').textContent = 'Testing official EmpireDrop connection without saving any wagers…';
+    try {
+      const response = await fetch('/admin/empiredrop/test', {
+        method:'POST', credentials:'same-origin', cache:'no-store',
+        headers:{'X-CSRF-Token':test.dataset.csrf, 'Accept':'application/json'}
+      });
+      if (response.status === 401 || response.status === 403) { clear(); return; }
+      const value = await response.json();
+      id('empireTestResult').textContent = (value.ok ? 'Confirmed: ' : 'Not connected: ') + (value.message || 'No result');
+    } catch { id('empireTestResult').textContent = 'Unable to complete the test.'; }
+    finally { test.disabled = false; }
+  });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
-  window.setInterval(poll, 60000);
+  window.setInterval(poll, 15000);
+  poll();
 })();

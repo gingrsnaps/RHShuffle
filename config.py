@@ -1,17 +1,21 @@
 """One configuration path; saved race settings win after the first import."""
 import os
 import re
+import json
+import tempfile
+import threading
 from pathlib import Path
 
 from race_support import DEFAULT_PRIZES, canonical_site, read_json
 
-RELEASE = "2026.10.29-empiredrop-separate-admin1"
-INTERVAL = 60
+RELEASE = "2026.11.29-stability-dual-provider"
+INTERVAL = 90
 
 
 class Config:
     def __init__(self, root=None):
         self.root = Path(root or Path(__file__).parent).resolve()
+        self.credential_lock = threading.RLock()
         path = lambda name, default: Path(os.getenv(name) or self.root / default)
         self.legacy = path("ADMIN_STORE_PATH", "admin_store.json")
         self.seed = path("ADMIN_SEED_PATH", "private/admin_store.seed.json")
@@ -42,6 +46,7 @@ class Config:
         # never guessed by the application or sent to the browser.
         self.empiredrop = {
             "api_url": str(os.getenv("EMPIREDROP_API_URL", defaults.get("empiredrop_api_url", ""))),
+            "race_slug": str(os.getenv("EMPIREDROP_RACE_SLUG", defaults.get("empiredrop_race_slug", ""))),
             "public_header": str(defaults.get("empiredrop_public_header", "X-Public-Key")),
             "private_header": str(defaults.get("empiredrop_private_header", "X-Private-Key")),
             "start_param": str(defaults.get("empiredrop_start_param", "startTime")),
@@ -52,7 +57,14 @@ class Config:
             "code_field": str(defaults.get("empiredrop_code_field", "referralCode")),
             "wager_field": str(defaults.get("empiredrop_wager_field", "totalWagered")),
             "name_field": str(defaults.get("empiredrop_name_field", "username")),
-            "code_scoped": bool(defaults.get("empiredrop_code_scoped", False)),
+            "code_scoped": str(defaults.get("empiredrop_code_scoped", False)).lower() in ("1", "true"),
+            "record_mode": str(defaults.get("empiredrop_record_mode", "player_total")),
+            "user_id_field": str(defaults.get("empiredrop_user_id_field", "")),
+            "transaction_id_field": str(defaults.get("empiredrop_transaction_id_field", "")),
+            "pagination_mode": str(defaults.get("empiredrop_pagination_mode", "none")),
+            "cursor_param": str(defaults.get("empiredrop_cursor_param", "cursor")),
+            "next_cursor_field": str(defaults.get("empiredrop_next_cursor_field", "nextCursor")),
+            "verified_contract": str(defaults.get("empiredrop_verified_contract", False)).lower() in ("1", "true"),
         }
         self.storage_mode, self.db_url = "local", ""
         self.ignored_database_url = bool(os.getenv("DATABASE_URL"))
@@ -94,3 +106,44 @@ class Config:
 
     def diagnostics(self):
         return {key: {"configured": bool(value), "source": self.sources[key]} for key, value in self.credentials.items()}
+
+    def replace_empiredrop_keys(self, public='', private=''):
+        """Superadmin-only server-side operation. Empty input retains the old key.
+
+        Written to private/settings.json with an atomic replacement and mode 0600.
+        Environment-supplied keys deliberately cannot be overridden by this form.
+        """
+        updates = {}
+        for field, value, prefix in (("empiredrop_public_key",public,"pk_prod_"),
+                                     ("empiredrop_private_key",private,"sk_prod_")):
+            value = str(value or '').strip()
+            if not value:
+                continue
+            if os.getenv(field.upper()):
+                raise ValueError('A deployment environment variable overrides ' + field + '. Update it at the host.')
+            if not value.startswith(prefix) or not re.fullmatch(r'[A-Za-z0-9_]{24,128}', value):
+                raise ValueError('Invalid ' + field + ' format. Enter the provider-issued value.')
+            updates[field] = value
+        if not updates:
+            return False
+        with self.credential_lock:
+            target = self.root / 'private' / 'settings.json'
+            target.parent.mkdir(parents=True, exist_ok=True)
+            original = read_json(target) if target.exists() else {}
+            if not isinstance(original, dict):
+                raise ValueError('Private settings must be a JSON object.')
+            content = {**original, **updates}
+            fd, temp = tempfile.mkstemp(prefix='.empiredrop-', suffix='.json', dir=target.parent)
+            try:
+                with os.fdopen(fd, 'w', encoding='utf-8', newline='\n') as file:
+                    json.dump(content, file, ensure_ascii=False, indent=2)
+                    file.write('\n')
+                    file.flush(); os.fsync(file.fileno())
+                os.chmod(temp, 0o600)
+                os.replace(temp, target)
+            finally:
+                if os.path.exists(temp):
+                    os.unlink(temp)
+            for key, value in updates.items():
+                self.credentials[key], self.sources[key] = value, 'private/settings.json'
+        return True

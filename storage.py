@@ -2,7 +2,7 @@
 
 One small JSON document holds current state. A process lock serializes writers,
 including a brief local deployment overlap. Writes use fsync + atomic replace;
-a failed write never publishes half a raid. Keep one App Platform instance.
+a failed write never publishes a partial leaderboard. Keep one App Platform instance.
 """
 from contextlib import contextmanager
 import copy
@@ -19,11 +19,8 @@ from werkzeug.security import generate_password_hash
 from race_support import read_json, clean_snapshots, race_key
 from store_schema import upgrade_store
 from race import empty
-from boss import validate_boss
-from boss_avatar import validate_avatar
 from presentation import valid_marker
 from weekly_history import clean_history
-from gaming import validate_gaming
 from telemetry import Measurements
 
 LOG = logging.getLogger("redhunllef")
@@ -178,14 +175,31 @@ class Store:
         with self.lock, self._file_lock():
             existing = self._disk()
             if existing is not None:
-                upgrade_store(existing["admin"], self.config.site, {})
+                upgraded, _ = upgrade_store(existing["admin"], self.config.site, {})
                 if not existing['admin'].get('users'):
                     raise StoreError('Saved account store contains no accounts. It was not replaced.')
-                if existing.get('boss') is not None:
-                    validate_boss(existing['boss'])
-                validate_avatar(existing.get('avatar'))
-                validate_gaming(existing.get('gaming'))
-                LOG.info("ACCOUNTS Existing accounts, settings and raid retained from JSON.")
+                # One-time additive migration: archive retired gameplay fields.
+                # They no longer have routes, workers, validators or active writes.
+                missing_schedule = not isinstance(existing['admin'].get('empiredrop_race'), dict) or not existing['admin'].get('empiredrop_race')
+                retired_fields = any(k in existing for k in ('boss','avatar','gaming'))
+                if missing_schedule or retired_fields:
+                    updated = copy.deepcopy(existing)
+                    if missing_schedule:
+                        updated['admin']['empiredrop_race'] = upgraded['empiredrop_race']
+                    if retired_fields:
+                        archive = updated.get('retired_gameplay')
+                        if archive is None: archive = {}
+                        if not isinstance(archive, dict):
+                            raise StoreError('An existing legacy archive has an invalid format. Original state untouched.')
+                        for field in ('boss','avatar','gaming'):
+                            if field in updated:
+                                archive.setdefault(field, updated.pop(field))
+                        updated['retired_gameplay'] = archive
+                    updated['revision'] += 1
+                    atomic_json(self.path, updated)
+                    self._remember(updated)
+                    LOG.info('STORAGE Migrated saved race configuration and archived retired gameplay data; accounts preserved.')
+                LOG.info('ACCOUNTS Existing accounts and provider state loaded from JSON.')
                 return
             value = self._import_sqlite()
             if value is None:
@@ -200,10 +214,7 @@ class Store:
                         secret_key=secrets.token_hex(32), site_settings=self.config.site)
                 admin, _ = upgrade_store(legacy, self.config.site, {})
                 weekly = clean_history(admin.pop('weekly_history', None))
-                redpoints = validate_gaming(admin.pop('redpoints', None))
-                game = admin.pop("community_boss", None)
-                game = validate_boss(game) if game is not None else None
-                avatar = validate_avatar(admin.pop("community_boss_avatar", None))
+                retired = {name: admin.pop(name) for name in ('redpoints','community_boss','community_boss_avatar') if name in admin}
                 marker = valid_marker(admin.pop("recovery_export", None))
                 if not admin["users"]:
                     raise StoreError("Saved account store contains no accounts. The original was not replaced.")
@@ -217,7 +228,7 @@ class Store:
                 saved["source"] = [dict(username=r["username"], weighted=r["original_weighted_wager"],
                                         raw=r["raw_wager"], row_count=r["row_count"]) for r in saved["rows"]]
                 value = dict(format=1, key=self.key, revision=1, admin=admin, live={"shuffle": saved, "weekly_history":weekly},
-                             boss=game, gaming=redpoints, avatar=avatar, checkpoint=marker, recoveries=[])
+                             retired_gameplay=retired, checkpoint=marker, recoveries=[])
                 self.backup_in(value, "before-rebuild-import", {"admin": legacy, "source": source})
                 LOG.info("MIGRATION Imported %s; original accounts, hashes and dates retained.", source)
             atomic_json(self.path, value)
@@ -244,28 +255,23 @@ class Store:
                 value = dict(format=1, key=self.key, revision=row[0], admin=admin,
                              live={r[0]: json.loads(r[1]) for r in old.execute("SELECT service,document FROM rh_live WHERE name=?", (self.key,))},
                              recoveries=[])
+                archive = {}
                 for field, table in (("boss", "rh_boss"), ("avatar", "rh_boss_avatar"), ("checkpoint", "rh_checkpoint")):
                     row = old.execute(f"SELECT document FROM {table} WHERE name=?", (self.key,)).fetchone() if table in tables else None
-                    value[field] = json.loads(row[0]) if row else None
-                if value['boss'] is not None: validate_boss(value['boss'])
-                validate_avatar(value['avatar'])
+                    if field == 'checkpoint': value['checkpoint'] = json.loads(row[0]) if row else None
+                    elif row: archive[field] = json.loads(row[0])
+                if archive: value['retired_gameplay'] = archive
                 if 'rh_recovery' in tables:
                     for reason, created, document in old.execute("SELECT reason,created,document FROM rh_recovery WHERE name=? ORDER BY created DESC LIMIT 10", (self.key,)):
                         self.backup_in(value, reason, json.loads(document), created=created)
         except (sqlite3.Error, ValueError) as exc:
-            raise StoreError("The old local save could not be imported. Keep it intact; no default accounts or raid replaced it.") from exc
+            raise StoreError("The old local save could not be imported. Keep it intact; no default accounts or race data replaced it.") from exc
         LOG.info("MIGRATION Previous SQLite save imported into JSON; old file left intact. New writes use JSON only.")
         return value
 
     def admin(self):
         with self.connection() as value:
             return value['revision'], copy.deepcopy(value['admin'])
-
-    def boss_read(self, conn):
-        return copy.deepcopy(conn.get('boss'))
-
-    def boss_write(self, conn, value):
-        conn['boss'] = copy.deepcopy(value)
 
     def avatar(self, conn):
         return copy.deepcopy(conn.get('avatar'))

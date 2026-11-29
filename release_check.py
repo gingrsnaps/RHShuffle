@@ -12,7 +12,7 @@ from jinja2 import Environment, FileSystemLoader, TemplateError, meta
 def check_release(root=None, strict=False):
     root = Path(root or Path(__file__).parent)
     problems, warnings = [], []
-    required = {'flask':'Flask', 'requests':'requests', 'waitress':'waitress', 'PIL':'Pillow', 'tzdata':'tzdata'}
+    required = {'flask':'Flask', 'requests':'requests', 'waitress':'waitress', 'tzdata':'tzdata'}
     for module, package in required.items():
         if importlib.util.find_spec(module) is None:
             problems.append('Missing dependency: '+package+'. Install requirements.txt.')

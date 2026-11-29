@@ -1,27 +1,16 @@
-# Changes in 2026.10.08-community-clarity7
+# RedHunllef Dual-Provider Stability Release — 2026-11-29
 
-1. Restored the community boss above the homepage leaderboard, after the hero.
-2. Changed all boss health labels/previews to remaining HP. Bar and percentage
-   drain together; the combat engine and no-regeneration rule are retained.
-3. Simplified the boss invitation and public update messages.
-4. Reorganized the admin overview around race, boss, players and quick actions.
-5. Grouped connections/history/performance inside expandable Diagnostics and
-   consolidated routine connection warnings into one actionable summary.
-6. Kept all eight Top 5 game lists visible, with full names and net winnings.
-   Player IPs, balances, detailed totals and funding expand on demand.
-7. Preserved expanded records and keyboard focus when rankings change, and
-   skipped rebuilding unchanged rows. Removed duplicate minute-feed rankings.
-8. Reused the five-second local gaming feed for the overview boss summary.
-9. Split name and damage saves into guarded partial edits. Health and unrelated
-   settings stay intact; existing combined-settings requests remain compatible.
-10. Fixed fragment-only admin redirects: consecutive saves now reload confirmed
-    values, current edit revisions and the correct success receipt.
-11. Improved name/recovery links, initial Gaming confirmation text, attack states,
-    unsaved upload detection, accessible feedback and mobile spacing.
-12. Added regression coverage for partial-edit authorization, stale edits,
-    conditional feeds, details/focus retention and real-browser repeated saves.
+- Permanently removed all active Community Boss / RedPoints routes, imports, frontend templates, scripts, styles, and workers.
+- Preserved existing legacy gameplay data under inert `retired_gameplay` for safe migration without runtime dependence.
+- Focused the public site on the independent Shuffle and EmpireDrop Top 15 tabs; red/charcoal responsive design.
+- Kept independent sponsor links and EmpireDrop referral `red`.
+- Kept the exact EmpireDrop Nov 28 2026 6 PM EST — Dec 28 2026 6 PM EST local schedule, with isolated save form.
+- Integrated **official EmpireDrop Partner Public API v2.0.1**, based on user's saved `openapi.yaml`: partner races list and `/races/{slug}`; X-Public-Key + X-Private-Key; `ranking[].total` minor units, race-type and date validation.
+- Added explicit race slug selection and exact-window automatic discovery; reject ambiguous or mismatched provider race windows.
+- Added provider cache-duration-aware checks (90-second baseline, longer when directed by provider).
+- Added 45-second placement movement indicators keyed to stable opaque per-race identities.
+- Hardened independent refresh, admin connection testing, persisted settings, diagnostic messages and stale snapshot handling.
+- Added synthetic official-API HTTP fixture tests, timestamps, duplicate-player validation, and frontend checks.
+- Updated docs and removed obsolete gameplay screenshots/test assets.
 
-The complete package retains original private provider settings/account seed,
-logos, single Python launch, all games/proofs and existing runtime-state format.
-Keep newer deployed configuration and saved data when upgrading. See README.md
-for App Platform recovery instructions and docs/VALIDATION.md for test limits.
+No live provider requests are made by unit tests. Actual affiliate-key authorization/race ownership must be verified in production.

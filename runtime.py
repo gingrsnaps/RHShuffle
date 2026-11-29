@@ -1,5 +1,6 @@
 """One runtime, independent live jobs, and cached completed-week history."""
 import copy
+import hashlib
 from decimal import Decimal
 import logging
 import secrets
@@ -72,7 +73,9 @@ class Runtime:
                     total_prize=money(sum(Decimal(v) for v in site["prizes"].values())), race_state=phase(site))
         # Projection is an explicit allowlist. Provider source rows, raw totals,
         # admin names, password hashes, and keys cannot reach the public API.
-        rows = [dict(rank=r["rank"], username=r["username"][:2] + "******", wager=r["wager"]) for r in value["rows"][:15]]
+        rows = [dict(rank=r['rank'], username=r['username'][:2] + '******', wager=r['wager'],
+                     id=hashlib.sha256((str(self.admin['secret_key'])+race_key(site)+r['username'].casefold()).encode('utf-8')).hexdigest()[:16])
+                for r in value['rows'][:15]]
         if phase(site) in {"upcoming", "unconfigured"}:
             rows = []
         available = bool(kick.get("updated_at") and not kick.get("error") and time.time() - kick["updated_at"] <= 180
@@ -82,7 +85,7 @@ class Runtime:
         fresh = freshness(value)
         fresh.pop("error", None)
         return dict(release=RELEASE, server_time=int(time.time()), interval=INTERVAL, site=site, rows=rows,
-                    empiredrop=self.empiredrop.public(site),
+                    empiredrop=self.empiredrop.public(site), shuffle_next_check=self.jobs["shuffle"].get("next_check", 0),
                     leaderboard_message=self.empty_message(site, value),
                     freshness=fresh, stream=stream, revision=token([site, rows, fresh, stream]))
 

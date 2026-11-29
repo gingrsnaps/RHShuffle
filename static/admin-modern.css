@@ -1,0 +1,12 @@
+/* Admin only — compact, responsive, visibly actionable navigation. */
+.admin-main{max-width:1250px;margin-inline:auto}.admin-heading{display:flex;gap:20px;align-items:center;flex-wrap:wrap;padding-block:22px}
+.admin-heading h1{font-size:clamp(1.6rem,3vw,2.75rem)}.admin-main .tabs{display:flex;gap:7px;flex-wrap:wrap;padding:9px;border-radius:16px;background:#191820;border:1px solid #35303c}
+.admin-main .tabs a{min-height:40px;padding:10px 14px;border-radius:11px;text-decoration:none}.admin-main .tabs a[aria-current=page]{background:#9f1e37;color:#fff}
+.admin-main .panel{border:1px solid #39323b;border-radius:18px;padding:clamp(15px,2vw,25px);margin-block:14px}
+.admin-main .form-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr))}
+.admin-main input:not([type=checkbox]),.admin-main select,.admin-main textarea{width:100%;max-width:100%;min-height:42px;border-radius:9px;background:#111119;color:inherit;border:1px solid #504754;padding:9px 11px}
+.admin-main .button{min-height:41px;border-radius:10px}.admin-main .stat-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr))}
+.admin-main .stat-value{font-size:clamp(1.25rem,2.2vw,2rem)}.admin-main .table-scroll{overflow-x:auto}.admin-main table{width:100%;min-width:520px}
+.admin-main .admin-quick-actions{display:flex;flex-wrap:wrap;gap:8px;padding-block:14px}
+.admin-main .panel:focus-within{border-color:#805163}input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid #ff7086;outline-offset:2px}
+@media(max-width:650px){.admin-main .tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.admin-main .tabs a{text-align:center}.admin-main .auto-label{grid-column:1/-1}.admin-main .admin-heading form{width:100%}.admin-main .admin-heading form button{width:100%}}

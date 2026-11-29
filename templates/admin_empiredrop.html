@@ -1,37 +1,83 @@
-{# Provider isolation: only EmpireDrop configuration and ranking information. #}
+{# Everything on this panel belongs to EmpireDrop. Shuffle's admin and wagers are independent. #}
 <section class="panel form-panel" aria-labelledby="empireAdminTitle">
-  <p class="eyebrow">INDEPENDENT PROVIDER · EMPIREDROP</p><h2 id="empireAdminTitle">EmpireDrop control panel</h2>
-  <p>Referral code: <strong>red</strong> · Referral link:
-    <a class="text-link" href="https://empiredrop.com/c/red" target="_blank" rel="noopener noreferrer sponsored">empiredrop.com/c/red ↗</a></p>
-  <p><strong>Credentials:</strong> {{ 'Public and private keys configured' if empire_admin.keys_configured else 'Missing keys' }}.
-     Both keys remain in server-side configuration and are never rendered here.</p>
-  <p><strong>Status:</strong> <span id="empireAdminStatus" role="status">{{ empire_admin.label }}</span>. <strong>Worker:</strong> {{ 'Active' if empire_admin.running else 'Not started' }}.</p>
-  <p id="empireAdminLastCheck">Last confirmed: {{ fmt_et(empire_admin.updated_at) }} · Last attempted: {{ fmt_et(empire_admin.attempt_at) }}.</p>
-  <p class="small muted">EmpireDrop does not share Shuffle's wagers, filters, overrides or prize schedule. No provider response is treated as confirmed until it passes referral-code and wager-field validation.</p>
-  {{ action_feedback('empireRefresh') }}
-  <form method="post" action="/admin/empiredrop/refresh">
-    <input type="hidden" name="csrf" value="{{ csrf() }}">
-    <button type="submit" class="button primary">Check EmpireDrop now</button>
-  </form>
-  <h3>EmpireDrop top 15 (private, full usernames)</h3>
-  <div class="table-scroll" tabindex="0" role="region" aria-label="Private EmpireDrop standings">
-    <table><thead><tr><th>Place</th><th>Username</th><th class="number">Wagered ({{ empire_admin.currency }})</th></tr></thead>
-    <tbody id="empireAdminRows">{% for row in empire_admin.rows %}<tr><td>{{ '%02d'|format(row.rank) }}</td><td>{{ row.username }}</td><td class="number">{{ row.wager }}</td></tr>{% else %}<tr><td colspan="3">No provider-confirmed results for this race window.</td></tr>{% endfor %}</tbody></table>
+  <p class="eyebrow">INDEPENDENT PROVIDER · EMPIREDROP</p>
+  <h2 id="empireAdminTitle">EmpireDrop administration</h2>
+  <p>Affiliate code <strong>red</strong> · <a class="text-link" href="https://empiredrop.com/c/red" rel="noopener noreferrer sponsored" target="_blank">EmpireDrop referral link ↗</a></p>
+  <p class="small muted">Separate Top 15, separate schedule, separate stored data, and separate refresh worker. EmpireDrop does not inherit Shuffle's ranking weights, prizes or dates.</p>
+  <div class="health-grid" aria-label="EmpireDrop connection details">
+    <article class="health-card"><span class="eyebrow">CONNECTION</span><strong id="empireAdminStatus" role="status">{{ empire_admin.label }}</strong><small>{{ 'Worker active' if empire_admin.running else 'Worker not started' }}</small></article>
+    <article class="health-card"><span class="eyebrow">CONFIRMED UPDATE</span><strong id="empireAdminConfirmed">{{ fmt_et(empire_admin.updated_at) if empire_admin.updated_at else 'Not yet verified' }}</strong></article>
+    <article class="health-card"><span class="eyebrow">LAST ATTEMPT</span><strong id="empireAdminAttempted">{{ fmt_et(empire_admin.attempt_at) if empire_admin.attempt_at else 'Not attempted' }}</strong></article>
+    <article class="health-card"><span class="eyebrow">REFERRAL</span><strong>red</strong><small>{{ empire_admin.currency }} provider wager totals</small></article>
+    <article class="health-card"><span class="eyebrow">CHECK STATUS</span><strong id="empireAdminChecking">{{ 'Checking provider' if empire_admin.checking else 'Idle' }}</strong><small>Checks every 90 seconds or provider cache duration, whichever is longer</small></article>
   </div>
-  <h3>Verified API contract settings</h3>
-  <p class="small muted">These fields allow an official provider API contract to be entered without modifying code. No endpoint or header convention has been verified from public EmpireDrop documentation. A blank URL disables requests and shows an honest unavailable state. Changes are isolated to EmpireDrop.</p>
+  <p id="empireError" class="notice warning" role="status" {% if not empire_admin.error %}hidden{% endif %}>{{ empire_admin.error }}</p>
+  {{ action_feedback('empireRefresh') }}
+  <div class="button-row">
+    <form method="post" action="/admin/empiredrop/refresh"><input type="hidden" name="csrf" value="{{ csrf() }}"><button class="button primary" type="submit">Request EmpireDrop refresh</button></form>
+    {% if superadmin %}<button type="button" id="testEmpireConnection" class="button" data-csrf="{{ csrf() }}">Test API connection (no changes)</button>{% endif %}
+  </div>
+  <p id="empireTestResult" class="small muted" role="status" aria-live="polite"></p>
+  <h3>EmpireDrop Top 15 · provider identities</h3>
+  <p class="small muted">Results are only shown for an authenticated WAGER/RANKING race matching the dates below. EmpireDrop may already anonymize the names it returns; public names are additionally masked.</p>
+  <div class="table-scroll" tabindex="0" role="region" aria-label="Private EmpireDrop Top 15">
+    <table><thead><tr><th>Place</th><th>Player</th><th class="number">Wager total ({{ empire_admin.currency }})</th></tr></thead>
+    <tbody id="empireAdminRows">{% for row in empire_admin.rows %}<tr><td>{{ '%02d'|format(row.source_rank or row.rank) }}</td><td>{{ row.username }}</td><td class="number">{{ row.wager }}</td></tr>{% else %}<tr><td colspan="3">No verified EmpireDrop wagers in this period.</td></tr>{% endfor %}</tbody></table>
+  </div>
+</section>
+<section class="panel form-panel" aria-labelledby="empireDatesTitle">
+  <p class="eyebrow">EMPIREDROP ONLY</p><h2 id="empireDatesTitle">Independent race dates</h2>
+  <p>Currently selected: <strong>{{ 'Automatic Tuesday 6 PM ET weekly race' if empire_admin.schedule.mode == 'weekly' else 'Custom race dates' }}</strong>.</p>
+  <p class="muted">{{ empire_admin.schedule.start_et }} → {{ empire_admin.schedule.end_et }}. Daylight saving is handled automatically.</p>
+  {% if superadmin %}
+  {{ action_feedback('empireSchedule') }}
+  <form method="post" action="/admin/empiredrop/schedule" class="stack" data-dirty>
+    <input type="hidden" name="csrf" value="{{ csrf() }}"><input type="hidden" name="revision" value="{{ revision }}"><input type="hidden" name="schedule_token" value="{{ empire_admin.schedule.token }}">
+    <div class="field"><label for="empireMode">EmpireDrop schedule</label><select id="empireMode" name="mode"><option value="weekly" {% if empire_admin.schedule.mode=='weekly' %}selected{% endif %}>Auto-repeat Tuesday 6 PM Eastern (recommended)</option><option value="custom" {% if empire_admin.schedule.mode=='custom' %}selected{% endif %}>Custom start/end</option></select></div>
+    <div class="form-grid">
+      <div class="field"><label for="empireStart">Custom start · Eastern</label><input id="empireStart" name="start_et" type="datetime-local" value="{{ empire_admin.schedule.start_input }}"></div>
+      <div class="field"><label for="empireEnd">Custom end · Eastern</label><input id="empireEnd" name="end_et" type="datetime-local" value="{{ empire_admin.schedule.end_input }}"></div>
+    </div>
+    <p class="small muted">Changing either date automatically selects <strong>Custom start/end</strong> when JavaScript is enabled. The saved calendar is confirmed after the page reloads. The dates affect only EmpireDrop, not Shuffle.</p>
+    <p class="small muted" id="empireSchedulePreview" role="status">Selected dates will appear here before saving. Times are interpreted in Eastern Time.</p>
+    <button class="button primary" type="submit">Save EmpireDrop schedule</button>
+  </form>
+  {% else %}<p class="small muted">Only the Superadmin may change race dates.</p>{% endif %}
+</section>
+<section class="panel form-panel" aria-labelledby="empireKeysTitle">
+  <p class="eyebrow">SERVER CONFIGURATION</p><h2 id="empireKeysTitle">Public and private API keys</h2>
+  <p class="small muted">Keys are read from the server's private settings file or environment. They are not printed in HTML, public feeds, network status or browser JavaScript.</p>
+  <div class="form-grid">
+    {% for key,label in [('empiredrop_public_key','Public API key'),('empiredrop_private_key','Private API key')] %}
+    <div class="field"><label>{{ label }}</label><p class="small"><strong>{{ empire_admin.configured[key].masked if empire_admin.configured[key].configured else 'Not configured' }}</strong> · {{ empire_admin.configured[key].source }}</p></div>
+    {% endfor %}
+  </div>
+  {% if superadmin %}
+  {{ action_feedback('empireKeys') }}
+  <form method="post" action="/admin/empiredrop/keys" class="stack" data-dirty autocomplete="off">
+    <input type="hidden" name="csrf" value="{{ csrf() }}">
+    <div class="form-grid"><div class="field"><label for="empirePublicKey">Replace public key (optional)</label><input id="empirePublicKey" name="empiredrop_public_key" type="password" autocomplete="new-password" placeholder="Leave blank to retain saved key"></div><div class="field"><label for="empirePrivateKey">Replace private key (optional)</label><input id="empirePrivateKey" name="empiredrop_private_key" type="password" autocomplete="new-password" placeholder="Leave blank to retain saved key"></div></div>
+    <button class="button" type="submit">Save new server-side credentials</button>
+  </form>
+  {% else %}<p class="small muted">Credential replacement is Superadmin-only.</p>{% endif %}
+</section>
+<section class="panel form-panel" aria-labelledby="empireContractTitle">
+  <p class="eyebrow">OFFICIAL PARTNER API · V2.0.1</p><h2 id="empireContractTitle">Race connection</h2>
+  <p class="small muted">Verified contract: <code>GET /api/v1/affiliate-partner/races</code> lists running races, and <code>GET /api/v1/affiliate-partner/races/{slug}</code> returns a race and its <code>ranking[]</code>. Both use X-Public-Key and X-Private-Key. There is no arbitrary custom date filter: the selected race must match the configured dates. Referral code <strong>red</strong> is associated with this partner account, not selected by a made-up query field.</p>
+  <div class="health-grid">
+    <article class="health-card"><span class="eyebrow">SELECTED PROVIDER SLUG</span><strong id="empireOfficialSlug">{{ empire_admin.provider_race.race_slug or empire_admin.configuration.race_slug or 'Auto-discovery' }}</strong></article>
+    <article class="health-card"><span class="eyebrow">PROVIDER RACE WINDOW</span><strong id="empireOfficialWindow">{{ empire_admin.provider_race.provider_start_et ~ ' → ' ~ empire_admin.provider_race.provider_end_et if empire_admin.provider_race.provider_start_et else 'No matched provider race yet' }}</strong></article>
+    <article class="health-card"><span class="eyebrow">PROVIDER CACHE</span><strong id="empireCacheDuration">{{ empire_admin.provider_race.cache_duration or 90 }} seconds</strong><small>Worker respects the provider's cache duration when longer than 90 s.</small></article>
+  </div>
+  <p class="small muted">The partner API may already anonymize usernames; the admin displays the names EmpireDrop actually returns and cannot reconstruct originals. An ended race can return an empty ranking; the latest verified snapshot is retained.</p>
   {% if superadmin %}
   {{ action_feedback('empireConfig') }}
   <form method="post" action="/admin/empiredrop/config" class="stack" data-dirty>
-    <input type="hidden" name="csrf" value="{{ csrf() }}"><input type="hidden" name="revision" value="{{ revision }}">
-    <div class="form-grid">
-      {% for key,label in [('api_url','Official API HTTPS URL'),('public_header','Public key HTTP header'),('private_header','Private key HTTP header'),('start_param','Start date parameter'),('end_param','End date parameter'),('code_param','Referral code query parameter (optional)'),('name_field','Username response field'),('wager_field','Wager total response field'),('code_field','Referral code response field'),('wager_divisor','Wager units divisor')] %}
-      <div class="field"><label for="empire-{{ key }}">{{ label }}</label><input id="empire-{{ key }}" name="{{ key }}" value="{{ empire_admin.configuration[key] }}" maxlength="350" {% if key != 'api_url' and key != 'code_param' %}required{% endif %}></div>
-      {% endfor %}
-      <div class="field"><label for="empire-currency">Wager currency</label><select name="currency" id="empire-currency">{% for value in ['EUR','USD'] %}<option value="{{ value }}" {% if empire_admin.configuration.currency==value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></div>
-      <div class="field"><label><input name="code_scoped" type="checkbox" value="yes" {% if empire_admin.configuration.code_scoped %}checked{% endif %}> Official endpoint guarantees results scoped to referral code red</label><small class="muted">Only check if EmpireDrop explicitly documents this behavior.</small></div>
-    </div>
-    <button type="submit" class="button primary">Save EmpireDrop API configuration</button>
+    <input type="hidden" name="csrf" value="{{ csrf() }}"><input type="hidden" name="empire_api_token" value="{{ empire_api_token }}">
+    <div class="field"><label for="empire-race-slug">Official EmpireDrop race slug</label>
+      <input id="empire-race-slug" name="race_slug" value="{{ empire_admin.configuration.race_slug }}" pattern="[a-z0-9][a-z0-9-]*" maxlength="128" placeholder="Leave blank for exact-window auto-discovery">
+      <small class="muted">Find the slug in the affiliate dashboard. Without a slug, the backend chooses a race only if one currently running WAGER/RANKING race matches both configured dates.</small></div>
+    <button class="button primary" type="submit">Save EmpireDrop race selection</button>
   </form>
-  {% else %}<p class="small muted">Only the Superadmin can change EmpireDrop API configuration.</p>{% endif %}
+  {% else %}<p class="small muted">Only the Superadmin can change the provider race slug.</p>{% endif %}
 </section>

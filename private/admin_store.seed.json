@@ -224,5 +224,10 @@
     ],
     "updated_at": 1786043029
   },
-  "updated_at": 1786043053
+  "updated_at": 1786043053,
+  "empiredrop_race": {
+    "mode": "custom",
+    "start_time": 1795906800,
+    "end_time": 1798498800
+  }
 }

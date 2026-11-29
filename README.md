@@ -1,281 +1,55 @@
-# RedHunllef
+# RedHunllef · Dual-Provider Stability Release
 
-**Release: 2026.10.29-empiredrop-separate-admin1** — complete configured Python application.
+Release `2026.11.29-stability-dual-provider` · Origin: `gingrsnaps/RHShuffle` with the more recent independent EmpireDrop date fixes from the supplied source ZIP.
 
-Run everything through **`python wager_backend.py`**. The web server, automatic
-Shuffle/Kick checks, race history, community boss and all eight RedPoints games
-start together. Supporting Python files are imports, not additional launchers.
-No SQL service, Node production build, separate worker or account-creation command
-is required.
+**One command:** `python wager_backend.py`. Only two wager leaderboards (Shuffle and EmpireDrop) and their administration run. Community Boss and RedPoints gameplay routes, workers, templates, and assets have been retired. Existing older gameplay records are archived inertly in `data/state.json` under `retired_gameplay` for data-loss prevention; the site never reads or updates them.
 
 ## Start
 
-Install the included requirements, then start the application:
-
 ```bash
 python -m pip install -r requirements.txt
-python wager_backend.py
-```
-
-Open `http://localhost:8080`. Production should use the HTTPS address supplied by
-DigitalOcean. Gameplay verification requires HTTPS or localhost.
-
-The bundled original account seed and provider configuration are included.
-Existing saved accounts and changed passwords take precedence over the seed.
-The original fresh-install Superadmin is documented in `START_HERE.md`.
-**Keep this configured package and its private files private.**
-
-An optional packaging check uses the same launcher and does not create accounts,
-reset balances, contact providers or start a server:
-
-```bash
 python wager_backend.py --check
-```
-
-Normal startup checks required imports, templates and assets automatically.
-`--check` additionally checks packaged file hashes. Intentional code edits require
-updating the build manifest before using strict verification; they do not silently
-reset data or block ordinary startup merely because a hash changed.
-
-## DigitalOcean App Platform
-
-Use a Python **Web Service** connected to your private repository.
-
-**Build command**
-
-```bash
-python -m pip install -r requirements.txt
-```
-
-**Run command**
-
-```bash
+python -m unittest discover -s tests -p 'test_*.py' -v
 python wager_backend.py
 ```
 
-| Setting | Value |
-| --- | --- |
-| HTTP port | `8080` |
-| Instance count | `1` |
-| Health check | `/healthz` |
-| `APP_ENV` | `production` |
-| `PORT` | `8080` |
-| `SESSION_COOKIE_SECURE` | `always` |
-| `TRUST_APP_PLATFORM` | `1` |
+Open `http://localhost:8080`. Admin: `/admin`; direct tabs `/admin?tab=shuffle` and `/admin?tab=empiredrop`. No auxiliary database, games worker, or second Python process. Frontend tests: `node --test tests/test_*.cjs`.
 
-`app.yaml` contains the same deployment shape. Replace its repository placeholder
-before importing it. `Procfile` uses the same Python launcher. No database binding
-is needed. Remove obsolete database binding expressions from the App Platform
-configuration if the platform tries to resolve them before startup.
+## Shuffle
 
-Use `TRUST_APP_PLATFORM=1` only behind App Platform ingress. The app accepts
-`DO-Connecting-IP` as connection metadata in that mode; it does not make an IP
-address a player credential. Keep one instance because separate local files cannot
-coordinate multiple replicas.
+- Its own race schedule, weighted wagers, prizes, up to 15 paid places, full-username admin view and weekly history.
+- Automatic 90-second provider checks, server-derived next-check time and 45-second placement arrows.
+- Source errors retain previously verified standings. Credential details are server-side.
 
-### What persists
+## EmpireDrop
 
-A process restart that retains `data/` preserves accounts, names, boss progress,
-receipts and unfinished hands. By the requested rules it resets available Gaming
-balances to 100,000. Refreshing a Gaming page also sets that player's available
-balance to 100,000, preserving pending stakes and records.
+- Referral: `red` · `https://empiredrop.com/c/red`.
+- Its own race schedule: **November 28, 2026, 6:00 PM EST → December 28, 2026, 6:00 PM EST** by default.
+- Its own Top 15, protected provider-name admin view, API configuration, connection test and diagnostic panel.
+- API checks have a 90-second baseline, increasing to the provider cache duration. Failed checks retain the last confirmed snapshot, and manual checks are rate-limited.
+- Only official HTTPS `empiredrop.com` hosts are accepted. No provider redirect is followed with credentials.
+- The supplied **EmpireDrop Partner Public API v2.0.1 OpenAPI specification** was recovered and implemented: `GET https://api.empiredrop.com/api/v1/affiliate-partner/races` (running races), then `GET .../races/{slug}` (ranking). Authentication: `X-Public-Key`, `X-Private-Key`.
+- In Admin, save a race slug or allow exact-date auto-discovery when exactly one currently-running partner race matches the saved dates. Only `WAGER` + `RANKING` races are eligible; `ranking[].total` is converted from minor currency units. Provider schedule mismatches are never shown as the selected local race.
+- The provider may anonymize player names even for its authenticated partner API. Public names are masked again; admin cannot recover details missing from the API.
+- The provider caches rankings for `race.cache_duration` seconds (commonly 300). The refresh worker respects that cache duration when longer than 90 seconds.
+- **Live API connectivity is not claimed verified**: automated tests mock the documented responses, and an authorized deployment must use Test API connection with a real owned race slug. If the provider's current race differs from the saved Nov 28–Dec 28 dates, the system shows an explicit error rather than an incorrect table.
 
-**App Platform container replacement is different. Its local filesystem is
-not persistent.** A deployment/replacement can remove the entire `data/` folder,
-including local recovery copies. This package does not add an external storage
-service and cannot guarantee recovery from a lost container.
+## Administration
 
-Before a planned replacement, use **Admin → Settings → Private recovery
-checkpoint**. Save the download outside the server. For a new container, place
-your latest export at `private/recovery.seed.json` in your private deployment
-source. It is imported only if current state does not exist. This restores the
-exported checkpoint, not activity that occurred after it. During an active
-community session, arrange a quiet update window to minimize that gap.
+- Six sections: Overview, Shuffle, EmpireDrop, Shuffle race, Shuffle players, Settings.
+- EmpireDrop schedule and API configuration use independent optimistic conflict tokens; unrelated Shuffle settings changes no longer block those forms.
+- Successful saves redirect to display persisted values and confirmation receipts. Errors preserve draft form data.
+- `/admin/diagnostics` and `/admin/health-report` provide bounded, key-free support information.
+- Backups: `/admin/backup` (Shuffle race only), `/admin/recovery-backup` (full admin and two provider snapshots, Superadmin only).
 
-Official storage explanation:
-https://docs.digitalocean.com/products/app-platform/how-to/store-data/
+## Data durability
 
-## Updating an existing installation
+`data/state.json` is authoritative for local installs; migration is additive and writes atomically. **Back up production state before deploying a replacement package.** Do not blindly overwrite a newer production `data/state.json` with the included example/old state. Do not run two state writers simultaneously.
 
-1. Save a private recovery export and retain a copy of the currently working code.
-2. Stop the old process. Merge the new source, templates and static files into the
-   matching folders. Preserve your current `data/`, private configuration, recovery
-   seeds, environment settings and session-signing key. Do not replace newer
-   private configuration with the bundled original seed.
-3. Install `requirements.txt` with the Python interpreter used for startup.
-4. Run `python wager_backend.py`. Reload the browser after startup.
-5. Check `/healthz` for `2026.10.08-community-clarity7`, sign into `/admin`, and
-   review **Overview → Behind the scenes**. Confirm the intended race dates.
+**DigitalOcean App Platform files are ephemeral.** A successful local save is not proof of persistence across container replacement. For durable settings choose a persistent-volume host (e.g. a DigitalOcean Droplet, same one-command launcher), or implement a durable external state store before treating App Platform redeploys as lossless. Keep recovery exports off the web server.
 
-Existing state wins over bootstrap files. A corrupt state file causes a clear
-startup failure rather than a silent reset. The old local SQLite importer remains
-for existing installations migrating from that historical release; new operation
-uses the JSON file and no database service.
+`private/settings.json` retains the provider credential arrangement previously selected. Do not expose its contents through public HTML or API responses.
 
-The old combined `FULL_CODE_BLOCKS.md` is not needed at runtime. This distribution
-contains the actual files in their own folders instead of a combined source dump.
+## Validation
 
-## Pages
-
-| Page | Address |
-| --- | --- |
-| Current wager race | `/` |
-| Four completed weeks, public masked Top 25 | `/history` |
-| Community boss | `/play` |
-| Gaming dashboard | `/gaming` |
-| Games | `/gaming/dice`, `/gaming/keno`, `/gaming/plinko`, `/gaming/blackjack`, `/gaming/limbo`, `/gaming/coinflip`, `/gaming/poker`, `/gaming/baccarat` |
-| Rules and local receipt verifier | `/gaming/fairness` |
-| Admin | `/admin` |
-| Admin game rankings | `/admin/gaming` |
-| Points Shop | `https://botrix.live/k/redhunllef/shop` |
-
-## This update
-
-- **Boss first.** The community boss is directly below the homepage hero/countdown,
-  above standings. Its bar and percentage both show **HP remaining**, from full
-  to empty. One Fight boss button leads to the arena; latest-hit details expand.
-- **Cleaner admin overview.** Race, boss and community summaries come first,
-  followed by all eight Top 5 lists. Diagnostics, history checks and performance
-  measurements remain available in one collapsed section below daily controls.
-  One service summary highlights problems without repeating provider errors.
-- **Compact private rankings.** Full names and net winnings stay visible. Expand
-  a player to see wagers, returns, balance, recorded IPs and funding adjustments.
-  Free points and admin grants are excluded from winnings. Open records and
-  keyboard focus survive refreshed scores; unchanged rows keep their DOM nodes.
-- **Separate boss tasks.** Name, avatar, maximum/current HP and damage have clear
-  controls and separate saves. Name/damage edits merge inside the guarded state
-  transaction. A name or image change cannot restore health. HP previews explain
-  deliberate heals, and the archive/new-raid control is separate.
-- **Reliable consecutive saves.** A second save on the same admin page reloads
-  the confirmed document even when only the destination fragment changes. This
-  refreshes edit revisions and displays the correct receipt next to the control.
-  Rejected writes retain the current draft; unsaved changes prompt on navigation.
-- **Clear player actions.** Attack ready, cooldown, paused and defeated states
-  have short labels. The saved community name is visible with Edit name and
-  recovery access. First entry to Gaming still requires its original one-time
-  name confirmation; a saved boss name is prefilled and clearly labelled.
-- **Quieter updates.** Public freshness labels use Updated rather than technical
-  polling text. The admin minute feed omits the rankings already supplied by the
-  five-second conditional feed; that local feed also updates the overview boss.
-  No new poll timer or provider request is added. Saved data stays visible on failure.
-- **Mobile polish.** All main navigation destinations remain accessible. Red
-  actions, panel spacing, touch controls, focus rings, and reduced-motion support
-  are consistent. Reserved content space reduces movement during refreshes.
-
-Previous reliability improvements remain included: independent liveness/readiness,
-private support reports, bounded storage/request measurements, response reference
-IDs, atomic full recovery exports, recovery previews and startup completeness checks.
-Game rules, provider integration and the existing save format are retained.
-
-`docs/VALIDATION.md` records the checks run for this release and their limits.
-`docs/PERFORMANCE.md` describes measurement targets and the local load sample.
-
-## Automatic updates
-
-Shuffle and Kick are checked automatically every **60 seconds** by independent
-jobs inside the launch process. Public and admin source screens refresh every
-60 seconds. Boss and wallet views check saved local state every **5 seconds**.
-Hidden browser tabs pause their own polling and catch up when visible; source
-workers continue running. There is no optional live-data mode.
-
-ETags avoid unchanged wallet/public response bodies. Polls preserve user drafts,
-selected numbers, focused controls and existing card hands. Failed provider
-requests retain confirmed data and display a delayed status instead of fabricating
-standings. A successful check and a change in standings are separate facts.
-
-Four completed history windows run **Tuesday 6 PM Eastern → Tuesday 6 PM Eastern**,
-using the time-zone database across daylight-saving changes. Public history shows
-up to 25 censored names. Provider access/rate limits can still delay confirmation;
-saved results remain available during retries.
-
-## Admin and privacy
-
-Existing administrator accounts and password hashes are preserved. Admin writes
-require a current session and CSRF protection. Full recovery exports and account
-management remain restricted to the Superadmin. Other current admins retain their
-existing race, boss, avatar and ranking permissions.
-
-The admin Players tab retains full names and the expandable first 100 Code Red
-wagerers. The Gaming section retains separate Top 5 lists for all eight games,
-full community names and expandable recorded connection IPs. Legacy Video Poker records
-remain separate from Hold'em. Funding adjustments are labelled and excluded from
-game net winnings. **Give everyone +100,000 RedPoints** remains additive and
-retry-safe; it does not erase scores or pending hands.
-
-Shuffle/Kick credentials are resolved from existing private configuration with
-nonempty runtime environment overrides available for `SHUFFLE_API_KEY`,
-`KICK_CLIENT_ID` and `KICK_CLIENT_SECRET`. The values are never included in public
-pages or health reports.
-
-## Boss and RedPoints rules retained
-
-- Shared boss health drains full → empty and never regenerates automatically.
-  Explicit admin HP edits remain possible. Attacks are allowed every 30 seconds,
-  with no daily/weekly hit cap. Random weaknesses and eight achievements remain.
-- Boss avatar/name/HP/damage settings remain admin-only. PNG/JPG/JPEG/WebP uploads
-  are decoded and validated. HP/damage retain their existing exact-integer range.
-- Gaming uses non-monetary RedPoints, not Shuffle funds or Botrix shop points.
-  A confirmed community name and signed player identity share one wallet across
-  all games. People on a shared IP can play independently. IPs are private admin
-  metadata, not a credential for taking over another player's identity.
-- Starting allowance is 100,000. Gaming refresh/restart funding and Tuesday weekly
-  resets retain their requested behavior. Pending stakes remain reserved, and
-  duplicate requests do not duplicate bets or admin grants.
-- Dice sliders remain draggable; Keno allows 1–10 picks; 16-row High Plinko retains
-  its 1000x edge outcomes. Blackjack, Limbo, Coinflip and Baccarat keep their
-  existing rules and probability calculations.
-- Hold'em is heads-up Texas Hold'em versus **RedBot**, a clearly labelled computer
-  opponent. Pot accounting, blinds, legal raises, ties, all-ins and unmatched-bet
-  refunds remain governed by the existing deterministic engine.
-- New rounds use **redpoints-v5**. Existing v1–v4 proofs and unfinished legacy
-  Video Poker/Blackjack hands remain supported. Published deck/seed commitments,
-  client randomness and independent receipt replay are unchanged.
-
-See `docs/REDPOINTS.md` for detailed rules and `docs/COMMUNITY_BOSS.md` for boss
-controls. There is no new gameplay quota in this update.
-
-## Files and developer checks
-
-`FILE_STRUCTURE.md` lists this complete distribution. `BUILD_MANIFEST.json`
-contains hashes for application source/assets; private configuration and mutable
-state are intentionally not subject to source-integrity checks.
-
-| Folder/file | Purpose |
-| --- | --- |
-| `wager_backend.py` | Sole launch script and HTTP routes |
-| Root Python modules | Storage, providers, games, health and configuration |
-| `templates/` | Server-rendered pages and reusable page parts |
-| `static/` | Styles, browser behavior, proof verifiers and original logos |
-| `private/` | Original private configuration and account seed |
-| `data/` | Created at runtime; preserve on a persistent host |
-| `docs/` | Rules, validation, performance notes and screenshots |
-| `tests/` | Optional developer tests; not required to run the site |
-
-Python regression checks:
-
-```bash
-python -m unittest discover -s tests -p 'test_*.py'
-```
-
-Optional frontend checks use Node only on a developer machine:
-
-```bash
-python tests/render_fixtures.py .test-fixtures
-npm --prefix tests install --ignore-scripts
-npm --prefix tests test
-```
-
-Real-browser scripts are `tests/gaming_motion.cjs`, `tests/holdem_motion.cjs`,
-`tests/experience_motion.cjs` and `tests/clarity_motion.cjs`. They use temporary synthetic accounts and do not
-contact Shuffle or Kick. Set `RH_TEST_PYTHON` to the desired Python interpreter
-and `RH_CHROMIUM` to an installed Chromium executable, or install Playwright's
-browser for development. `RH_SCREENSHOTS` selects a local output directory.
-
-
-## New: EmpireDrop, affiliate code red
-
-The home page contains independent **Shuffle Top 15** and **EmpireDrop Top 15** boards and sponsor links. The EmpireDrop referral is https://empiredrop.com/c/red and its code is **red**. Admin → Overview is the common control center; Admin → Shuffle and Admin → EmpireDrop are two separate authenticated provider panels. Existing Gaming, Boss, History, prizes and JSON storage remain separate.
-
-**IMPORTANT:** The public EmpireDrop affiliate site does not document its authenticated wager endpoint or the exact signature/header schema. The integration does not guess this API. A blank official endpoint is included by default; EmpireDrop Top 15 stays explicitly unavailable until you configure an official contract in Admin → EmpireDrop. The two production credentials you supplied are in `private/settings.json` by explicit request. The archive is **private**; do not distribute it or put it on public GitHub.
-
-See `docs/EMPIREDROP_INTEGRATION.md` and `docs/EMPIREDROP_VALIDATION.md` for exact scope and tests. Run `python -m pip install -r requirements.txt`, then `python wager_backend.py`.
+Run `python wager_backend.py --check` after installing dependencies. Python source and Jinja templates can be checked independently without starting workers. Tests use synthetic wager data—no live affiliate API requests are made in CI. End-to-end verification of the live EmpireDrop API requires an authorized affiliate account and an actual owned race slug; the contract is implemented from the supplied OpenAPI specification.

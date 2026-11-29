@@ -19,7 +19,6 @@
     if (
       ![
         "/admin/action",
-        "/admin/boss/action",
         "/admin/history/refresh",
       ].includes(endpoint) ||
       form.hasAttribute("data-refresh")

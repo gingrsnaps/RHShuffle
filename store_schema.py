@@ -5,6 +5,8 @@ import secrets
 import time
 from race_support import STORE_VERSION, canonical_site, clean_overrides, clean_snapshots, integer, race_key, validate_site
 from weekly_history import clean_history
+from empiredrop import DEFAULT_RACE, schedule as empire_schedule
+from empiredrop import DEFAULT_RACE, schedule as empire_schedule
 
 
 def upgrade_store(value, defaults, health_defaults):
@@ -41,7 +43,12 @@ def upgrade_store(value, defaults, health_defaults):
     if errors:
         raise RuntimeError("Saved race settings need correction: " + "; ".join(errors.values()))
     store["site_settings"] = site
-    store.setdefault("settings_revision", 1)
+    # Older installations predate an EmpireDrop schedule. Install this period
+    # additively; never replace a valid custom schedule the admin already saved.
+    if not isinstance(store.get('empiredrop_race'), dict) or not store.get('empiredrop_race'):
+        store['empiredrop_race'] = copy.deepcopy(DEFAULT_RACE)
+    empire_schedule(store)  # Validate dates without changing the saved mode.
+    store.setdefault('settings_revision', 1)
     store.setdefault("data_revision", 1)
     for field in ("settings_revision", "data_revision"):
         if isinstance(store[field], bool) or not isinstance(store[field], int) or store[field] < 1:

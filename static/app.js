@@ -363,7 +363,7 @@
       ...Object.values(jobs).map((job) => [job.requested, job.runs, job.state]),
     ]);
     if (work !== lastWork && Object.values(jobs).some(checkingSoon))
-      urgentUntil = Date.now() + 60000;
+      urgentUntil = Date.now() + 90000;
     lastWork = work;
     if (receipt && value.runtime_id) {
       if (receipt.runtime_id !== value.runtime_id) {
@@ -503,7 +503,6 @@
     if (isAdmin) {
       jobs = value.jobs || {};
       if (value.health) globalThis.RedHealth?.render(value.health);
-      if (value.boss) globalThis.RedHealth?.renderBoss(value.boss);
       if (value.checkpoint && id("recoveryReminder")) {
         id("recoveryReminder").hidden = !value.checkpoint.changes;
         text(id("recoveryReminderDetail"), value.checkpoint.details);
@@ -523,7 +522,6 @@
         );
       }
       progress(value);
-      if (value.gaming) globalThis.RedGamingAdmin?.render(value.gaming);
       const historyDiagnostics = id("historyDiagnostics");
       const historyKey = JSON.stringify(value.history?.weeks || []);
       if (
@@ -600,7 +598,7 @@
         id("browserCheck"),
         "Dashboard checked " +
           date(value.server_time) +
-          " · next update in 60 seconds",
+          " · next update in 90 seconds",
       );
     } else {
       const rows = new Map((value.rows || []).map((row) => [row.rank, row]));
@@ -614,14 +612,10 @@
         text(node.querySelector("[data-wager]"), row?.wager || "$0.00");
         text(node.querySelector("[data-prize]"), currency(site.prizes[n]));
       });
+      document.dispatchEvent(new CustomEvent('shuffle:update',{detail:{rows:value.rows||[],server_time:value.server_time}}));
+      if (id('shuffleNext')) id('shuffleNext').textContent = value.shuffle_next_check ? 'Next check: '+date(value.shuffle_next_check) : 'Provider check queued';
       if (value.empiredrop)
-        document.dispatchEvent(new CustomEvent('empiredrop:update', { detail: value.empiredrop }));
-      if (value.boss)
-        document.dispatchEvent(
-          new CustomEvent("boss:summary", {
-            detail: { boss: value.boss, server_time: value.server_time },
-          }),
-        );
+        document.dispatchEvent(new CustomEvent('empiredrop:update', { detail: {...value.empiredrop, shuffle_site: value.site} }));
       text(
         id("streamStatus"),
         !value.stream?.available
@@ -740,7 +734,6 @@
         );
         // Rankings already have a five-second conditional feed. Do not send
         // the same private lists again in the slower provider-status response.
-        url.searchParams.set("gaming", "0");
         if (id("codeRed")?.open) url.searchParams.set("code_red", "1");
       }
       const result = await getJSON(url);
@@ -766,11 +759,11 @@
       );
     } finally {
       busy = false;
-      if (!next) next = began + 60000;
+      if (!next) next = began + 90000;
       else if (next <= began)
-        next += 60000 * (Math.floor((began - next) / 60000) + 1);
+        next += 90000 * (Math.floor((began - next) / 90000) + 1);
       if (next <= Date.now())
-        next += 60000 * (Math.floor((Date.now() - next) / 60000) + 1);
+        next += 90000 * (Math.floor((Date.now() - next) / 90000) + 1);
       const urgent =
         Date.now() < urgentUntil && Object.values(jobs).some(checkingSoon);
       const delay = pollAgain
@@ -800,7 +793,7 @@
           : null;
         jobs = value.jobs || jobs;
         toast(value.message);
-        urgentUntil = Date.now() + 60000;
+        urgentUntil = Date.now() + 90000;
         next = 0;
         await poll();
       } catch (error) {
