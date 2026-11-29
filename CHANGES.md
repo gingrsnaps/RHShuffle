@@ -1,3 +1,11 @@
+# 2026.11.29 — Provider calendar correction
+
+- Shuffle corrected to Nov 24–Dec 1, 2026, Tuesday 6 PM EST boundaries with automatic weekly rollover and local recovery checkpoints.
+- EmpireDrop changed from erroneous weekly/custom default to monthly, 28th-to-28th, 6 PM Eastern with DST-safe calendar arithmetic.
+- Admin and public views use the same independent EmpireDrop saved schedule; live admin status also refreshes the displayed period.
+- Corrected configuration, bundled state, and admin seed in sync; older known August default windows are migrated without replacing other administrator schedules.
+- Community Boss remains removed; dual-provider design and credentials unchanged.
+
 # RedHunllef Dual-Provider Stability Release — 2026-11-29
 
 - Permanently removed all active Community Boss / RedPoints routes, imports, frontend templates, scripts, styles, and workers.

@@ -41,3 +41,17 @@ test('mobile styles and reduced-motion support included',()=>{
  assert.match(css,/@media\(max-width:420px\)/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
 });
+
+test('EmpireDrop uses a monthly admin schedule and publishes its saved dates',()=>{
+ const html=read('templates/admin_empiredrop.html');
+ const publicPage=read('templates/index.html');
+ const controller=read('static/admin-empiredrop.js');
+ const publicController=read('static/empiredrop.js');
+ assert.match(html,/option value="monthly"/);
+ assert.match(html,/empireSavedWindow/);
+ assert.match(html,/empireSavedMode/);
+ assert.match(publicPage,/empireRaceWindow/);
+ assert.match(controller,/data\.schedule\.start_et/);
+ assert.match(publicController,/board\.schedule\.mode === 'monthly'/);
+ assert.doesNotMatch(html,/Auto-repeat Tuesday 6 PM Eastern/);
+});

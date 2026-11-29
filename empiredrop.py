@@ -34,7 +34,7 @@ MAX_PAGES = 20
 # Requested fixed EmpireDrop race. Both dates fall in EST (UTC-05:00).
 # No Shuffle settings are consulted, and these defaults are only used when a
 # saved EmpireDrop schedule has never been explicitly configured.
-DEFAULT_RACE = {'mode': 'custom', 'start_time': 1795906800, 'end_time': 1798498800}
+DEFAULT_RACE = {'mode': 'monthly', 'day': 28, 'hour': 18}
 
 # Legacy fields are accepted to migrate older saved admin settings. Only the
 # documented race_slug and fixed API contract are used for live requests.
@@ -68,19 +68,42 @@ def current_week(now=None):
     return int(start.timestamp()), int(end.timestamp())
 
 
+def current_month(now=None, day=28, hour=18):
+    """Recurring calendar month, 28th at 6 PM ET to next 28th at 6 PM ET.
+
+    Compute each endpoint in America/New_York separately. A monthly race is
+    not a fixed 30-day period, and DST transitions must not shift wall time.
+    """
+    moment = datetime.fromtimestamp(int(time.time() if now is None else now), EASTERN)
+    if type(day) is not int or not 1 <= day <= 28 or type(hour) is not int or not 0 <= hour <= 23:
+        raise ValueError('Invalid monthly EmpireDrop anchor.')
+    start = datetime(moment.year, moment.month, day, hour, tzinfo=EASTERN)
+    if moment < start:
+        year, month = (moment.year - 1, 12) if moment.month == 1 else (moment.year, moment.month - 1)
+        start = datetime(year, month, day, hour, tzinfo=EASTERN)
+    year, month = (start.year + 1, 1) if start.month == 12 else (start.year, start.month + 1)
+    end = datetime(year, month, day, hour, tzinfo=EASTERN)
+    return int(start.timestamp()), int(end.timestamp())
+
+
 def schedule(admin, now=None):
-    """EmpireDrop has its OWN race window; Shuffle dates are never consulted."""
+    """EmpireDrop calendar is independent from Shuffle, including public state."""
     saved = admin.get('empiredrop_race')
     if not isinstance(saved, dict) or not saved:
         saved = DEFAULT_RACE
-    mode = saved.get('mode', 'custom')
+    mode = saved.get('mode', 'monthly')
     if mode == 'custom':
         start, end = int(saved.get('start_time', 0)), int(saved.get('end_time', 0))
         if not 0 < start < end <= 4102444799:
             raise ValueError('Invalid saved EmpireDrop schedule.')
+    elif mode in ('monthly', 'weekly'):
+        # Legacy weekly was an incorrect EmpireDrop option; treat it as the
+        # requested monthly 28th-to-28th schedule without changing Shuffle.
+        mode = 'monthly'
+        day, hour = int(saved.get('day', 28)), int(saved.get('hour', 18))
+        start, end = current_month(now, day=day, hour=hour)
     else:
-        mode = 'weekly'
-        start, end = current_week(now)
+        raise ValueError('Invalid saved EmpireDrop schedule mode.')
     return dict(start_time=start, end_time=end, mode=mode,
                 start_et=fmt_et(start), end_et=fmt_et(end),
                 start_input=local_input(start), end_input=local_input(end), code=CODE)

@@ -1,4 +1,4 @@
-# RedHunllef Dual-Provider Stability — complete file map
+# RedHunllef — Weekly Shuffle / Monthly EmpireDrop, complete file map
 
 - `BUILD_MANIFEST.json`
 - `CHANGES.md`
@@ -60,6 +60,7 @@
 - `templates/login.html`
 - `templates/macros.html`
 - `templates/recovery_panel.html`
+- `tests/test_calendar_cycles.py`
 - `tests/test_empiredrop_contract.py`
 - `tests/test_frontend.cjs`
 - `tests/test_http.py`

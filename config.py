@@ -8,7 +8,7 @@ from pathlib import Path
 
 from race_support import DEFAULT_PRIZES, canonical_site, read_json
 
-RELEASE = "2026.11.29-stability-dual-provider"
+RELEASE = "2026.11.29-schedule-corrected-monthly"
 INTERVAL = 90
 
 
@@ -94,8 +94,8 @@ class Config:
         self.raw_fallback = str(os.getenv("ALLOW_RAW_WAGER_FALLBACK", defaults.get("allow_raw_wager_fallback", False))).lower() in {"1", "true"}
         self.limit = min(10000, max(100, int(os.getenv("FULL_LEADERBOARD_MAX", "300"))))
         site = dict(site_name="RedHunllef", race_title="RedHunllef Wager Race",
-                    race_description="Your wagers. Your place. The race is on.", start_time=0, end_time=0,
-                    refresh_seconds=60, leaderboard_size=15, prizes={str(k): str(v) for k, v in DEFAULT_PRIZES.items()},
+                    race_description="Your wagers. Your place. The race is on.", start_time=1795561200, end_time=1796166000,
+                    refresh_seconds=90, leaderboard_size=15, prizes={str(k): str(v) for k, v in DEFAULT_PRIZES.items()},
                     kick_channel_slug="redhunllef", campaign_code_filter="Red", sponsor_name="Shuffle.com",
                     sponsor_url="https://shuffle.com/?r=Red", stream_url="https://kick.com/redhunllef",
                     community_name="Red Community", community_url="", responsible_gambling_url="https://www.ncpgambling.org/")

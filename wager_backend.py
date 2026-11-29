@@ -32,6 +32,7 @@ from config import Config, RELEASE
 from presentation import changes, checkpoint_status, export_marker
 from store_schema import upgrade_store
 from race import calculate, empty, phase, token
+from race_support import is_shuffle_week
 from race_support import (DEFAULT_PRIZES, WEIGHTING_RULES, TEXT_LIMITS, URL_FIELDS,
                           canonical_site, clean_overrides, clean_snapshots, csv_text,
                           decimal_amount, eastern_epoch, empty_snapshots, fmt_et,
@@ -421,8 +422,8 @@ def create_app(root=None, testing=False):
                 # Backward compatibility with an already-open older admin page.
                 raise Conflict('The admin page is stale. Reload before saving EmpireDrop dates.')
             mode = request.form.get('mode')
-            if mode == 'weekly':
-                value = {'mode':'weekly'}
+            if mode == 'monthly':
+                value = {'mode':'monthly', 'day':28, 'hour':18}
             elif mode == 'custom':
                 start = eastern_epoch(request.form.get('start_et'))
                 end = eastern_epoch(request.form.get('end_et'))
@@ -436,7 +437,7 @@ def create_app(root=None, testing=False):
             runtime.commit(candidate, g.revision)
             runtime.empiredrop.request_refresh()
             # The redirect reloads the actual saved dates directly from disk.
-            return admin_saved('EmpireDrop dates saved and confirmed. Shuffle schedule unchanged.',
+            return admin_saved('EmpireDrop monthly/custom schedule saved. The public board uses these same dates. Shuffle unchanged.',
                                'empiredrop', 'empireSchedule')
         except (ValueError, Conflict) as exc:
             return render_admin('empiredrop', errors={'empiredrop':str(exc)},
@@ -658,6 +659,9 @@ def create_app(root=None, testing=False):
                         candidate["race_history"].append({k: old[k] for k in ("site_settings", "overrides", "leaderboard_snapshots")} | {"archived_at":int(time.time())})
                     candidate["overrides"], reason = {}, "before-race-change"
                 candidate["site_settings"] = site
+                # Weekly Tue 6PM Eastern races advance automatically after
+                # cutoff; non-weekly custom schedules remain manual.
+                candidate['shuffle_weekly'] = is_shuffle_week(site['start_time'], site['end_time'])
                 snapshot = empty(site) if changed_race else calculate(runtime.shuffle, candidate, config)
                 detail = "Race published. A fresh check is queued for the saved dates; watch its progress below."
             elif action_name == "override":

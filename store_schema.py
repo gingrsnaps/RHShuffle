@@ -3,9 +3,9 @@ from __future__ import annotations
 import copy
 import secrets
 import time
-from race_support import STORE_VERSION, canonical_site, clean_overrides, clean_snapshots, integer, race_key, validate_site
+from race_support import (STORE_VERSION, canonical_site, clean_overrides, clean_snapshots, integer, race_key, validate_site,
+                          SHUFFLE_NOV24_START, SHUFFLE_DEC01_END, LEGACY_BUNDLED_SHUFFLE, is_shuffle_week)
 from weekly_history import clean_history
-from empiredrop import DEFAULT_RACE, schedule as empire_schedule
 from empiredrop import DEFAULT_RACE, schedule as empire_schedule
 
 
@@ -39,6 +39,10 @@ def upgrade_store(value, defaults, health_defaults):
     if not isinstance(raw_site, dict):
         raise ValueError("Saved race settings must be an object; they were not replaced with defaults.")
     site = canonical_site(raw_site, defaults)
+    # Repair ONLY the known stale August schedule from the bundled project.
+    # Never overwrite a different interval that an administrator deliberately saved.
+    if (site['start_time'],site['end_time']) in LEGACY_BUNDLED_SHUFFLE:
+        site['start_time'], site['end_time'] = SHUFFLE_NOV24_START, SHUFFLE_DEC01_END
     errors = validate_site(site)
     if errors:
         raise RuntimeError("Saved race settings need correction: " + "; ".join(errors.values()))
@@ -47,7 +51,16 @@ def upgrade_store(value, defaults, health_defaults):
     # additively; never replace a valid custom schedule the admin already saved.
     if not isinstance(store.get('empiredrop_race'), dict) or not store.get('empiredrop_race'):
         store['empiredrop_race'] = copy.deepcopy(DEFAULT_RACE)
-    empire_schedule(store)  # Validate dates without changing the saved mode.
+    elif store['empiredrop_race'].get('mode') == 'weekly':
+        store['empiredrop_race'] = copy.deepcopy(DEFAULT_RACE)
+    elif (store['empiredrop_race'].get('mode') == 'custom' and
+          store['empiredrop_race'].get('start_time') == 1795906800 and
+          store['empiredrop_race'].get('end_time') == 1798498800):
+        # The previous fixed Nov 28–Dec 28 request is a monthly race anchor.
+        # Convert that exact default to automatic monthly periods, not arbitrary custom dates.
+        store['empiredrop_race'] = copy.deepcopy(DEFAULT_RACE)
+    empire_schedule(store)  # Validate the independent monthly/custom calendar.
+    store.setdefault('shuffle_weekly', is_shuffle_week(site['start_time'], site['end_time']))
     store.setdefault('settings_revision', 1)
     store.setdefault("data_revision", 1)
     for field in ("settings_revision", "data_revision"):

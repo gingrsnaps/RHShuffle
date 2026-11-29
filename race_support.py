@@ -9,7 +9,7 @@ import hashlib
 import json
 import re
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -19,6 +19,34 @@ try:
     EASTERN = ZoneInfo("America/New_York")
 except ZoneInfoNotFoundError as exc:
     raise RuntimeError("Eastern Time data is missing. Install requirements.txt, including tzdata.") from exc
+
+# Exact first corrected Shuffle period; old bundled state used an August test race.
+SHUFFLE_NOV24_START = 1795561200   # Tue 2026-11-24 18:00 EST
+SHUFFLE_DEC01_END = 1796166000     # Tue 2026-12-01 18:00 EST
+LEGACY_BUNDLED_SHUFFLE = {(1785880800, 1786485600), (1787090400, 1787695200)}
+
+
+def shuffle_week(now=None):
+    """Current Tue 18:00 → Tue 18:00 Eastern week, including DST changes."""
+    local = datetime.fromtimestamp(time.time() if now is None else now, EASTERN)
+    day = local.date() - timedelta(days=(local.weekday()-1) % 7)
+    start = datetime(day.year, day.month, day.day, 18, tzinfo=EASTERN)
+    if start > local:
+        day -= timedelta(days=7)
+        start = datetime(day.year, day.month, day.day, 18, tzinfo=EASTERN)
+    end_day = day + timedelta(days=7)
+    end = datetime(end_day.year,end_day.month,end_day.day,18,tzinfo=EASTERN)
+    return int(start.timestamp()), int(end.timestamp())
+
+
+def is_shuffle_week(start, end):
+    try:
+        a,b = datetime.fromtimestamp(start,EASTERN),datetime.fromtimestamp(end,EASTERN)
+        return (a.weekday(),a.hour,a.minute,a.second)==(1,18,0,0) and \
+               (b.weekday(),b.hour,b.minute,b.second)==(1,18,0,0) and \
+               (b.date()-a.date()).days==7
+    except (OSError,TypeError,ValueError,OverflowError):
+        return False
 
 STORE_VERSION = 7
 DEFAULT_PRIZES = dict(enumerate(

@@ -11,7 +11,7 @@ from config import INTERVAL, RELEASE
 from integrations import Providers, ProviderError
 from storage import Store, StoreError, Conflict
 from race import calculate, empty, freshness, normalize, phase, rank, token
-from race_support import fmt_et, money, race_key
+from race_support import fmt_et, money, race_key, shuffle_week, is_shuffle_week
 from weekly_history import WeeklyHistory
 from empiredrop import EmpireDropBoard
 
@@ -50,12 +50,50 @@ class Runtime:
         self.shuffle["edits"] = edits
 
     def sync(self):
+        """Read current saved settings and roll only real Tue-to-Tue Shuffle weeks.
+
+        The application owns one JSON writer at a time. A completed weekly
+        race is snapshotted before moving to the current Eastern calendar week.
+        EmpireDrop's monthly schedule is never consulted or modified here.
+        """
         revision, admin = self.store.admin()
+        site = admin['site_settings']
+        now = int(time.time())
+        if (admin.get('shuffle_weekly') is True and now >= site['end_time'] and
+                is_shuffle_week(site['start_time'], site['end_time'])):
+            new_start, new_end = shuffle_week(now)
+            if new_start > site['start_time']:
+                candidate = copy.deepcopy(admin)
+                # Store a separate completed-race archive and keep an on-disk
+                # recovery checkpoint before touching current standings.
+                old = self.store.live('shuffle') or empty(site)
+                candidate['race_history'].append(dict(
+                    site_settings=copy.deepcopy(site),
+                    overrides=copy.deepcopy(admin['overrides']),
+                    leaderboard_snapshots=dict(
+                        race_key=race_key(site),
+                        last_top15=copy.deepcopy(old.get('rows', [])[:15]),
+                        prev_top15=copy.deepcopy(old.get('previous_top', [])[:15]),
+                        updated_at=old.get('updated_at') or None),
+                    archived_at=now))
+                candidate['overrides'] = {}
+                candidate['site_settings'].update(start_time=new_start, end_time=new_end)
+                try:
+                    revision = self.store.save(candidate, revision,
+                        snapshot=empty(candidate['site_settings']),
+                        backup_reason='shuffle-tuesday-rollover')
+                    admin = candidate
+                    LOG.info('SHUFFLE Weekly rollover: %s → %s; EmpireDrop unchanged.',
+                             fmt_et(new_start), fmt_et(new_end))
+                    if hasattr(self, 'events'):
+                        self.events['shuffle'].set()
+                except Conflict:
+                    revision, admin = self.store.admin()
         with self.lock:
             if revision != self.revision:
                 self.revision, self.admin = revision, admin
-                saved = self.store.live("shuffle")
-                self.shuffle = saved if saved and saved.get("key") == race_key(admin["site_settings"]) else empty(admin["site_settings"])
+                saved = self.store.live('shuffle')
+                self.shuffle = saved if saved and saved.get('key') == race_key(admin['site_settings']) else empty(admin['site_settings'])
                 self.restore_edits()
             return self.revision, copy.deepcopy(self.admin)
 
@@ -66,7 +104,13 @@ class Runtime:
             if snapshot is not None:
                 self.shuffle = copy.deepcopy(snapshot)
 
-    def public(self):
+    def public(self, *, sync=True):
+        # Keep the public calendar in sync when a Tuesday cutoff passes even if
+        # the provider thread has not yet reached its next 90-second check.
+        # Callers already holding runtime.lock must sync BEFORE acquiring it;
+        # otherwise simultaneous provider commits can deadlock (lock inversion).
+        if sync:
+            self.sync()
         with self.lock:
             site, value, kick = copy.deepcopy(self.admin["site_settings"]), copy.deepcopy(self.shuffle), copy.deepcopy(self.kick)
         site.update(start_et=fmt_et(site["start_time"]), end_et=fmt_et(site["end_time"]),
@@ -84,10 +128,12 @@ class Runtime:
         stream["available"] = available
         fresh = freshness(value)
         fresh.pop("error", None)
+        empire = self.empiredrop.public(site)
         return dict(release=RELEASE, server_time=int(time.time()), interval=INTERVAL, site=site, rows=rows,
-                    empiredrop=self.empiredrop.public(site), shuffle_next_check=self.jobs["shuffle"].get("next_check", 0),
+                    empiredrop=empire, shuffle_next_check=self.jobs["shuffle"].get("next_check", 0),
                     leaderboard_message=self.empty_message(site, value),
-                    freshness=fresh, stream=stream, revision=token([site, rows, fresh, stream]))
+                    freshness=fresh, stream=stream,
+                    revision=token([site, rows, fresh, stream, empire]))
 
     @staticmethod
     def empty_message(site, snapshot):
@@ -112,8 +158,10 @@ class Runtime:
     def status(self):
         if self.started:
             self.start()  # Recover a stopped worker without starting jobs in factory-only tests.
+        # The public projection may read EmpireDrop's saved JSON. Finish all
+        # storage reads before taking the Runtime lock to avoid lock inversion.
+        data = self.public()
         with self.lock:
-            data = self.public()
             data["runtime_id"] = self.instance_id
             data.update(rows=copy.deepcopy(self.shuffle["rows"]), edits=copy.deepcopy(self.shuffle.get("edits", [])),
                         red=copy.deepcopy(self.shuffle.get("red", [])), red_total=self.shuffle.get("red_total", 0),
@@ -127,8 +175,10 @@ class Runtime:
             data["diagnostics"].update(race_state=phase(self.admin["site_settings"]),
                 campaign_filter=self.admin["site_settings"]["campaign_code_filter"], endpoint_kind=self.config.endpoint,
                 aggregation=self.config.aggregation, qualifying_players=data["count"], loaded_players=len(data["rows"]))
-            data['history'] = self.history.diagnostics()
-            return data
+        # History diagnostics also read the shared store, so do this outside
+        # the Runtime snapshot lock; a slow disk must not block live workers.
+        data['history'] = self.history.diagnostics()
+        return data
 
     def job_status(self):
         with self.lock:

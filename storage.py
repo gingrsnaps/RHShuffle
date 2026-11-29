@@ -182,10 +182,9 @@ class Store:
                 # They no longer have routes, workers, validators or active writes.
                 missing_schedule = not isinstance(existing['admin'].get('empiredrop_race'), dict) or not existing['admin'].get('empiredrop_race')
                 retired_fields = any(k in existing for k in ('boss','avatar','gaming'))
-                if missing_schedule or retired_fields:
+                if missing_schedule or retired_fields or upgraded != existing['admin']:
                     updated = copy.deepcopy(existing)
-                    if missing_schedule:
-                        updated['admin']['empiredrop_race'] = upgraded['empiredrop_race']
+                    updated['admin'] = upgraded
                     if retired_fields:
                         archive = updated.get('retired_gameplay')
                         if archive is None: archive = {}
@@ -195,6 +194,8 @@ class Store:
                             if field in updated:
                                 archive.setdefault(field, updated.pop(field))
                         updated['retired_gameplay'] = archive
+                    # Recovery checkpoint before migrating existing accounts/settings.
+                    self.backup_in(updated, 'schedule-upgrade-2026-11-29', existing)
                     updated['revision'] += 1
                     atomic_json(self.path, updated)
                     self._remember(updated)

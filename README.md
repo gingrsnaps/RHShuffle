@@ -1,6 +1,6 @@
 # RedHunllef · Dual-Provider Stability Release
 
-Release `2026.11.29-stability-dual-provider` · Origin: `gingrsnaps/RHShuffle` with the more recent independent EmpireDrop date fixes from the supplied source ZIP.
+Release `2026.11.29-schedule-corrected-monthly` · Origin: `gingrsnaps/RHShuffle` with the more recent independent EmpireDrop date fixes from the supplied source ZIP.
 
 **One command:** `python wager_backend.py`. Only two wager leaderboards (Shuffle and EmpireDrop) and their administration run. Community Boss and RedPoints gameplay routes, workers, templates, and assets have been retired. Existing older gameplay records are archived inertly in `data/state.json` under `retired_gameplay` for data-loss prevention; the site never reads or updates them.
 
@@ -21,10 +21,14 @@ Open `http://localhost:8080`. Admin: `/admin`; direct tabs `/admin?tab=shuffle` 
 - Automatic 90-second provider checks, server-derived next-check time and 45-second placement arrows.
 - Source errors retain previously verified standings. Credential details are server-side.
 
+## Shuffle schedule
+
+Shuffle is configured for **November 24, 2026, 6:00 PM EST → December 1, 2026, 6:00 PM EST**. This Tuesday 6 PM Eastern weekly race rolls forward automatically after each cutoff, preserving archived rankings and backups. EmpireDrop uses its separate monthly schedule and cannot change Shuffle dates.
+
 ## EmpireDrop
 
 - Referral: `red` · `https://empiredrop.com/c/red`.
-- Its own race schedule: **November 28, 2026, 6:00 PM EST → December 28, 2026, 6:00 PM EST** by default.
+- Its own **monthly** race schedule, 28th at 6 PM Eastern to next 28th at 6 PM Eastern. The initial window is **November 28, 2026, 6:00 PM EST → December 28, 2026, 6:00 PM EST**.
 - Its own Top 15, protected provider-name admin view, API configuration, connection test and diagnostic panel.
 - API checks have a 90-second baseline, increasing to the provider cache duration. Failed checks retain the last confirmed snapshot, and manual checks are rate-limited.
 - Only official HTTPS `empiredrop.com` hosts are accepted. No provider redirect is followed with credentials.

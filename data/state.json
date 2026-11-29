@@ -18,9 +18,9 @@
       "site_name": "RedHunllef",
       "race_title": "RedHunllef Wager Race",
       "race_description": "Track the top weighted wagerers for RedHunllef's active race.",
-      "start_time": 1785880800,
-      "end_time": 1786485600,
-      "refresh_seconds": 60,
+      "start_time": 1795561200,
+      "end_time": 1796166000,
+      "refresh_seconds": 90,
       "leaderboard_size": 15,
       "prizes": {
         "1": "1800.0",
@@ -67,10 +67,11 @@
     "race_history": [],
     "superadmin": "gingrsnaps",
     "empiredrop_race": {
-      "mode": "custom",
-      "start_time": 1795906800,
-      "end_time": 1798498800
-    }
+      "mode": "monthly",
+      "day": 28,
+      "hour": 18
+    },
+    "shuffle_weekly": true
   },
   "live": {
     "shuffle": {

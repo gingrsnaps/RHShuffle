@@ -15,7 +15,7 @@
     if (end) end.required = custom;
     if (preview) preview.textContent = custom
       ? `Will save EmpireDrop: ${(start?.value || 'start required').replace('T', ' ')} Eastern → ${(end?.value || 'end required').replace('T', ' ')} Eastern`
-      : 'Weekly mode selected. Dates above are ignored until Custom is selected.';
+      : 'Monthly mode selected: every 28th at 6 PM Eastern. Custom date fields are ignored.';
   }
   // Editing either date must activate custom mode. The old interface could
   // silently accept Weekly while ignoring both newly entered values.
@@ -30,6 +30,14 @@
   const fmt = t => t ? new Intl.DateTimeFormat('en-US', {timeZone:'America/New_York', dateStyle:'medium', timeStyle:'short'}).format(new Date(t*1000)) + ' ET' : 'Not yet verified';
   const render = data => {
     if (expired) return;
+    if (data.schedule) {
+      // The saved admin display and the public race clock use one schedule.
+      // Never overwrite unsaved values inside the active date form.
+      if (id('empireSavedWindow')) id('empireSavedWindow').textContent =
+        (data.schedule.start_et || '') + ' → ' + (data.schedule.end_et || '');
+      if (id('empireSavedMode')) id('empireSavedMode').textContent =
+        data.schedule.mode === 'monthly' ? 'Monthly · 28th to 28th, 6 PM Eastern' : 'Custom race dates';
+    }
     id('empireAdminStatus').textContent = data.label || 'Awaiting verified EmpireDrop data';
     id('empireAdminConfirmed').textContent = fmt(data.updated_at);
     id('empireAdminAttempted').textContent = fmt(data.attempt_at);

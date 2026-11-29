@@ -79,7 +79,7 @@
     if (id('empireChecked')) id('empireChecked').textContent = board.updated_at ? 'Last verified: '+date(board.updated_at) : 'Not yet verified';
     if (id('empireNext')) id('empireNext').textContent=board.next_check ? 'Next check: '+date(board.next_check) : 'Next check pending';
     if (board.schedule) {
-      if (id('empireRaceMode')) id('empireRaceMode').textContent = board.schedule.mode === 'weekly' ? 'Weekly · Tuesday 6 PM ET' : 'Custom race';
+      if (id('empireRaceMode')) id('empireRaceMode').textContent = board.schedule.mode === 'monthly' ? 'Monthly · 28th at 6 PM ET' : 'Custom race';
       if (id('empireRaceWindow')) id('empireRaceWindow').textContent = (board.schedule.start_et || '')+' → '+(board.schedule.end_et || '');
     }
     // /public-state refreshes the main hero for Shuffle; restore EmpireDrop's

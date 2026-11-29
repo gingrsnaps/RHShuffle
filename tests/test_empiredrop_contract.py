@@ -35,7 +35,9 @@ class FakeConfig:
 class EmpireDropTests(unittest.TestCase):
     def test_referral_literal(self): self.assertEqual(CODE,'red')
     def test_fixed_start_and_end(self):
-        board = schedule({})
+        # Pin the as-of date: a monthly calendar must roll after Dec 28.
+        now = datetime(2026, 11, 29, 12, tzinfo=ZoneInfo('America/New_York')).timestamp()
+        board = schedule({}, now)
         east = ZoneInfo('America/New_York')
         self.assertEqual(datetime.fromtimestamp(board['start_time'],east).strftime('%Y-%m-%d %H:%M %Z'),'2026-11-28 18:00 EST')
         self.assertEqual(datetime.fromtimestamp(board['end_time'],east).strftime('%Y-%m-%d %H:%M %Z'),'2026-12-28 18:00 EST')

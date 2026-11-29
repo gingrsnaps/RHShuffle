@@ -27,18 +27,18 @@
 </section>
 <section class="panel form-panel" aria-labelledby="empireDatesTitle">
   <p class="eyebrow">EMPIREDROP ONLY</p><h2 id="empireDatesTitle">Independent race dates</h2>
-  <p>Currently selected: <strong>{{ 'Automatic Tuesday 6 PM ET weekly race' if empire_admin.schedule.mode == 'weekly' else 'Custom race dates' }}</strong>.</p>
-  <p class="muted">{{ empire_admin.schedule.start_et }} → {{ empire_admin.schedule.end_et }}. Daylight saving is handled automatically.</p>
+  <p>Currently selected: <strong id="empireSavedMode">{{ 'Monthly · 28th to 28th, 6 PM Eastern' if empire_admin.schedule.mode == 'monthly' else 'Custom race dates' }}</strong>.</p>
+  <p class="muted"><span id="empireSavedWindow">{{ empire_admin.schedule.start_et }} → {{ empire_admin.schedule.end_et }}</span>. Daylight saving is handled automatically.</p>
   {% if superadmin %}
   {{ action_feedback('empireSchedule') }}
   <form method="post" action="/admin/empiredrop/schedule" class="stack" data-dirty>
     <input type="hidden" name="csrf" value="{{ csrf() }}"><input type="hidden" name="revision" value="{{ revision }}"><input type="hidden" name="schedule_token" value="{{ empire_admin.schedule.token }}">
-    <div class="field"><label for="empireMode">EmpireDrop schedule</label><select id="empireMode" name="mode"><option value="weekly" {% if empire_admin.schedule.mode=='weekly' %}selected{% endif %}>Auto-repeat Tuesday 6 PM Eastern (recommended)</option><option value="custom" {% if empire_admin.schedule.mode=='custom' %}selected{% endif %}>Custom start/end</option></select></div>
+    <div class="field"><label for="empireMode">EmpireDrop schedule</label><select id="empireMode" name="mode"><option value="monthly" {% if empire_admin.schedule.mode=='monthly' %}selected{% endif %}>Monthly · 28th to 28th at 6 PM Eastern (recommended)</option><option value="custom" {% if empire_admin.schedule.mode=='custom' %}selected{% endif %}>Custom start/end</option></select></div>
     <div class="form-grid">
       <div class="field"><label for="empireStart">Custom start · Eastern</label><input id="empireStart" name="start_et" type="datetime-local" value="{{ empire_admin.schedule.start_input }}"></div>
       <div class="field"><label for="empireEnd">Custom end · Eastern</label><input id="empireEnd" name="end_et" type="datetime-local" value="{{ empire_admin.schedule.end_input }}"></div>
     </div>
-    <p class="small muted">Changing either date automatically selects <strong>Custom start/end</strong> when JavaScript is enabled. The saved calendar is confirmed after the page reloads. The dates affect only EmpireDrop, not Shuffle.</p>
+    <p class="small muted">Changing either date automatically selects <strong>Custom start/end</strong> when JavaScript is enabled. The saved calendar is confirmed after the page reloads. The public EmpireDrop calendar uses this saved schedule directly. Monthly mode rolls over automatically on the 28th at 6 PM ET. Shuffle remains Tuesday-to-Tuesday.</p>
     <p class="small muted" id="empireSchedulePreview" role="status">Selected dates will appear here before saving. Times are interpreted in Eastern Time.</p>
     <button class="button primary" type="submit">Save EmpireDrop schedule</button>
   </form>
