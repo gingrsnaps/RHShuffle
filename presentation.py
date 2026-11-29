@@ -1,6 +1,7 @@
 """Small view models for change review and private recovery status."""
 import re
 
+MAX_NUMBER = 2**53 - 1
 from race import token
 from race_support import fmt_et, money
 
@@ -36,30 +37,46 @@ def admin_fingerprint(admin):
         'users', 'secret_key', 'site_settings', 'overrides', 'race_history', 'banned_ips', 'audit_log')})
 
 
-def export_marker(admin, snapshot, empire, generated_at):
+def gaming_fingerprint(value):
+    return token({key: [p['version'], p['season'], p['name']] for key,p in value['players'].items()}) if value else ''
+
+
+def export_marker(admin, snapshot, generated_at, gaming=None):
     return dict(generated_at=generated_at, admin_token=admin_fingerprint(admin),
-                standings_token=token(snapshot.get('last_top15', [])), empire_token=token(empire or {}))
+                standings_token=token(snapshot['last_top15']),
+                gaming_token=gaming_fingerprint(gaming))
 
 
 def valid_marker(value):
-    if not isinstance(value, dict) or type(value.get('generated_at')) is not int:
+    """Accept new checkpoints and safely upgrade older checkpoint markers."""
+    if not isinstance(value, dict):
         return None
-    for key in ('admin_token','standings_token'):
-        if not isinstance(value.get(key), str) or not re.fullmatch('[a-f0-9]{20}', value[key]):
+    generated = value.get('generated_at')
+    if type(generated) is not int or not 0 <= generated <= 10**12:
+        return None
+    for key, length in (('admin_token', 20), ('standings_token', 20)):
+        if not isinstance(value.get(key), str) or not re.fullmatch(r'[a-f0-9]{%d}' % length, value[key]):
             return None
-    return value
+    result = {key: value[key] for key in ('generated_at', 'admin_token', 'standings_token')}
+    token_value = value.get('gaming_token', '')
+    if isinstance(token_value, str) and re.fullmatch(r'[a-f0-9]{20}|', token_value):
+        result['gaming_token'] = token_value
+    return result
 
 
-def checkpoint_status(marker, admin, rows, empire=None):
+def checkpoint_status(marker, admin, rows, gaming=None):
     marker = valid_marker(marker)
     if not marker:
         return dict(generated_at=0, label='No recovery export recorded', changes=True,
-                    details='Download a private recovery checkpoint after important changes.')
+                    details='Generate a private recovery file to protect this checkpoint.')
     changed = admin_fingerprint(admin) != marker.get('admin_token')
-    changed_rows = token(rows[:15]) != marker.get('standings_token')
-    changed_empire = token(empire or {}) != marker.get('empire_token')
-    notes = ([item for active,item in ((changed,'account or race settings'),
-              (changed_rows,'Shuffle standings'),(changed_empire,'EmpireDrop status')) if active])
-    return dict(generated_at=marker['generated_at'], changes=bool(notes),
-                label='Changes since last export' if notes else 'Checkpoint matches saved progress',
-                details=', '.join(notes) if notes else 'No changes since last recovery export.')
+    standings = token(rows[:15]) != marker.get('standings_token')
+    gaming_changed = marker.get('gaming_token', '') != gaming_fingerprint(gaming)
+    notes = []
+    if changed: notes.append('account or race settings changed')
+    if standings: notes.append('standings changed')
+    if gaming_changed: notes.append('RedPoints wallets or fairness receipts changed')
+    return dict(generated_at=marker.get('generated_at', 0),
+                changes=changed or standings or gaming_changed,
+                label='Changes since last export' if notes else 'Checkpoint matches current progress',
+                details='; '.join(notes) or 'No new saved progress since this export.')

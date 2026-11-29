@@ -65,7 +65,7 @@ class Measurements:
 
 def health_view(runtime, measurements, status):
     """Allow-listed support report: no arbitrary provider errors or identities."""
-    from config import RELEASE, INTERVAL
+    from config import RELEASE, INTERVAL, KICK_INTERVAL, EMPIREDROP_MIN_INTERVAL
     probe = runtime.store.readiness()
     stats = measurements.snapshot()
     storage = runtime.store.measurements.snapshot()['storage']
@@ -77,35 +77,35 @@ def health_view(runtime, measurements, status):
         last = job.get('last_success') or 0
         error = bool(job.get('error'))
         stalled = runtime.started and not job.get('worker_alive')
-        checking = job.get('state') == 'checking'
-        # Allow a full refresh plus its ongoing in-flight request before
-        # declaring last-success stale. A zero next_check during a check is
-        # expected, not automatically a broken timer.
-        delayed = bool(last and time.time()-last > max(3*INTERVAL,270))
-        state = 'warning' if error or stalled or (delayed and not checking) or not last else 'good'
+        delayed = bool(last and time.time()-last > 180)
+        state = 'warning' if error or stalled or delayed or not last else 'good'
         detail = ('Automatic worker stopped; check runtime logs.' if stalled else
-                  'Provider request is in progress; next check is scheduled after completion.' if checking else
                   'The provider has not confirmed a recent update. Saved data stays visible.' if state == 'warning' else
-                  'Automatic checks run on the provider cadence; values may remain unchanged.')
+                  f'Automatic checks run every {INTERVAL if key == "shuffle" else KICK_INTERVAL} seconds; values may remain unchanged.')
         cards.append(dict(key=key, label=label, state=state,
-                          status='Checking now' if checking and not error else 'Needs attention' if state == 'warning' else 'Connected', detail=detail,
+                          status='Needs attention' if state == 'warning' else 'Connected', detail=detail,
                           last_success=last, last_check=job.get('attempt_at', 0),
-                          worker_state=job.get('state',''), http_status=job.get('http_status'),
                           last_change=job.get('changed_at', 0), next_check=job.get('next_check', 0),
-                          action='/admin?tab=settings#diagnostics'))
-    # Third provider has an independent worker and last verified timestamp.
+                          action='/admin/settings#configurationDetails'))
+    # EmpireDrop is an independent source with provider-controlled cache TTL.
     empire = runtime.empiredrop.private_status()
-    empire_ok = bool(empire.get('updated_at')) and not empire.get('error')
-    cards.append(dict(key='empiredrop', label='EmpireDrop', state='good' if empire_ok else 'warning',
-                      status='Connected' if empire_ok else 'Awaiting verified data',
-                      detail=('No verified EmpireDrop results yet; see error category in the EmpireDrop admin panel.' if not empire.get('updated_at') else
-                              'Provider error: '+str(empire.get('error_kind','delayed')) if empire.get('error') else
-                              'Independent affiliate source; previously verified results preserved.'),
-                      last_success=empire.get('updated_at',0), last_check=empire.get('attempt_at',0),
-                      next_check=empire.get('next_check',0),
-                      action='/admin?tab=empiredrop'))
+    age = time.time() - (empire.get('updated_at') or 0) if empire.get('updated_at') else None
+    interval = max(EMPIREDROP_MIN_INTERVAL, int(empire.get('refresh_interval') or EMPIREDROP_MIN_INTERVAL))
+    failed = bool(empire.get('error')) or not empire.get('running')
+    state = 'warning' if failed or age is None or age > interval*2+60 else 'good'
+    cards.append(dict(key='empiredrop',label='EmpireDrop',state=state,
+                      status='Connected' if state=='good' else 'Needs attention',
+                      detail=('Latest verified ranking is delayed; the last good board stays visible.' if state=='warning'
+                              else 'Provider cache respected; automatic race updates running.'),
+                      last_success=empire.get('updated_at') or 0,
+                      last_check=empire.get('attempt_at') or 0,
+                      action='/admin/leaderboards/empiredrop'))
+    cards.append(dict(key='games', label='Games', state='good' if probe['ok'] else 'error',
+                      status='Ready to save play' if probe['ok'] else 'Saving unavailable',
+                      detail='Results are acknowledged after their save completes. Retry receipts prevent duplicate bets.',
+                      last_success=storage['last_write'], action='/admin/gaming'))
     cards.append(dict(key='storage', label='Saved data', state='good' if probe['ok'] else 'error',
                       status='Readable and writable' if probe['ok'] else 'Needs attention',
-                      detail=probe['message'], last_success=probe['checked_at'], action='/admin?tab=settings#recovery'))
+                      detail=probe['message'], last_success=probe['checked_at'], action='/admin/recovery'))
     return dict(release=RELEASE, generated_at=int(time.time()), ready=probe['ok'], components=cards,
                 metrics={**stats, 'storage':storage}, retention='Recent 512 requests and 256 store operations; reset on restart.')

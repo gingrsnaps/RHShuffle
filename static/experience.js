@@ -24,4 +24,14 @@
   }
   addEventListener("hashchange", revealAnchor);
   revealAnchor();
+  const select = document.getElementById("gameSelect");
+  select?.addEventListener("change", () => {
+    // Values are local template-owned routes, never arbitrary redirect inputs.
+    if (
+      /^\/gaming(?:\/(dice|keno|plinko|blackjack|limbo|coinflip|poker|baccarat))?$/.test(
+        select.value,
+      )
+    )
+      location.assign(select.value);
+  });
 })();

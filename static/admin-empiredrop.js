@@ -4,71 +4,37 @@
   if (!document.getElementById('empireAdminTitle')) return;
   const id = x => document.getElementById(x);
   let pending = false, expired = false;
-  const mode = id('empireMode');
-  const start = id('empireStart');
-  const end = id('empireEnd');
-  const preview = id('empireSchedulePreview');
-  function updateSchedulePreview() {
-    if (!mode) return;
-    const custom = mode.value === 'custom';
-    if (start) start.required = custom;
-    if (end) end.required = custom;
-    if (preview) preview.textContent = custom
-      ? `Will save EmpireDrop: ${(start?.value || 'start required').replace('T', ' ')} Eastern → ${(end?.value || 'end required').replace('T', ' ')} Eastern`
-      : 'Monthly mode selected: every 28th at 6 PM Eastern. Custom date fields are ignored.';
-  }
-  // Editing either date must activate custom mode. The old interface could
-  // silently accept Weekly while ignoring both newly entered values.
-  for (const field of [start, end]) {
-    for (const event of ['input', 'change']) field?.addEventListener(event, () => {
-      if (mode) mode.value = 'custom';
-      updateSchedulePreview();
-    });
-  }
-  mode?.addEventListener('change', updateSchedulePreview);
-  id('empireResetMonthly')?.addEventListener('click', () => {
-    if (mode) { mode.value='monthly'; mode.dispatchEvent(new Event('change',{bubbles:true})); }
-    updateSchedulePreview();
-  });
-  updateSchedulePreview();
-  const fmt = t => t ? new Intl.DateTimeFormat('en-US', {timeZone:'America/New_York', dateStyle:'medium', timeStyle:'short'}).format(new Date(t*1000)) + ' ET' : 'Not yet verified';
+  const fmt = t => t ? new Intl.DateTimeFormat('en-US', {timeZone:'America/New_York', year:'numeric', month:'short', day:'numeric', hour:'numeric', minute:'2-digit', timeZoneName:'short'}).format(new Date(t*1000)) : 'Not yet verified';
   const render = data => {
     if (expired) return;
-    if (data.schedule) {
-      // The saved admin display and the public race clock use one schedule.
-      // Never overwrite unsaved values inside the active date form.
-      if (id('empireSavedWindow')) id('empireSavedWindow').textContent =
-        (data.schedule.start_et || '') + ' → ' + (data.schedule.end_et || '');
-      if (id('empireSavedMode')) id('empireSavedMode').textContent =
-        data.schedule.mode === 'monthly' ? 'Monthly · 28th to 28th, 6 PM Eastern' : 'Custom race dates';
-    }
     id('empireAdminStatus').textContent = data.label || 'Awaiting verified EmpireDrop data';
+    if (id('empireRaceSlug')) id('empireRaceSlug').textContent = data.race_meta?.slug || 'Not discovered';
+    if (id('empireRaceMode')) id('empireRaceMode').textContent = (data.source_mode || 'races').toUpperCase();
     id('empireAdminConfirmed').textContent = fmt(data.updated_at);
     id('empireAdminAttempted').textContent = fmt(data.attempt_at);
     id('empireAdminChecking').textContent = data.checking ? 'Checking provider' : data.queued_at > data.attempt_at ? 'Refresh queued' : 'Idle';
     id('empireError').hidden = !data.error;
     id('empireError').textContent = data.error || '';
-    const provider = data.provider_race || {};
-    if (id('empireSourceMode')) id('empireSourceMode').textContent =
-      provider.source_mode === 'legacy_date_range' ? 'Legacy affiliate date-range feed' :
-      provider.source_mode === 'partner_race' ? 'Modern partner race' : 'Awaiting first connection';
-    if (id('empireCurrencyNote')) id('empireCurrencyNote').textContent = data.fx_note || 'USD totals pending validation';
-    if (id('empireOfficialSlug')) id('empireOfficialSlug').textContent = provider.race_slug || data.configuration?.race_slug || 'Auto-discovery';
-    if (id('empireOfficialWindow')) id('empireOfficialWindow').textContent = provider.provider_start_et ? provider.provider_start_et + ' → ' + provider.provider_end_et : 'No matched provider race yet';
-    if (id('empireCacheDuration')) id('empireCacheDuration').textContent = String(provider.cache_duration || data.effective_interval || 90) + ' seconds';
+    // Show the provider's actual active race when automatic recovery occurs.
+    const recovery = id('empireSlugRecovery');
+    if (recovery) {
+      recovery.hidden = !data.selection_warning;
+      recovery.textContent = data.selection_warning || '';
+    }
     const body = document.createDocumentFragment();
-    (Array.isArray(data.rows) ? data.rows.slice(0,15) : []).forEach(r => {
+    (Array.isArray(data.rows) ? data.rows.slice(0,10) : []).forEach(r => {
       const tr = document.createElement('tr');
-      for (const v of [String(r.source_rank || r.rank).padStart(2,'0'), r.username, r.wager]) {
+      for (const v of [String(r.rank).padStart(2,'0'), r.username, r.user_id || '—', r.wager, r.prize || '—']) {
         const td = document.createElement('td'); td.textContent = String(v ?? ''); tr.appendChild(td);
       }
       body.appendChild(tr);
     });
     if (!body.childNodes.length) {
-      const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 3;
-      td.textContent = 'No verified EmpireDrop wagers for the selected period.'; tr.appendChild(td); body.appendChild(tr);
+      const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 5;
+      td.textContent = 'No ranked players returned for this race. A closed race or a new race may return an empty ranking.'; tr.appendChild(td); body.appendChild(tr);
     }
     id('empireAdminRows').replaceChildren(body);
+    filterEmpirePlayers();
   };
   const clear = () => {
     expired = true; id('empireAdminRows').replaceChildren();
@@ -87,32 +53,6 @@
     } catch { if (!expired) id('empireAdminStatus').textContent = 'Status request failed; last known results may be stale.'; }
     finally { pending = false; }
   }
-  const discover = id('empireDiscoverRaces');
-  discover?.addEventListener('click', async () => {
-    discover.disabled = true;
-    const out=id('empireRacesResult'),picker=id('empireRacePicker'),wrap=id('empireRacePickerWrap');
-    if(out)out.textContent='Retrieving running EmpireDrop races…';
-    try {
-      const response=await fetch('/admin/empiredrop/races', {method:'POST',credentials:'same-origin',cache:'no-store',
-        headers:{'X-CSRF-Token':discover.dataset.csrf,'Accept':'application/json'}});
-      const body=await response.json();
-      if(!response.ok)throw Error(body.message||'Provider discovery unsuccessful');
-      if(picker) {
-        picker.replaceChildren(new Option('Select a running race',''));
-        for(const item of (body.races||[])) {
-          const label=String(item.name||item.slug)+' · '+String(item.currency||'')+' · '+String(item.start_date||'').slice(0,10);
-          picker.add(new Option(label,item.slug));
-        }
-      }
-      if(wrap)wrap.hidden=!body.races?.length;
-      if(out)out.textContent=(body.races?.length||0)+' running races found. Choose a race to fill the slug, then save.';
-    } catch(error){if(out)out.textContent=String(error?.message||'Could not list races').slice(0,220);}
-    finally{discover.disabled=false;}
-  });
-  id('empireRacePicker')?.addEventListener('change',event=>{
-    const slug=id('empire-race-slug');
-    if(slug){slug.value=event.target.value;slug.dispatchEvent(new Event('input',{bubbles:true}));}
-  });
   const test = id('testEmpireConnection');
   if (test) test.addEventListener('click', async () => {
     test.disabled = true;
@@ -128,7 +68,124 @@
     } catch { id('empireTestResult').textContent = 'Unable to complete the test.'; }
     finally { test.disabled = false; }
   });
+  // Diagnostic requests only return race IDs and field *names*, not player values
+  // or API credentials. They use the same CSRF/session protections as admin.
+  async function inspectRace(buttonId, path, payload = null) {
+    const button = id(buttonId), panel = id('empireRaceDiagnostics');
+    if (!button || !panel) return;
+    button.disabled = true;
+    panel.textContent = 'Contacting the EmpireDrop races API…';
+    try {
+      const response = await fetch(path, {
+        method: 'POST', credentials: 'same-origin', cache: 'no-store',
+        headers: {'Accept':'application/json', 'Content-Type':'application/json',
+                  'X-CSRF-Token': button.dataset.csrf},
+        body: JSON.stringify(payload || {})
+      });
+      if (response.status === 401 || response.status === 403) { clear(); return; }
+      const body = await response.json();
+      // Never interpolate response data as HTML; textContent prevents injection.
+      panel.textContent = JSON.stringify(body, null, 2);
+      // Race slugs from the API are offered as a selection helper, never
+      // written to settings until the admin clicks Save below.
+      const choices = id('empireDiscoveredSlugs');
+      if (choices && path.endsWith('/discover')) {
+        choices.replaceChildren();
+        const races = body.ok && Array.isArray(body.races) ? body.races : [];
+        if (races.length) {
+          const select = document.createElement('select');
+          select.id = 'empireDiscoveredRaceSelect';
+          const placeholder = document.createElement('option');
+          placeholder.value = ''; placeholder.textContent = 'Choose a race from the verified list';
+          select.appendChild(placeholder);
+          races.forEach(r => {
+            const option = document.createElement('option');
+            option.value = r.slug;
+            option.textContent = (r.name || r.slug) + ' · ' + r.slug;
+            select.appendChild(option);
+          });
+          const use = document.createElement('button');
+          use.type = 'button'; use.className = 'button';
+          use.textContent = 'Use selected race (not saved yet)';
+          use.addEventListener('click', () => {
+            if (!select.value) return;
+            id('empireRaceSlugInput').value = select.value;
+            id('empireRaceSlugInput').focus();
+          });
+          choices.append(select, use);
+        } else {
+          choices.textContent = 'No running races were returned. Finished and scheduled races are intentionally excluded.';
+        }
+      }
+    } catch {
+      panel.textContent = 'Race endpoint request failed. See server logs for a safe error classification.';
+    } finally { button.disabled = false; }
+  }
+  id('empireDiscover')?.addEventListener('click', () =>
+    inspectRace('empireDiscover', '/admin/empiredrop/discover'));
+  id('empireProbe')?.addEventListener('click', () =>
+    inspectRace('empireProbe', '/admin/empiredrop/probe',
+                {slug: id('empireRaceSlugInput')?.value?.trim() || ''}));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
   window.setInterval(poll, 15000);
-  poll();
 })();
+
+/* Prize preview is purely client-side: saving validates all ten amounts server-side. */
+(() => {
+  const form = document.querySelector('form[action="/admin/empiredrop/rewards"]');
+  if (!form) return;
+  const output = document.getElementById('empireRewardTotal');
+  function preview() {
+    let total = 0;
+    for (let i=1;i<=10;i++) {
+      const input = form.querySelector(`[name="prize_${i}"]`);
+      const n = Number(input?.value);
+      if (!Number.isFinite(n) || n<0) { output.textContent = 'Check amount for place '+i;return; }
+      total += n;
+    }
+    const currency = form.querySelector('[name="currency"]').value;
+    output.textContent = new Intl.NumberFormat('en-US', {style:'currency',currency}).format(total);
+  }
+  const status = document.getElementById('empireRewardSaveState');
+  const original = new FormData(form);
+  const baseline = JSON.stringify([...original].filter(([key]) => !['csrf'].includes(key)));
+  function state() {
+    const current = JSON.stringify([...new FormData(form)].filter(([key]) => !['csrf'].includes(key)));
+    if (status) status.textContent = current === baseline ? 'No unsaved changes' : 'Unsaved prize changes';
+  }
+  form.addEventListener('input',()=>{preview();state();});
+  form.addEventListener('change',()=>{preview();state();});
+  let submitting = false;
+  form.addEventListener('submit',event=>{
+    if (submitting) { event.preventDefault(); return; }
+    const submitter = event.submitter;
+    const mode = submitter?.value === 'publish' ? 'publish' : 'draft';
+    // Disabled submit buttons are omitted from native form serialization.
+    // Persist the click intent in a hidden field before locking the buttons so
+    // Save & publish cannot silently arrive at the server as Save draft.
+    const intent = form.querySelector('[name="save_mode_intent"]');
+    if (intent) intent.value = mode;
+    submitting = true;
+    form.setAttribute('aria-busy','true');
+    const publish = mode === 'publish';
+    if (status) status.textContent = publish ? 'Saving and verifying public prizes…' : 'Saving draft…';
+    for (const button of form.querySelectorAll('[data-payout-submit]')) {
+      button.disabled = true;
+      if (button === submitter) button.textContent = publish ? 'Publishing…' : 'Saving…';
+    }
+  });
+  preview();state();
+})();
+
+/* Local search over the admin-only provider names and stable public IDs. */
+function filterEmpirePlayers() {
+  const input = document.getElementById('empireAdminSearch');
+  const body = document.getElementById('empireAdminRows');
+  if (!input || !body) return;
+  const q = input.value.trim().toLocaleLowerCase();
+  for (const tr of body.querySelectorAll('tr')) {
+    tr.hidden = q !== '' && !tr.textContent.toLocaleLowerCase().includes(q);
+  }
+}
+// The common admin-providers.js controller attaches the input event.
+// filterEmpirePlayers() is still used after each live table refresh.

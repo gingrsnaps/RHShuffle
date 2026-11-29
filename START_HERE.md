@@ -1,13 +1,13 @@
-# Start Here
+# Start here — V25
 
-1. Back up any live `data/state.json` and private recovery export before replacing a deployed version.
-2. Copy the release files into your project directory; **do not replace newer production state with the bundled file**.
-3. `python -m pip install -r requirements.txt`
-4. `python wager_backend.py --check`
-5. `python -m unittest discover -s tests -p 'test_*.py' -v`
-6. `python wager_backend.py`
-7. Open `/admin` to check both provider tabs and verify saved dates.
+1. Keep this repository and generated private ZIP private.
+2. Install dependencies with `python -m pip install -r requirements.txt`.
+3. Deploy with an empty custom build command and `python wager_backend.py`.
+4. Use one App Platform web instance and `RH_SPACES_ENABLE=0` unless Spaces is intentionally configured.
+5. Verify Shuffle shows Nov 17–24, 2026 at 6 PM Eastern.
+6. Verify EmpireDrop website schedule shows Oct 27–Nov 28, 2026 at 6 PM Eastern.
+7. Leave the public page open through a provider refresh: placements, wager values, live-sync age, and movement badges should update without reloading the page.
 
-This application runs only Shuffle and EmpireDrop wager races. The legacy Community Boss and RedPoints arcade are retired. Referral code for EmpireDrop remains `red`.
+## V25 validation
 
-DigitalOcean App Platform uses ephemeral local disk; use a persistent host if admin settings must survive redeploys without external state storage.
+Shuffle provider acquisition remains 90 seconds; EmpireDrop uses a 90-second minimum while respecting a longer official cache TTL. The browser checks the lightweight `/public-standings` snapshot every 5 seconds and the broader `/public-state` every 15 seconds. Placement events are server-timed for 45 seconds and are not restarted by polls, reloads, tab changes, or wager-only changes.

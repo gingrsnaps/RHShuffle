@@ -1,8 +1,1 @@
-# Updating
-
-1. Export an admin recovery checkpoint from the currently running instance.
-2. Confirm production `data/state.json` is copied off-server.
-3. Replace source files, preserving the **existing** production state and private settings.
-4. Check dependencies and run tests. Start only one `wager_backend.py` process.
-5. Verify `/healthz`, `/readyz`, `/admin`, both public leaderboard tabs, and saved provider schedules.
-6. A successful write on DigitalOcean App Platform does not survive redeployment without durable storage.
+V25 adds true no-refresh standings updates through a dedicated 5-second local-server feed while preserving 90-second Shuffle provider acquisition, TTL-aware EmpireDrop acquisition, 60-second Kick checks, 15-second full-state synchronization, and exact 45-second server-expiring placement movement events.

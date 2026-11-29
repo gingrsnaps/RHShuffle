@@ -1,0 +1,1114 @@
+{
+  "release": "2026.11.17-live-standings-v25",
+  "format": "redhunllef-manifest-18",
+  "package_kind": "full",
+  "private_config_included": true,
+  "file_count": 221,
+  "files": [
+    {
+      "path": ".gitignore",
+      "size_bytes": 275,
+      "sha256": "0b5da62e47b620031033e896e8d421e3218e78074ad72d87c6ce1a46de1dda81"
+    },
+    {
+      "path": ".pytest_cache/.gitignore",
+      "size_bytes": 37,
+      "sha256": "3ed731b65d06150c138e2dadb0be0697550888a6b47eb8c45ecc9adba8b8e9bd"
+    },
+    {
+      "path": ".pytest_cache/CACHEDIR.TAG",
+      "size_bytes": 191,
+      "sha256": "37dc88ef9a0abeddbe81053a6dd8fdfb13afb613045ea1eb4a5c815a74a3bde4"
+    },
+    {
+      "path": ".pytest_cache/README.md",
+      "size_bytes": 302,
+      "sha256": "73fd6fccdd802c419a6b2d983d6c3173b7da97558ac4b589edec2dfe443db9ad"
+    },
+    {
+      "path": ".pytest_cache/v/cache/lastfailed",
+      "size_bytes": 2,
+      "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    },
+    {
+      "path": ".pytest_cache/v/cache/nodeids",
+      "size_bytes": 1184,
+      "sha256": "f66dd4933a347868989afa48e98c220c8e7f4e7411ee69007fe2fdbcd8a7c4ec"
+    },
+    {
+      "path": "BUILD_MANIFEST.json",
+      "size_bytes": 8892,
+      "sha256": "22427ed12fe297dcd5267561a8a68f7e4efda40cbe56fd3dfd0437a46eb0b922"
+    },
+    {
+      "path": "CHANGES.md",
+      "size_bytes": 3680,
+      "sha256": "825c6a888bb49a4b8e951203e77c63a9cb9fc7518df59fa4802be0cf7b224da5"
+    },
+    {
+      "path": "DEPLOYMENT_EMPIREDROP_RACES.md",
+      "size_bytes": 427,
+      "sha256": "bd7666c44a1c3791ff5fbbf06823f7cb6881c9baa2ff256e216a453f52945cef"
+    },
+    {
+      "path": "DEPLOYMENT_OPTIMIZED.md",
+      "size_bytes": 446,
+      "sha256": "2cebd052f022eade881f5c36890a144a0a51ca7f4cd013488be722700c2a2421"
+    },
+    {
+      "path": "DEPLOY_DIGITALOCEAN.md",
+      "size_bytes": 562,
+      "sha256": "49565658d8d5d6789a0915703d11f1e17c7dfefd434707a7a966906be10ec4e3"
+    },
+    {
+      "path": "EMPIREDROP_CHANGELOG_2026-11-10.md",
+      "size_bytes": 718,
+      "sha256": "5da578748b999a37007e200596cb0d977867da879017438094c0ab8c6ea0cea1"
+    },
+    {
+      "path": "FILE_STRUCTURE.md",
+      "size_bytes": 6287,
+      "sha256": "c8dfd806b57ae3d6b00eafa17078d43814f0b62ae3b091e8571d5f7368b1e65f"
+    },
+    {
+      "path": "FULL_CODE_BLOCKS.md",
+      "size_bytes": 286,
+      "sha256": "60fe780121a00548b393cc02d83c7d08341de3f063874d04f4d135eb168338ad"
+    },
+    {
+      "path": "Procfile",
+      "size_bytes": 29,
+      "sha256": "bcd054c38b5885dcf501be6763dbc12226edafe9320dc058cd820f563d035d83"
+    },
+    {
+      "path": "README.md",
+      "size_bytes": 1005,
+      "sha256": "64e1efc32b8deb1db64633e1f2909d414f1ab4f1bb4c5c491ee8c69623ad5c5a"
+    },
+    {
+      "path": "RELEASE_METADATA.json",
+      "size_bytes": 2800,
+      "sha256": "268f0837dac6ba74b72365f30ab86b9f1ea4885f27ab1dfeffeca432f49eebf3"
+    },
+    {
+      "path": "START_HERE.md",
+      "size_bytes": 1046,
+      "sha256": "1a6e331c5d8d7fd2319d46f0063d1a986809d1af5d973cbed8169f8a71ab60b5"
+    },
+    {
+      "path": "UPDATE.md",
+      "size_bytes": 305,
+      "sha256": "23b14232f99464f84a5af5ac14e1fdd03c1e8e1265cceddf55e73e226a2cc17f"
+    },
+    {
+      "path": "admin_navigation.py",
+      "size_bytes": 2392,
+      "sha256": "b58ecd17420d447221ba29936a7009bb3a1a62cc7db3a699edfd0fbd188b04b7"
+    },
+    {
+      "path": "app.yaml",
+      "size_bytes": 1686,
+      "sha256": "b45c13542462efaaec41c0168f1e2b519c6408b11268e7cf69aa832dba0a60c7"
+    },
+    {
+      "path": "baccarat.py",
+      "size_bytes": 2218,
+      "sha256": "e859c61a9a101b9e51da02524e5b18d3a915397e2d476f2dbe8899202f88c154"
+    },
+    {
+      "path": "blackjack.py",
+      "size_bytes": 2780,
+      "sha256": "3ea903b34d6329a05bb113ac591db64fbc80d59fa2875f8fae8eee08fbb8abc7"
+    },
+    {
+      "path": "config.py",
+      "size_bytes": 11153,
+      "sha256": "1254e2ae0b1dbafa95ab2d607ecf24763e243ed5636004a146d89d55efe041ef"
+    },
+    {
+      "path": "data/state.json",
+      "size_bytes": 11244,
+      "sha256": "57621ebbe654149ae1fae2bae61b70d93aaab6f00de5a0b5407a9ab536435f74"
+    },
+    {
+      "path": "docs/ADMIN_GAMING.png",
+      "size_bytes": 257427,
+      "sha256": "6be1cac1f1080d5763702687cfeabe76aaee76e31425387bdea1f672bab3c7a0"
+    },
+    {
+      "path": "docs/ADMIN_RELIABILITY_V13.md",
+      "size_bytes": 1854,
+      "sha256": "a227ae170e4a882397e89b6dee2f94211deb42d84a3f4078817e252b7294d493"
+    },
+    {
+      "path": "docs/BACCARAT_MOBILE.png",
+      "size_bytes": 342143,
+      "sha256": "ed7c081a3325dd083cf0e88241490e132f3a00724df0bd0d8e4d9e28be0cc068"
+    },
+    {
+      "path": "docs/BLACKJACK_DESKTOP.png",
+      "size_bytes": 222784,
+      "sha256": "ac964be7288ea8aa9c3e242c719af41f05ac9568b8e23215e6b150707ea78573"
+    },
+    {
+      "path": "docs/COINFLIP_MOBILE.png",
+      "size_bytes": 336322,
+      "sha256": "080f6567d4e2d70818c35c69db87ee1cd756ec7874c6d78127cf061c5968ac29"
+    },
+    {
+      "path": "docs/EMPIREDROP_DEVELOPER_PORTAL_SETUP.md",
+      "size_bytes": 4583,
+      "sha256": "ade2ae40bc1c2a6b86d60fe382ff248d8eba876f11ea5046a10d7efa2c992d26"
+    },
+    {
+      "path": "docs/EMPIREDROP_INTEGRATION.md",
+      "size_bytes": 5674,
+      "sha256": "d689193d93dd2677cb64e5d27fff63713c68d1fa00a80429c1ee7d6338890cbb"
+    },
+    {
+      "path": "docs/EMPIREDROP_VALIDATION.md",
+      "size_bytes": 1210,
+      "sha256": "88336408c5c9f3fda3b69f282881e385354c2593718851a884ba45994faf613f"
+    },
+    {
+      "path": "docs/GAMING_DESKTOP.png",
+      "size_bytes": 657659,
+      "sha256": "593691f0b70bcdb687b54916441263e9abd58a61238e3baa36e5636ff991453c"
+    },
+    {
+      "path": "docs/GAMING_MOBILE.png",
+      "size_bytes": 265225,
+      "sha256": "75d53af96f344208dadc180dfe652710c62b11387ad572a1109d79d0745c037c"
+    },
+    {
+      "path": "docs/HEALTH_DESKTOP.png",
+      "size_bytes": 730361,
+      "sha256": "75f964b3d0c30ab3d762199bbac066c1e517c3e8974635bc0935d6772b10dfe8"
+    },
+    {
+      "path": "docs/HEALTH_MOBILE.png",
+      "size_bytes": 286241,
+      "sha256": "9064ad3283f706277b033760113929dc2cb7439dadc3db8f530724996d0820a6"
+    },
+    {
+      "path": "docs/HISTORY_MOBILE(1).png",
+      "size_bytes": 345877,
+      "sha256": "21c02ba14d5d8864a523d186da0404828d3fae9684f468004878aa0f8c098504"
+    },
+    {
+      "path": "docs/HISTORY_MOBILE.png",
+      "size_bytes": 345877,
+      "sha256": "21c02ba14d5d8864a523d186da0404828d3fae9684f468004878aa0f8c098504"
+    },
+    {
+      "path": "docs/LIMBO_MOBILE.png",
+      "size_bytes": 336941,
+      "sha256": "278e47ad87bf9d7db72a9b277b0cf933ce442122eab7dac6f771e370ad5ab7cf"
+    },
+    {
+      "path": "docs/PERFORMANCE.md",
+      "size_bytes": 581,
+      "sha256": "5d4661d54ffe65eb4eda7427c119f21837ad3457e7c8ad3ff19e57a5e84dbd32"
+    },
+    {
+      "path": "docs/PLINKO_DESKTOP.png",
+      "size_bytes": 304230,
+      "sha256": "d6d73246718dcc584352911d8a493cff2f021109ceede1a6a43dc3656ed830a8"
+    },
+    {
+      "path": "docs/POKER_DESKTOP.png",
+      "size_bytes": 682366,
+      "sha256": "1169f6efb4911e37fde5477d78e178ab1fe5bb7888a944ff5e482a9d71600ca8"
+    },
+    {
+      "path": "docs/POKER_MOBILE.png",
+      "size_bytes": 391896,
+      "sha256": "c926a0622229b509750b3407a4ac53f2258c590d842e0abe013f031cbb353dfb"
+    },
+    {
+      "path": "docs/PREVIEW_DESKTOP.png",
+      "size_bytes": 451681,
+      "sha256": "dd702d25a50343b6318f27f172ff250b788d222529e95ade8aad8becee367ff3"
+    },
+    {
+      "path": "docs/PREVIEW_MOBILE.png",
+      "size_bytes": 436597,
+      "sha256": "7a078eeedefac09a0de15d3b8157a2116220994a5db89d6b1141f2d194b12b5a"
+    },
+    {
+      "path": "docs/REDPOINTS.md",
+      "size_bytes": 956,
+      "sha256": "bee18c6b5e49981d07e7a7ed223399edd3b46b7ce6e376334166aa88d34adbe2"
+    },
+    {
+      "path": "docs/SHUFFLE_400_ADMIN_TIMEZONE_FIX_2026-11-10.md",
+      "size_bytes": 3175,
+      "sha256": "963ce75bbda7353c1ce6b96ef8c8ea5370e621d0b90cbba0d987fa80db884185"
+    },
+    {
+      "path": "docs/V12_ADMIN_RELIABILITY_AND_FEATURE_REMOVAL.md",
+      "size_bytes": 2361,
+      "sha256": "a078696e6486a7862d3ff1d94657344a5fda0ff218e2a6bd2662b8a12ae17047"
+    },
+    {
+      "path": "docs/V12_VALIDATION_REPORT.md",
+      "size_bytes": 1701,
+      "sha256": "64ab373dd1754ab18f7120dc3087e9e922a37865dab56aec1fbf5e6e6b9e5005"
+    },
+    {
+      "path": "docs/V14_PUBLIC_RACES_AND_GAMING.md",
+      "size_bytes": 3549,
+      "sha256": "bca0bdd0afcbcc7aaff03a2d913b20041b04b74d3c1d553ffb9404963d98fa56"
+    },
+    {
+      "path": "docs/V15_DESIGN_CALENDAR_GAMING.md",
+      "size_bytes": 784,
+      "sha256": "26e4157d029ada922ffca470d0d4d0d88cb8f7cd0229b8253089f39222cfe63e"
+    },
+    {
+      "path": "docs/V16_UNIFORMITY_AND_RELIABILITY.md",
+      "size_bytes": 2760,
+      "sha256": "51f383675cc1fcaaf95dff8b1d4780b8e3cd8ca9cb2040f4f2cd451179dbb79b"
+    },
+    {
+      "path": "docs/V17_TIMER_CARD_REFINEMENT.md",
+      "size_bytes": 867,
+      "sha256": "09913db98ca607d55bb51fc1fb2740985994de66c59997c37bce4068fc6977fe"
+    },
+    {
+      "path": "docs/V18_EMPIREDROP_PRIZE_PUBLISH_FIX.md",
+      "size_bytes": 1454,
+      "sha256": "5d3889d2db34397cb90fbe3a237ca4791ccd8776b78aae9325d99a4ffcab4ee6"
+    },
+    {
+      "path": "docs/V19_SHUFFLE_FIRST_MOBILE.md",
+      "size_bytes": 860,
+      "sha256": "0edffbe62b0cd9df3cbb1f87b3e534eead37f5ee4af08e77b22002866f3247a3"
+    },
+    {
+      "path": "docs/V20_COMPACT_MOBILE_LISTS.md",
+      "size_bytes": 939,
+      "sha256": "9d7b4d88f6e2d4a4bef728ccbea4e676f35bc4c28089b3570dbf33e88d57f7d5"
+    },
+    {
+      "path": "docs/V21_RACE_WINDOWS.md",
+      "size_bytes": 654,
+      "sha256": "2eafbfe0c84ade637713d2c97afb7d720d6d023e2e1232e04a410e427caf770a"
+    },
+    {
+      "path": "docs/V22_SHUFFLE_TOP15_REFRESH.md",
+      "size_bytes": 2191,
+      "sha256": "d56c8745640c5cfc3b02608f99aa7e446a693f154b1f7603fee417ca698593d8"
+    },
+    {
+      "path": "docs/V23_CROSS_PLATFORM_LIVE.md",
+      "size_bytes": 2113,
+      "sha256": "f6315b78e6ab7f5e01df97317ed6c9c3e4d424b636a4255002365b5dc6b8f945"
+    },
+    {
+      "path": "docs/V24_PROVIDER_CADENCE.md",
+      "size_bytes": 1321,
+      "sha256": "8ce6db5809c4ca992012b2bf0fb37f7013ead289201e0b7c1504fd149bedb590"
+    },
+    {
+      "path": "docs/V25_LIVE_STANDINGS.md",
+      "size_bytes": 2513,
+      "sha256": "282ae0214f9df56b8997d9153fcd1e2b852718fab055cf4e2657db4b6b5a5fbe"
+    },
+    {
+      "path": "docs/VALIDATION.md",
+      "size_bytes": 1009,
+      "sha256": "948189d1a60371319ab7cd799778f203a372316760622f667a48b6b71996f294"
+    },
+    {
+      "path": "docs/empiredrop_partner_openapi_2.0.1.yaml",
+      "size_bytes": 18081,
+      "sha256": "d48069d9845f31a066e32d47810cda5a8bc5f5d0443463bc60fdd22cdfefa226"
+    },
+    {
+      "path": "docs/redlogo(3).png",
+      "size_bytes": 12003,
+      "sha256": "671545b962e3ad7a4e2b9d1b0a4db070f2e278b16c358d8c4c142c8b86956186"
+    },
+    {
+      "path": "empiredrop.py",
+      "size_bytes": 49980,
+      "sha256": "d609b5c89d63c72bacf7422dd533df7e7ac6ddb3c7dcab4c503d808d7c72ea0d"
+    },
+    {
+      "path": "empiredrop_deploy_keys.py",
+      "size_bytes": 545,
+      "sha256": "b7cf2a1172540434abf87902b6e9a6b700364d57289a1f884098009e5b560c32"
+    },
+    {
+      "path": "empiredrop_features.py",
+      "size_bytes": 6314,
+      "sha256": "518761555d3ecf3b721c7cfb0f22d2bb531fe87046e45cdd4afbb39861bb7284"
+    },
+    {
+      "path": "empiredrop_races.py",
+      "size_bytes": 19511,
+      "sha256": "c636f72e709796315f061cdc8c56813dd38e61c1a8d7cbfa2bac5dc139a71a30"
+    },
+    {
+      "path": "fairness.py",
+      "size_bytes": 13765,
+      "sha256": "fce747b68b1bc98a46fd46981154abf16af501b4b4272a12c4efa50198a9a08f"
+    },
+    {
+      "path": "gaming.py",
+      "size_bytes": 58775,
+      "sha256": "96b2a66847de2c8701f3a1df551f314aef4edccd0c0b29796f208361e0fbd081"
+    },
+    {
+      "path": "holdem.py",
+      "size_bytes": 14322,
+      "sha256": "bb42721439cf74f291b91e11fdde2a57d4ff2ae6747eb8dc418475630d184764"
+    },
+    {
+      "path": "integrations.py",
+      "size_bytes": 10302,
+      "sha256": "1877fde4296c7b5c0074d169e8b88843a0700d72fecc30a3f2b39f5a3cfe8aad"
+    },
+    {
+      "path": "movement.py",
+      "size_bytes": 4120,
+      "sha256": "08e39714c23a8c1665302ae90de4f14b322ec2a3413169cae9caa084a579bf37"
+    },
+    {
+      "path": "operations_log.py",
+      "size_bytes": 6892,
+      "sha256": "9b2e8f6438247fd291cd83162bac2f44c32034f522e306cc2fda4fc8877ac23d"
+    },
+    {
+      "path": "poker.py",
+      "size_bytes": 3179,
+      "sha256": "11e3f3578e959b12fdb3ced1b3f1ae927c103ec1ccb333e31a5508f277f320a7"
+    },
+    {
+      "path": "presentation.py",
+      "size_bytes": 3891,
+      "sha256": "8b2f7a2e31e62bd8c25c13ee1a35ce268c6d7110088509b9b06f1e4de9085a68"
+    },
+    {
+      "path": "private/admin_store.seed.json",
+      "size_bytes": 7828,
+      "sha256": "0f0fdbf040c93a3a1b14f8de9a769bbf812918f48245717a6966ac9bdfe09448"
+    },
+    {
+      "path": "private/settings.json",
+      "size_bytes": 2176,
+      "sha256": "537f25c314171a069416e04a2ffbb463c7f3e6ad478fecce30ae41564c8fb1b7"
+    },
+    {
+      "path": "provider_admin.py",
+      "size_bytes": 8379,
+      "sha256": "2ae7194ffe1a86a59bd060f8702c04764f187d608c4ae9e0b8b58fbad5db2721"
+    },
+    {
+      "path": "race.py",
+      "size_bytes": 9202,
+      "sha256": "fbe901610ab94f0ca18cfd9ae3630346dd2ab0ff31f99aab13572cd49873d378"
+    },
+    {
+      "path": "race_support.py",
+      "size_bytes": 12158,
+      "sha256": "aeb29294cddf005421b2d30d389d147ac70f567980e671b5293cc4685aa794e5"
+    },
+    {
+      "path": "release_check.py",
+      "size_bytes": 5223,
+      "sha256": "fb7143c9c4be374ad81b3b0df7a8cd7cada24e649934d9804ec1b69f5e190db2"
+    },
+    {
+      "path": "requirements-dev.txt",
+      "size_bytes": 49,
+      "sha256": "e89b6c022ec4fbf449cbee45b5aaffefa16bcb027372a5d9f48a78df7215604a"
+    },
+    {
+      "path": "requirements-spaces.txt",
+      "size_bytes": 35,
+      "sha256": "3f623aa1d17175a34995ad108deb3ee6f713f3f2429056e4c3ca5e5f1ddf77bd"
+    },
+    {
+      "path": "requirements.txt",
+      "size_bytes": 77,
+      "sha256": "88ef5de1c188158f15949336cebb79dfcf2ab7d9df5c3f2debbc0c643eb80554"
+    },
+    {
+      "path": "runtime.py",
+      "size_bytes": 34057,
+      "sha256": "227d8240dace43197a0ec542fff4597744fe879669c2301eb603994fb061c7a2"
+    },
+    {
+      "path": "runtime.txt",
+      "size_bytes": 15,
+      "sha256": "25dce2482c93ab6271d90809cd8ab8474830723459d2d0b51ce75bf7a72be92d"
+    },
+    {
+      "path": "shuffle_deploy_key.py",
+      "size_bytes": 361,
+      "sha256": "db967baa6f904b4a30c93e429b9f90ac000575c0a8398c9cc0c6553eb8f4ddbb"
+    },
+    {
+      "path": "spaces_state.py",
+      "size_bytes": 6974,
+      "sha256": "030dc52c6f774b5e3c0bb97b4f291cdc1fa0c9e70708eb4473d02c6a0e6f0bfb"
+    },
+    {
+      "path": "static/admin-calendar.js",
+      "size_bytes": 5863,
+      "sha256": "098514042b978d1e195090100b5f540d10240566eed5c3c7711a2f9cc9e31cad"
+    },
+    {
+      "path": "static/admin-empiredrop.js",
+      "size_bytes": 10092,
+      "sha256": "e021bd21dff9890768c74fc05f9e572ea0ef393c30bf58cff5907c14854e2128"
+    },
+    {
+      "path": "static/admin-feedback.js",
+      "size_bytes": 4432,
+      "sha256": "9300aa1f4e76a2d76573ff6cc1e5930bef90b17096374aec2f78dd1a95cd5580"
+    },
+    {
+      "path": "static/admin-gaming.js",
+      "size_bytes": 10906,
+      "sha256": "942bf6c81b0a589533092a3ae1a40241378b4621e615e396dbcdd54d9d8b5e59"
+    },
+    {
+      "path": "static/admin-health.js",
+      "size_bytes": 5053,
+      "sha256": "2a7c5bc47dc7fb5ee164c8188d783166de3a24dd5e0194bfb5bd4bca84ca87b7"
+    },
+    {
+      "path": "static/admin-logs.js",
+      "size_bytes": 6951,
+      "sha256": "30cce84ab9cf5510439b092d12532f382290e0b8de8bd79bfb97c81316f83818"
+    },
+    {
+      "path": "static/admin-providers.js",
+      "size_bytes": 4600,
+      "sha256": "b2f4c6fdb95fd6e65fd439b5f4ac3686e49192329471ed4e6b37af7e8cbbd604"
+    },
+    {
+      "path": "static/admin-workspace.css",
+      "size_bytes": 17974,
+      "sha256": "b795913004e96567a22143f0109d40d34739babf9bdafa80b65e28393bdbd3ed"
+    },
+    {
+      "path": "static/admin-workspace.js",
+      "size_bytes": 9851,
+      "sha256": "40fb0c34815c45297c418cf969e32a3ccc8867c7410506f3e4aebec081dd913c"
+    },
+    {
+      "path": "static/app.js",
+      "size_bytes": 34914,
+      "sha256": "e135602bcbfbde28d3ee1fe529499762873cbe05b32d957b46f38de8590ac36a"
+    },
+    {
+      "path": "static/empiredrop.css",
+      "size_bytes": 2300,
+      "sha256": "ebbc3b6bf3c35084ae6085d78c58ee8dd2c36191e1e7d40c6e28ad96e0f89551"
+    },
+    {
+      "path": "static/empiredrop.js",
+      "size_bytes": 12218,
+      "sha256": "4cef0fd05948e0b3e5bdedd185e2ab187857c213d2118d3941c5474b941f1cb3"
+    },
+    {
+      "path": "static/experience.css",
+      "size_bytes": 19583,
+      "sha256": "39dc0c669101783ab7e3de8a26e9b96a235af6d0d6db6d11177232d2e4003cd9"
+    },
+    {
+      "path": "static/experience.js",
+      "size_bytes": 1179,
+      "sha256": "65b1af95d44c1128de2b21fb800c375d0a1fff4837d80cb3349027d5f767f50d"
+    },
+    {
+      "path": "static/fairness.js",
+      "size_bytes": 18755,
+      "sha256": "3c895dc1311a016a83a9fc631e7ece37c9de9d5dd9b073354353d9b771abbe38"
+    },
+    {
+      "path": "static/gaming.css",
+      "size_bytes": 28677,
+      "sha256": "1ed2b89bfbd13c165ac2f88dfac67ea016d70fc2ac705e97124d295392c95295"
+    },
+    {
+      "path": "static/gaming.js",
+      "size_bytes": 69404,
+      "sha256": "cf12c6ab8f3b5b79c05838bbf314ed77b3536ece2baa75a484a2b2f1efdda75a"
+    },
+    {
+      "path": "static/history.css",
+      "size_bytes": 2879,
+      "sha256": "4cfaaaf7258083b167c4afc72638a084a49e8bb4afaec7a30feba8da403627b0"
+    },
+    {
+      "path": "static/history.js",
+      "size_bytes": 6576,
+      "sha256": "bd1faa7b9ab33c6f3da4eee5f03bc60a380dc338f710eacd971d2fad8515343e"
+    },
+    {
+      "path": "static/holdem-fairness.js",
+      "size_bytes": 11800,
+      "sha256": "a9d2be91b530fbf77ba17376d7991212d40b58b5dc9a3ba1df1ef4854b75dd0a"
+    },
+    {
+      "path": "static/holdem-ui.js",
+      "size_bytes": 9657,
+      "sha256": "502b8e4023e5ecc80301ee50cee5b4a5b795b4fb3754449e82ac35be25aba325"
+    },
+    {
+      "path": "static/holdem.css",
+      "size_bytes": 4346,
+      "sha256": "c3cc930bc5d76a9770f91c797cdf10832a213b106a34ebd24c96dd0bffb3cf68"
+    },
+    {
+      "path": "static/live-standings.js",
+      "size_bytes": 11642,
+      "sha256": "4387e66e40b97620032d655856b01f458ac69ccbb2a4c6ee4da59d963ed5e536"
+    },
+    {
+      "path": "static/plinko.js",
+      "size_bytes": 8568,
+      "sha256": "8ee550267718142b16da78242c08ae113594b7e1e735bdc8caf63dd2b06b8cf6"
+    },
+    {
+      "path": "static/public-control.css",
+      "size_bytes": 14320,
+      "sha256": "1aab5f3e2436b2e54efbd44ec35a58998b00b33146c3cf1bedff22f35fef3fcc"
+    },
+    {
+      "path": "static/public-control.js",
+      "size_bytes": 2635,
+      "sha256": "c4909d0cb570d53d60bbfbc4530a474db3303d9c57821709d812ebbb63fbd6df"
+    },
+    {
+      "path": "static/rank-movement.js",
+      "size_bytes": 4904,
+      "sha256": "178a7061eccb6a4c4805bcc9e5dd1213af2a6dc97e012f7221499b1464d0c9c5"
+    },
+    {
+      "path": "static/receipt-verifier.js",
+      "size_bytes": 1675,
+      "sha256": "6a15de43e40ef4d864dc6d18a6f37a19fe3e518a377b09f2154b1813c488e288"
+    },
+    {
+      "path": "static/redlogo.ico",
+      "size_bytes": 4286,
+      "sha256": "6a2c518c570d0f0357e39f7a8791daa4de681434ca51b2fa17381fd2d6cac63e"
+    },
+    {
+      "path": "static/redlogo.png",
+      "size_bytes": 12003,
+      "sha256": "671545b962e3ad7a4e2b9d1b0a4db070f2e278b16c358d8c4c142c8b86956186"
+    },
+    {
+      "path": "static/style.css",
+      "size_bytes": 41532,
+      "sha256": "7e2f72ffda8b17c54edf2838d199a7dff80e68644b3000edd531e6706cdfaadc"
+    },
+    {
+      "path": "static/v11-system.css",
+      "size_bytes": 9686,
+      "sha256": "626d720a5783c2b1b6b576949e8ae36ba9337d7788de44e9017ae365ff2b427f"
+    },
+    {
+      "path": "static/v20-system.css",
+      "size_bytes": 48690,
+      "sha256": "7f056f3c24c57ada787648d6857135d5f4c62aba19f471adcca0a71596851cb9"
+    },
+    {
+      "path": "storage.py",
+      "size_bytes": 19235,
+      "sha256": "9440eefe4ff688b788189648c513a7b4955f489c5168ca56392a6566ceee9ddf"
+    },
+    {
+      "path": "store_schema.py",
+      "size_bytes": 4699,
+      "sha256": "5ccf9a649f92afff624e572203a1dfd940435dc6e1248ed3e0768887aeb5fec2"
+    },
+    {
+      "path": "telemetry.py",
+      "size_bytes": 6491,
+      "sha256": "3dc8ee21f3ed584e9f79c2e69911dac9653a3cc3aecc0295088b4768e84717de"
+    },
+    {
+      "path": "templates/admin.html",
+      "size_bytes": 12288,
+      "sha256": "03bfd91fef048ece148b33d625c98d39dcf83c9624e243b4d3d00b53ea366273"
+    },
+    {
+      "path": "templates/admin_activity.html",
+      "size_bytes": 802,
+      "sha256": "35a6d3c08eef9adc53f900fdbb08643796710d56619f1f59726ad80f942a066b"
+    },
+    {
+      "path": "templates/admin_attention.html",
+      "size_bytes": 964,
+      "sha256": "166d084c79fb01f5bdd0c236420d4b0dbcbb39216bcf3f1c0b18b606ff3096aa"
+    },
+    {
+      "path": "templates/admin_empiredrop.html",
+      "size_bytes": 24952,
+      "sha256": "3d4b0968d334b21000f988e8d1f045c3276d527af3f246a329d4a93210ba3bda"
+    },
+    {
+      "path": "templates/admin_gaming.html",
+      "size_bytes": 6459,
+      "sha256": "7d6550173b7b6da5fc7252e3e86bcacd2fc6dba8618c6e4e088e5203661692c7"
+    },
+    {
+      "path": "templates/admin_health.html",
+      "size_bytes": 3804,
+      "sha256": "1ce6e81c37efa3e9900faf35bc58550df4b75436ab009892d07ad4281849cef0"
+    },
+    {
+      "path": "templates/admin_overview.html",
+      "size_bytes": 3976,
+      "sha256": "70e072be2788749ceb75edc6ad654991c511ca5f6c4a64c6e08e18361b4ea6f2"
+    },
+    {
+      "path": "templates/admin_players.html",
+      "size_bytes": 4326,
+      "sha256": "92e0f0cf6b16ec3239f0c1b22d009aaf1b269178cb8d757eac54a652b5384da9"
+    },
+    {
+      "path": "templates/admin_provider_summary.html",
+      "size_bytes": 4172,
+      "sha256": "bb966f17c705465f95603c5a8a7c90373deeea643b45e24b0e494a6bb5f1d04a"
+    },
+    {
+      "path": "templates/admin_race.html",
+      "size_bytes": 4985,
+      "sha256": "0216d4ccdddbe5f3dca2dfec1588dab6490e9ba04583d24cdfb4b6b5d9f1e6c2"
+    },
+    {
+      "path": "templates/admin_settings.html",
+      "size_bytes": 9452,
+      "sha256": "cf5830a9ad9033bef01d0705608ed32180043f9e90773e98c22458ede4d457ec"
+    },
+    {
+      "path": "templates/admin_shuffle.html",
+      "size_bytes": 5860,
+      "sha256": "2c2a6bb2bf69cfe915e6f7f39a058520572135b31da099351edf9749f2565cf0"
+    },
+    {
+      "path": "templates/base.html",
+      "size_bytes": 4496,
+      "sha256": "f6e8aede3e80c50b7b0ceb734cea53ed73e6e29319e31ef98ea7683352af7ceb"
+    },
+    {
+      "path": "templates/change_review.html",
+      "size_bytes": 690,
+      "sha256": "c5469e3b96c979eaf815c6599180de30ef81c83112d786e468ccbb056cc17450"
+    },
+    {
+      "path": "templates/error.html",
+      "size_bytes": 768,
+      "sha256": "be1f1fee8e2dac72a7ef8f9e896d9fea8383458d93a105abdcf60f904c6f2832"
+    },
+    {
+      "path": "templates/gaming.html",
+      "size_bytes": 24162,
+      "sha256": "e3cbd7e03acaf485076cceb191b675968bd21cdf7f37524cef389a05c4dd61b0"
+    },
+    {
+      "path": "templates/gaming_fairness.html",
+      "size_bytes": 16732,
+      "sha256": "4394209892a373313997b1035e0a804d3ca04cb482ac67fb175f1537646489ce"
+    },
+    {
+      "path": "templates/history.html",
+      "size_bytes": 4880,
+      "sha256": "56ecb26ed7f647212fe015956cf9fd6d23c711c6717766abc55d2508132efd04"
+    },
+    {
+      "path": "templates/holdem_table.html",
+      "size_bytes": 3106,
+      "sha256": "64dc8f185fe6ede951203f5a38e5db8b11d1a6213db8b1c4c98dd4518fab6354"
+    },
+    {
+      "path": "templates/icons.html",
+      "size_bytes": 687,
+      "sha256": "7d99dc9ee58e6f0827b2a3583cb028477ae304b078f3b1311e766594f189ce3c"
+    },
+    {
+      "path": "templates/index.html",
+      "size_bytes": 11369,
+      "sha256": "798fd8ef851fb4fc238fa134d0d51551b5089660f0eafc9e3f555c97d560d7ed"
+    },
+    {
+      "path": "templates/login.html",
+      "size_bytes": 1292,
+      "sha256": "569a7023dbcb632ac9dd356660b23ea8e08b7d946b3905122c063cdb09b01a25"
+    },
+    {
+      "path": "templates/macros.html",
+      "size_bytes": 3391,
+      "sha256": "7a77db08398a2781cedac09786ed3c22026f648b34b48acf8860cf742196596e"
+    },
+    {
+      "path": "templates/recovery_panel.html",
+      "size_bytes": 3497,
+      "sha256": "6c263b9e21cf5cb746c7f9170c37b6c0d89e4774df8a30aa579f85cdc626fdb6"
+    },
+    {
+      "path": "tests/assert_visual_pixels.py",
+      "size_bytes": 880,
+      "sha256": "6352f504d6e1c0826c38547d5a0af6bf4b6df554c4b08b13eaad256ed4c76a2a"
+    },
+    {
+      "path": "tests/fairness_v2_vectors.json",
+      "size_bytes": 72668,
+      "sha256": "3006777db51e721f913e2a21443ae011f21a2c65bf41394b1d90dbcba36f3f76"
+    },
+    {
+      "path": "tests/fairness_v3_vectors.json",
+      "size_bytes": 82872,
+      "sha256": "82cdcd34c238bb5e944d39d69ca2cb07227df2e43c8b1922cf5d76b6aa832f43"
+    },
+    {
+      "path": "tests/fairness_v4_vectors.json",
+      "size_bytes": 126773,
+      "sha256": "4783618412a83dd3683b9d4a0190438ab06efd14c96814040e1b20a973551fa2"
+    },
+    {
+      "path": "tests/fairness_vectors.json",
+      "size_bytes": 36427,
+      "sha256": "95767d3a4e9c22dcdc2694f8562553b01b08827aff96d61bb7f674872661345c"
+    },
+    {
+      "path": "tests/fixtures/empiredrop_race_success.json",
+      "size_bytes": 1025,
+      "sha256": "f632eea3c8617dcd3478e5ca6d3ad96f73765f523f00d2483df661778806cca5"
+    },
+    {
+      "path": "tests/fixtures/v16_countdown_uniformity.html",
+      "size_bytes": 1866,
+      "sha256": "b43df8364eed7c6efa9bcf6ec868679dadbf7bceec03a69cf9130f796e7f8557"
+    },
+    {
+      "path": "tests/gaming_motion.cjs",
+      "size_bytes": 11588,
+      "sha256": "6293e30ff72fd5e3af1d7643208201479f929ab427bd47d565ebc23c6bb0b7f0"
+    },
+    {
+      "path": "tests/generate_fairness_vectors.py",
+      "size_bytes": 1232,
+      "sha256": "0a0691096fe384593ef0e4dda5f3d63479fbd4d0b9d0372be38c5fc97ddb4ad4"
+    },
+    {
+      "path": "tests/generate_v4_vectors.py",
+      "size_bytes": 1585,
+      "sha256": "287376f770ed610d3f2278e127a34debe299f128347074274176107f07bc7a9b"
+    },
+    {
+      "path": "tests/holdem_vectors.py",
+      "size_bytes": 2629,
+      "sha256": "ed16b0ddbddd86a43f719cb05cbd70f60f94ea04d0cc119f55d5532f7a59ac03"
+    },
+    {
+      "path": "tests/package.json",
+      "size_bytes": 266,
+      "sha256": "7635016f8526e3e9864bbeaa1c7b89ae4c3efa117efd61bf2c0d5c72da07f621"
+    },
+    {
+      "path": "tests/serve_admin_gaming_fixture.py",
+      "size_bytes": 3400,
+      "sha256": "2c880340c1bd06a399be6558d0c852135e6ecd5a40f6081cf26d0b820ab94fde"
+    },
+    {
+      "path": "tests/serve_game_fixture.py",
+      "size_bytes": 759,
+      "sha256": "1ddbd387a1d7fa5092076f8827b62f71b1799517e5c80fb4d233fca9e8f28a8b"
+    },
+    {
+      "path": "tests/serve_gaming_motion_fixture.py",
+      "size_bytes": 740,
+      "sha256": "7de76a4b7503552b511dac69db7fdbf82369a14c7fc3f69ec4a32a147601d04a"
+    },
+    {
+      "path": "tests/test_admin_controls.py",
+      "size_bytes": 3707,
+      "sha256": "c100755107b1c95e64d71cf1b45012b3979f5ca6bcffd28fefa88f1033f34fc1"
+    },
+    {
+      "path": "tests/test_admin_gaming_frontend.cjs",
+      "size_bytes": 4680,
+      "sha256": "0132ec37919c749e1c507bd2b3fbed82859201cec6a7339bce2dcc1d435590c2"
+    },
+    {
+      "path": "tests/test_admin_reliability_v13.py",
+      "size_bytes": 6849,
+      "sha256": "0567440a342f3b8abd4251761fd7b8db98b5cec8bcd8e3eff591d6cedf62ed8f"
+    },
+    {
+      "path": "tests/test_admin_uniform.py",
+      "size_bytes": 6748,
+      "sha256": "1c7ce0ce7027a66b92fcdb645452f5ccfd6e71ebb8973cbe6c9b8abfd5c81877"
+    },
+    {
+      "path": "tests/test_app.py",
+      "size_bytes": 41411,
+      "sha256": "0e5232acfc155c3cbaf391046cd14e7704e9cd1bc6c26d61a981db806bd5164f"
+    },
+    {
+      "path": "tests/test_baccarat.py",
+      "size_bytes": 7947,
+      "sha256": "4711140d79b101a06c8c2d52cc2791e9906db1d74c7b52eff45f9d4fd498e78d"
+    },
+    {
+      "path": "tests/test_blackjack.py",
+      "size_bytes": 7799,
+      "sha256": "c0f0901946c97735faeb49578ac79c6b3202dad9b27f4590e6be023c6b883b0f"
+    },
+    {
+      "path": "tests/test_clarity_update.py",
+      "size_bytes": 1012,
+      "sha256": "5ed208071d16a0f846052d729cb0c8751fe52409e0718ef3af9d07c78507c195"
+    },
+    {
+      "path": "tests/test_deployment_optimization.py",
+      "size_bytes": 916,
+      "sha256": "244aea6ad38177e2cfa921fd795a11c4ce43218b33cd52a8f95f3f142083ab60"
+    },
+    {
+      "path": "tests/test_do_package.py",
+      "size_bytes": 1363,
+      "sha256": "3e871d2fed81d424df493369231b3ba8236e0dd086b2236b58fb39deefc973c9"
+    },
+    {
+      "path": "tests/test_empiredrop.py",
+      "size_bytes": 5613,
+      "sha256": "86fcd897caf6d021dd6ef106129d565ae4d8127e684e18e05d505ef5c666d028"
+    },
+    {
+      "path": "tests/test_empiredrop_contract.py",
+      "size_bytes": 13478,
+      "sha256": "68334cac159112021bbf047b994edc1cefa96f9c618353ef7a492fa99a01d65f"
+    },
+    {
+      "path": "tests/test_empiredrop_frontend.cjs",
+      "size_bytes": 9746,
+      "sha256": "ec0fbbaa7851761177bd73c031eff82eee9fad174d963dcc3301d0ed19e019d0"
+    },
+    {
+      "path": "tests/test_empiredrop_public_ssr.py",
+      "size_bytes": 2644,
+      "sha256": "780fd672c89a6eb492ef3b7d1ab7b0fbc4916252beb09926552d077d485c6f13"
+    },
+    {
+      "path": "tests/test_empiredrop_qol.py",
+      "size_bytes": 10443,
+      "sha256": "5f66757bbd0dc526b178cd7597fee597743a0e2f9efa917cb4803c9eb921b7fd"
+    },
+    {
+      "path": "tests/test_empiredrop_races.py",
+      "size_bytes": 9338,
+      "sha256": "9ad330b5e03e8384ae8ef68370d3db5382e3854a1d26af5db4df0ceaa6eaf83c"
+    },
+    {
+      "path": "tests/test_empiredrop_slug_recovery.py",
+      "size_bytes": 4250,
+      "sha256": "3ca569964ef871ab60069d4c6eae8ce5c3154b2c7610f043d0d12c388b9596b8"
+    },
+    {
+      "path": "tests/test_extra_games.py",
+      "size_bytes": 11165,
+      "sha256": "1527ba6487d58fc103e8c3499961af1210491136c4be0e6da6c7380d074ae911"
+    },
+    {
+      "path": "tests/test_fairness_frontend.cjs",
+      "size_bytes": 2002,
+      "sha256": "0fc38987f73c0a9b7caec171079552eda62b89ffe59dabe2c0d17b5da2a1a394"
+    },
+    {
+      "path": "tests/test_gaming_ip.py",
+      "size_bytes": 17406,
+      "sha256": "3e3413d5eeec0a362cd9d63f7d84cabe1ea3da99e8d446f8f8e97fa2ddedb6fb"
+    },
+    {
+      "path": "tests/test_health_release.py",
+      "size_bytes": 6528,
+      "sha256": "5915d9e8f609bfa64bac06222288f6ae8532d7410c448be6a553c6b2cb52bd35"
+    },
+    {
+      "path": "tests/test_history_frontend.cjs",
+      "size_bytes": 4934,
+      "sha256": "50ea245d416cc5a2a281c9f303751271f4a9ab4c66d254512d9fbd78356f7aa8"
+    },
+    {
+      "path": "tests/test_holdem.py",
+      "size_bytes": 12541,
+      "sha256": "df5157926645e2f8e88a867ab3096e025a55687413a7dd260a679c294e355b05"
+    },
+    {
+      "path": "tests/test_navigation_v12.py",
+      "size_bytes": 4798,
+      "sha256": "66436dd06b87232d912ee3323ac45bd121ff3fd5cad64e4eeed9bc7d426242f3"
+    },
+    {
+      "path": "tests/test_public_menu_v10.cjs",
+      "size_bytes": 1695,
+      "sha256": "1a5c543332a90d0c222dc25afebdd6024417d8652fbc05668c7b0495f5f692a5"
+    },
+    {
+      "path": "tests/test_redpoints.py",
+      "size_bytes": 18040,
+      "sha256": "858c1510148094a41874b05b31e2402eda72d53e337d76d2826f603409e125c7"
+    },
+    {
+      "path": "tests/test_shuffle_admin_browser.cjs",
+      "size_bytes": 2116,
+      "sha256": "0aec3f3d7cccc1e1c48ba1948f5eba2e52b1d6001d8c14601d9416dd6fbe4840"
+    },
+    {
+      "path": "tests/test_shuffle_admin_hotfix.py",
+      "size_bytes": 4057,
+      "sha256": "2df414e65f4d9a26e053ad85164a1c07bc4fcd2aa2f9f34fa6ef9bbc9626ee21"
+    },
+    {
+      "path": "tests/test_v11_flask_navigation.py",
+      "size_bytes": 2423,
+      "sha256": "1949b7f86eae49db9a853cd4c3f6b4684a70da634ad11137e0c479f4e5e3e32a"
+    },
+    {
+      "path": "tests/test_v14_public_experience.py",
+      "size_bytes": 5987,
+      "sha256": "4c7c1e3fe51d48da730d56743c668c5022b3475fae6a8e8ac55e26e3d021970a"
+    },
+    {
+      "path": "tests/test_v15_modernization.py",
+      "size_bytes": 2497,
+      "sha256": "a39fd98b7fab02de56e4dc5d8925cceb5271f55a87455aa70d58bc3a11693f25"
+    },
+    {
+      "path": "tests/test_v16_asset_budget.py",
+      "size_bytes": 931,
+      "sha256": "ec92924ff397997a6383382870879cd25c2089866e515fd43b32951041b13ba5"
+    },
+    {
+      "path": "tests/test_v16_reliability.py",
+      "size_bytes": 3506,
+      "sha256": "a74514a3cf4437b5f93da0008e19ac13403094b1372b4cb931876eebaa5c5706"
+    },
+    {
+      "path": "tests/test_v17_timer_card.py",
+      "size_bytes": 1860,
+      "sha256": "740397c9cc719b1cca82b4f85fa8b3327160c7edde94592a4e3093ea25af3281"
+    },
+    {
+      "path": "tests/test_v18_empiredrop_publish.py",
+      "size_bytes": 2293,
+      "sha256": "13d03bb65723ed39688a96f9b997889c5d32839d99cf9e4a9d48a3ffebf0ef75"
+    },
+    {
+      "path": "tests/test_v19_mobile.py",
+      "size_bytes": 1598,
+      "sha256": "23d154fda8b29688192631b3a0a548dd7ea11073727b9e6802c84bc56dba2be8"
+    },
+    {
+      "path": "tests/test_v20_mobile_lists.py",
+      "size_bytes": 1458,
+      "sha256": "36148ec69dcdbf59225888c0582fc89203ddb80284a5de478b65b12f606604bb"
+    },
+    {
+      "path": "tests/test_v21_schedule_windows.py",
+      "size_bytes": 1836,
+      "sha256": "3c61ea3ab8b65fa1381c5ad2693e7169e58dc09475dfd711e076c30395411b5c"
+    },
+    {
+      "path": "tests/test_v22_shuffle_top15.py",
+      "size_bytes": 4009,
+      "sha256": "948d89eb8d9a8032e3b630df8619be105d4efa3da9d151c1bf31cdd942188864"
+    },
+    {
+      "path": "tests/test_v23_cross_platform.py",
+      "size_bytes": 3925,
+      "sha256": "ebabdac9762154857109109de1d6cde4d80fe4e4e302be20c1f68524ae145b74"
+    },
+    {
+      "path": "tests/test_v24_provider_cadence.py",
+      "size_bytes": 4068,
+      "sha256": "7cdb9bd304ace91cb7f93d49dffc261741fccec7bebe508555017bc4f933fffd"
+    },
+    {
+      "path": "tests/test_v24_rank_movement_frontend.cjs",
+      "size_bytes": 3167,
+      "sha256": "86f61451d5f4b8f5c80c182c8f3c3301cbdf6c777a206a29e71a825de7ad2de2"
+    },
+    {
+      "path": "tests/test_v25_live_standings.py",
+      "size_bytes": 6307,
+      "sha256": "244ca652280c02db471d51ee6df24374a1a80284a349fe9803dd71b61a58b8c5"
+    },
+    {
+      "path": "tests/test_v25_live_standings_frontend.cjs",
+      "size_bytes": 5419,
+      "sha256": "03e391a2fef90ed008debf4b444450836f7549286bb70d85e431ce06964e9794"
+    },
+    {
+      "path": "tests/test_weekly_history.py",
+      "size_bytes": 12546,
+      "sha256": "24e8abe1b7ce2e1d6bac286bed2d1772a7963558354b01f8da9109dca34852e0"
+    },
+    {
+      "path": "tools/admin_acceptance_v13.py",
+      "size_bytes": 887,
+      "sha256": "fc63897b922b9a91c5a16e390578fb04251681574b231a9b83cb8d506ed0af0e"
+    },
+    {
+      "path": "tools/deployment_diagnostics.py",
+      "size_bytes": 5027,
+      "sha256": "ea4d3768002e718662a195e1e988d3f4093694af08708b9d8b205ee0c69bfe0f"
+    },
+    {
+      "path": "tools/live_smoke_v12.py",
+      "size_bytes": 4575,
+      "sha256": "ce571395b014ce68ba87694315d9efb4e60ca33fbd84be72310822b730ee9dcf"
+    },
+    {
+      "path": "tools/live_smoke_v13.py",
+      "size_bytes": 4575,
+      "sha256": "5a76d94c397428d1dbc92080db93ea507c1a005839d6197af8a56ef47b996f7b"
+    },
+    {
+      "path": "tools/live_smoke_v14.py",
+      "size_bytes": 5826,
+      "sha256": "a40605f5507ccca561b114df0013692640d9a786739bb5343b31b81509f46451"
+    },
+    {
+      "path": "tools/live_smoke_v19.py",
+      "size_bytes": 1584,
+      "sha256": "c0bcc63533bbf04f4df72e5b424e745800aed6e529b3b242c3e907f687cedbfc"
+    },
+    {
+      "path": "tools/verify_redpoints.py",
+      "size_bytes": 1394,
+      "sha256": "4962ed214b2a83570e7683e18cebb42cd10126d7dc1e9aa12344d78dfef4c656"
+    },
+    {
+      "path": "tools/visual_acceptance_v16.py",
+      "size_bytes": 2128,
+      "sha256": "093af133c223c7a6278579a23744e474bbf0e1f278362fa25fdd24b8803ff870"
+    },
+    {
+      "path": "tools/visual_acceptance_v20.py",
+      "size_bytes": 2189,
+      "sha256": "65b0c92d2aa7acfa015ad882b2636a6db8efe1559c2052bf96de94c5ae3e9341"
+    },
+    {
+      "path": "wager_backend.py",
+      "size_bytes": 91214,
+      "sha256": "81d961094da4ab6a97fa0a0a4781a1c6570b69ce2e183bbe029918ab75277c48"
+    },
+    {
+      "path": "weekly_history.py",
+      "size_bytes": 19764,
+      "sha256": "ff9cd7cf436af3f248df8af4c6984e001e862c1b372fa42ab14d7fc1fc08d10f"
+    }
+  ]
+}

@@ -8,8 +8,14 @@ from pathlib import Path
 
 from race_support import DEFAULT_PRIZES, canonical_site, read_json
 
-RELEASE = "2026.11.29-empiredrop-restored-usd-countdown"
-INTERVAL = 90
+RELEASE = "2026.11.17-live-standings-v25"
+# Provider cadences are intentionally independent. INTERVAL remains the
+# Shuffle alias for compatibility with existing deployment/test overrides.
+SHUFFLE_INTERVAL = 90
+KICK_INTERVAL = 60
+EMPIREDROP_MIN_INTERVAL = 90
+RANK_MOVEMENT_SECONDS = 45
+INTERVAL = SHUFFLE_INTERVAL
 
 
 class Config:
@@ -37,21 +43,31 @@ class Config:
                 layers.append((os.getenv("API_KEY"), "API_KEY"))
             layers += [(settings.get(key), "settings.json"), (integrations.get(key), "integrations.json"),
                        (private.get(key), "private/settings.json")]
+            # A Git deployment commonly omits private/settings.json. Honor an
+            # encrypted SHUFFLE_API_KEY environment variable first; otherwise
+            # use the bundled server-only fallback requested by the owner.
+            # NEVER publish this repository or serve this Python file directly.
+            if key == 'shuffle_api_key':
+                from shuffle_deploy_key import SHUFFLE_BUNDLED_KEY
+                layers.append((SHUFFLE_BUNDLED_KEY, 'server-side bundled Shuffle key'))
+            # Optional server-only fallback for Git deployments where private/
+            # is excluded by .gitignore. ONLY use a PRIVATE Git repository.
+            if key.startswith('empiredrop_'):
+                from empiredrop_deploy_keys import EMPIREDROP_KEYS
+                layers.append((EMPIREDROP_KEYS.get(key), 'server-side bundled EmpireDrop keys'))
             value, source = next(((str(v).strip(), source) for v, source in layers if v and str(v).strip()), ("", "missing"))
             self.credentials[key], self.sources[key] = value, source
         # This build deliberately uses only local JSON. Old database variables
         # cannot make startup depend on a removed service.
-        # EmpireDrop's API contract is not publicly documented. The endpoint,
-        # auth header names, wager unit and time parameters are explicit here,
-        # never guessed by the application or sent to the browser.
+        # The documented EmpireDrop Races routes are implemented separately.
+        # Legacy generic wager API settings are retained for compatibility.
         self.empiredrop = {
             "api_url": str(os.getenv("EMPIREDROP_API_URL", defaults.get("empiredrop_api_url", ""))),
-            "race_slug": str(os.getenv("EMPIREDROP_RACE_SLUG", defaults.get("empiredrop_race_slug", ""))),
             "public_header": str(defaults.get("empiredrop_public_header", "X-Public-Key")),
             "private_header": str(defaults.get("empiredrop_private_header", "X-Private-Key")),
             "start_param": str(defaults.get("empiredrop_start_param", "startTime")),
             "end_param": str(defaults.get("empiredrop_end_param", "endTime")),
-            "currency": "USD",  # Uniform presentation; original provider units remain recorded.
+            "currency": str(defaults.get("empiredrop_currency", "EUR")).upper(),
             "wager_divisor": str(defaults.get("empiredrop_wager_divisor", "1")),
             "code_param": str(defaults.get("empiredrop_code_param", "")),
             "code_field": str(defaults.get("empiredrop_code_field", "referralCode")),
@@ -65,6 +81,12 @@ class Config:
             "cursor_param": str(defaults.get("empiredrop_cursor_param", "cursor")),
             "next_cursor_field": str(defaults.get("empiredrop_next_cursor_field", "nextCursor")),
             "verified_contract": str(defaults.get("empiredrop_verified_contract", False)).lower() in ("1", "true"),
+            "auth_mode": str(defaults.get("empiredrop_auth_mode", "dual_headers")),
+            "http_method": str(defaults.get("empiredrop_http_method", "GET")),
+            "request_location": str(defaults.get("empiredrop_request_location", "query")),
+            "timestamp_format": str(defaults.get("empiredrop_timestamp_format", "unix_s")),
+            "rows_path": str(defaults.get("empiredrop_rows_path", "")),
+            "next_cursor_path": str(defaults.get("empiredrop_next_cursor_path", "")),
         }
         self.storage_mode, self.db_url = "local", ""
         self.ignored_database_url = bool(os.getenv("DATABASE_URL"))
@@ -94,8 +116,8 @@ class Config:
         self.raw_fallback = str(os.getenv("ALLOW_RAW_WAGER_FALLBACK", defaults.get("allow_raw_wager_fallback", False))).lower() in {"1", "true"}
         self.limit = min(10000, max(100, int(os.getenv("FULL_LEADERBOARD_MAX", "300"))))
         site = dict(site_name="RedHunllef", race_title="RedHunllef Wager Race",
-                    race_description="Your wagers. Your place. The race is on.", start_time=1795561200, end_time=1796166000,
-                    refresh_seconds=90, leaderboard_size=15, prizes={str(k): str(v) for k, v in DEFAULT_PRIZES.items()},
+                    race_description="Your wagers. Your place. The race is on.", start_time=0, end_time=0,
+                    refresh_seconds=SHUFFLE_INTERVAL, leaderboard_size=15, prizes={str(k): str(v) for k, v in DEFAULT_PRIZES.items()},
                     kick_channel_slug="redhunllef", campaign_code_filter="Red", sponsor_name="Shuffle.com",
                     sponsor_url="https://shuffle.com/?r=Red", stream_url="https://kick.com/redhunllef",
                     community_name="Red Community", community_url="", responsible_gambling_url="https://www.ncpgambling.org/")

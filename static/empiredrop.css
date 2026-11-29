@@ -5,7 +5,7 @@
 .provider-tabs [role="tab"]:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .empire-sponsor .sponsor-symbol { color: #ffb6bf; background: #361622; }
 .empire-podium { margin-top: 20px; }
-.empire-podium .podium-values { grid-template-columns: 1fr; }
+.empire-podium .podium-values { grid-template-columns: 1fr 1fr; }
 .empire-podium .podium-name { min-height: 1.2em; }
 #empireBoard .section-title { margin-top: 20px; }
 #empireBoard .leaderboard-foot { margin-bottom: 30px; }
@@ -19,9 +19,18 @@
 }
 /* Only the selected provider's race schedule is visible. */
 #shuffleRaceClock[hidden], #empireRaceClock[hidden] {display:none!important}
-#empireRaceClock .clock {font-size:clamp(1.1rem,2vw,1.5rem);white-space:normal}
 
-/* Keep the live countdown readable; the cadence label is secondary. */
-#empireRaceClock .clock{white-space:nowrap!important;font-size:clamp(1.65rem,3vw,3rem)!important;font-variant-numeric:tabular-nums;letter-spacing:-.055em}
-#empireRaceClock #empireRaceMode{font-size:.88rem!important;font-weight:500}
-@media(max-width:410px){#empireRaceClock .clock{font-size:clamp(1.32rem,5.5vw,2rem)!important}}
+/* EmpireDrop now mirrors Shuffle's two-column wager/prize presentation. */
+#empireBoard .public-table td:last-child {font-variant-numeric:tabular-nums}
+#empireBoard .podium-values small {line-height:1.2}
+#empireBoard .podium-values strong {overflow-wrap:anywhere}
+@media (max-width:520px){.empire-podium .podium-values{grid-template-columns:1fr 1fr}}
+
+.empire-history-list{display:grid;gap:8px}
+.empire-history-row{padding:12px;border:1px solid var(--line);border-radius:10px;display:grid;gap:5px}
+.empire-history-row small{color:var(--muted)}
+
+/* Mirror Shuffle's source status; hide the inactive provider status cleanly. */
+#shuffleSourceStatus[hidden], #empireSourceStatus[hidden] {display:none!important}
+#empireSourceStatus small {font-variant-numeric:tabular-nums}
+@media (max-width:700px) { #empireSourceStatus {text-align:left;align-items:flex-start} }

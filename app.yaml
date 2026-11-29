@@ -1,4 +1,8 @@
-# Replace the repository name before importing. No database component is needed.
+# REFERENCE TEMPLATE ONLY: replace github.repo before importing through doctl.
+# For an existing DigitalOcean App Platform app, edit Build/Run/Source settings
+# in the dashboard; merely uploading this file does NOT change its settings.
+# IMPORTANT: Do not configure a custom build command: the Python buildpack
+# installs requirements.txt automatically. No database service is needed.
 # App Platform local files are temporary; see README for private recovery seeds.
 name: redhunllef
 region: nyc
@@ -8,27 +12,29 @@ services:
   - name: web
     environment_slug: python
     github:
-      repo: gingrsnaps/RHShuffle
+      repo: YOUR_GITHUB_USER/YOUR_PRIVATE_REPOSITORY
       branch: main
       deploy_on_push: false
     source_dir: /
-    build_command: python -m pip install -r requirements.txt
     run_command: python wager_backend.py
     http_port: 8080
     instance_count: 1
     instance_size_slug: apps-s-1vcpu-1gb
     health_check:
       http_path: /healthz
-      initial_delay_seconds: 20
+      initial_delay_seconds: 45
       period_seconds: 15
-      timeout_seconds: 5
-      failure_threshold: 3
+      timeout_seconds: 10
+      failure_threshold: 5
     envs:
       - key: APP_ENV
         value: production
         scope: RUN_TIME
       - key: APP_STATE_KEY
         value: redhunllef
+        scope: RUN_TIME
+      - key: RH_SPACES_ENABLE
+        value: "0"
         scope: RUN_TIME
       - key: PORT
         value: "8080"
