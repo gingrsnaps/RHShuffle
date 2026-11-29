@@ -1,52 +1,35 @@
-# EmpireDrop integration — independent provider release
+# EmpireDrop integration — RedHunllef
 
-## Run and navigate
+## What is installed
 
-Run only `python wager_backend.py` after `python -m pip install -r requirements.txt`.
+- RedHunllef remains a **single Python process** (`python wager_backend.py`), single JSON state store, separate asynchronous Shuffle, Kick, completed-history and EmpireDrop checkers.
+- Public home page displays the two distinct sponsor links and switches between separate Shuffle and EmpireDrop **Top 15** boards. EmpireDrop uses `https://empiredrop.com/c/red`, affiliate code **red**.
+- Admin signs in at `/admin` and uses **Overview**, **Shuffle**, and **EmpireDrop** as separate tabs. EmpireDrop's own tab has private full names, health/check status, manual check, and Superadmin-only API contract configuration.
+- The public API includes only masked names and normalized wager values. No API credential, full EmpireDrop name, password, or admin status is sent publicly.
+- `private/settings.json` contains the keys in the code package by explicit request. **This archive is private**; never push to public source control or distribute backups containing credentials.
 
-- Public site: `/` → **EmpireDrop · Top 15** or **Shuffle · Top 15**.
-- Admin: `/admin?tab=empiredrop` for EmpireDrop, `/admin?tab=shuffle` for Shuffle.
-- Official EmpireDrop referral URL: `https://empiredrop.com/c/red`. The *case-sensitive intended code* is `red`.
-- Both supplied `pk_prod_...` and `sk_prod_...` keys are retained in `private/settings.json` (confidential).
-- JSON-only persistence remains at `data/state.json`; no SQL instance or second launcher.
+## Blocking limitation
 
-## What's corrected
+The public EmpireDrop affiliate pages document affiliate links and an account dashboard, but they **do not publish** the authenticated endpoint path, signature/header contract, or wager response schema. A third-party platform integration reports both public and private keys are used, but does not publish the requests themselves. This release refuses to guess the endpoint or send secrets to guessed hosts. The URL ships blank; the EmpireDrop tab displays a transparent unavailable state until you enter official documentation details.
 
-1. **Keys and status:** Config searches environment variables, settings.json, integrations.json, and private/settings.json (in that order), reporting a masked last-four-character preview and source to authenticated administrators. A Superadmin can change keys in an atomic 0600-protected private file. Empty fields retain existing keys. The private key is never sent to browser code, public APIs, diagnostics or logs.
-2. **Independent calendar:** EmpireDrop's default is Tuesday 18:00 to Tuesday 18:00 *America/New_York*, computed each week with DST. Its `/admin/empiredrop/schedule` action can save a custom interval. Shuffle's race dates, overrides, prizes and history are never read or changed by EmpireDrop.
-3. **Independent worker:** EmpireDrop uses a 90-second minimum provider cadence while respecting a longer official `race.cache_duration`; manual check requests have a 15-second rate limit. Its last successful timestamp, last attempt, queued/checking state and error category are separate. Queuing is not falsely called a successful check.
-4. **Read-only non-destructive connection test:** Superadmin's `POST /admin/empiredrop/test` validates authenticated data but does not publish a leaderboard or alter a wager.
-5. **Correct accounting:** Only configured wager fields count. Referral `red` is required per row unless the *provider* has confirmed code-scoped results. Aggregated per-player rows are deduplicated (maximum reported cumulative value); individual transaction rows can be summed only when they carry unique transaction identifiers. Do not confuse deposits, commission, net revenue or balance with wagers. Currencies and unit divisor are explicit.
-6. **Pagination:** One complete page is the default. If an unexpected next-cursor appears, the entire result is rejected rather than displaying an incomplete Top 15. Only verified cursor pagination retrieves subsequent pages; bounded to 20 pages and 10,000 records.
-7. **Safer HTTP:** Only HTTPS URLs under `empiredrop.com`, no credential-bearing URLs or querystrings, no redirect following, 20-second read timeout, 4 MB response cap, safe 401/403/429/error handling, and no raw provider bodies in logs.
-8. **Cache safety:** Failure or configuration edits preserve the last **same-period** confirmed result, marked stale. A period change displays an empty new-period board without deleting the previous checkpoint. An API connection failure never overwrites Shuffle's data.
-9. **Provider-specific public UI:** Switching to EmpireDrop changes the hero schedule/heading and hides Shuffle's prize pool. Both boards mask player names publicly; admin gets full names only when authenticated.
+To connect, ask EmpireDrop support for the authenticated *per-referral wager* endpoint, supported public/private key header/signature scheme, referral code filter, timestamps/time zone, pagination, units/currency, and response fields. In **Admin → EmpireDrop**, fill those verified values and save. The provider requests only official `empiredrop.com` HTTPS hosts and never follows redirects. The code uses two headers for credentials; if EmpireDrop instead requires request signing, the `fetch()` implementation needs an **officially documented** signing method before live usage.
 
-## Remaining external API prerequisite
+## Source isolation & scheduling
 
-**The provider's official authenticated wager API contract has not been verified.** Public EmpireDrop policy pages discuss affiliate attribution and Wager Share, but do not specify the wagering URL, authentication signature/headers, response schema or pagination. No endpoint has been guessed, and live ranking claims cannot be made. The connection is **disabled until** an administrator obtains the official provider contract and explicitly checks **I verified ...** in the admin panel. The adapter now supports two key headers, one key header, bearer, or Basic authentication; HMAC request signing or OAuth still requires implementation from the exact provider contract.
+- The EmpireDrop worker stores its last verified private leaderboard only in `live.empiredrop` and never in `live.shuffle`. Both use the existing race window dates, but user records, rules and prizes remain separate.
+- Every HTTP response is capped at 4 MiB. Requests time out and do not follow redirects. No credentials are sent from JS.
+- Only wager fields are accepted; **affiliate earnings, deposits and commission values are not wagers**. A response must prove code `red` on each row unless its official endpoint contract is explicitly configured as code-scoped.
+- All live checks run once per minute (the admin EmpireDrop panel also polls its protected status every minute), with server-side manual requests rate-limited; a provider failure retains only same-race last-good rows.
+- The existing 15-prize Shuffle schedule does **not** promise a payout to EmpireDrop players.
 
-Ask EmpireDrop support for: official allowed API host/path, whether the supplied public/private pair authenticates as two HTTP headers or requires signing, timestamp parameters and units, referral `red` filtering, individual vs cumulative wager values, player IDs, pagination, currency, and rate limits.
+## Deployment
 
-Admin pages accept these parameters only after confirmation. A green connection test means parsing succeeds against the configured contract, **not** independent certification of provider numbers or its identity system.
+1. Back up `data/state.json` and download a private recovery checkpoint before replacing App Platform containers.
+2. Keep `private/settings.json` private; deploy using one app instance and `python wager_backend.py`.
+3. Sign in `/admin?tab=empiredrop`, verify the integration configuration, and trigger a check once official API details are available.
+4. Open the main home page and switch to **EmpireDrop Top 15**. Verify player totals against the provider's private dashboard.
+5. Run `python -m unittest discover -s tests -p 'test_*.py'` from the project root. Tests use synthetic data and never contact EmpireDrop.
 
-## Testing and deployment
+## Credential caution
 
-Quick deterministic provider tests (offline):
-
-```bash
-python -m unittest discover -s tests -p 'test_empiredrop_contract.py' -v
-node --test tests/test_empiredrop_frontend.cjs
-```
-
-Full application regression suite (requires `requirements.txt` and Node's optional test dependencies):
-
-```bash
-python -m unittest discover -s tests -p 'test_*.py'
-npm --prefix tests install --ignore-scripts
-npm --prefix tests test
-```
-
-Before deploying to DigitalOcean App Platform: export a private recovery checkpoint and retain it outside the container, keep private settings out of public Git hosting, and run **one** App Platform instance. App Platform's local filesystem can be replaced on deploy; local JSON changes and credentials may disappear without a saved recovery. Once authenticated data is available, compare the Top 15 with the EmpireDrop affiliate dashboard for the same date range before advertising accuracy.
-
-**Security:** The keys were provided in chat and intentionally bundled with this package. Rotate production secrets if possible and protect ZIPs, backups, and repository history.
+Keys pasted into a chat or shipped in an archive can be copied. Rotate the private key before production if possible. If the file is committed to GitHub, revoke that credential and scrub it from git history.

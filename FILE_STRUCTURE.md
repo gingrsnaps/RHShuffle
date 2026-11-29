@@ -1,232 +1,166 @@
-# RedHunllef V25 file structure
+# Complete file structure — 2026.10.08-community-clarity7
+
+Extract the ZIP to find redhunllef-rebuilt/. Run only wager_backend.py. All modules
+below are included; supporting Python files are imports. Runtime data/ is created
+automatically and must be preserved when updating an existing host.
 
 ```text
-.gitignore
-BUILD_MANIFEST.json
-CHANGES.md
-DEPLOYMENT_EMPIREDROP_RACES.md
-DEPLOYMENT_OPTIMIZED.md
-DEPLOY_DIGITALOCEAN.md
-EMPIREDROP_CHANGELOG_2026-11-10.md
-FILE_STRUCTURE.md
-FULL_CODE_BLOCKS.md
-MANIFEST.json
-Procfile
-README.md
-RELEASE_METADATA.json
-START_HERE.md
-UPDATE.md
-admin_navigation.py
-app.yaml
-baccarat.py
-blackjack.py
-config.py
-data/state.json
-docs/ADMIN_GAMING.png
-docs/ADMIN_RELIABILITY_V13.md
-docs/BACCARAT_MOBILE.png
-docs/BLACKJACK_DESKTOP.png
-docs/COINFLIP_MOBILE.png
-docs/EMPIREDROP_DEVELOPER_PORTAL_SETUP.md
-docs/EMPIREDROP_INTEGRATION.md
-docs/EMPIREDROP_VALIDATION.md
-docs/GAMING_DESKTOP.png
-docs/GAMING_MOBILE.png
-docs/HEALTH_DESKTOP.png
-docs/HEALTH_MOBILE.png
-docs/HISTORY_MOBILE(1).png
-docs/HISTORY_MOBILE.png
-docs/LIMBO_MOBILE.png
-docs/PERFORMANCE.md
-docs/PLINKO_DESKTOP.png
-docs/POKER_DESKTOP.png
-docs/POKER_MOBILE.png
-docs/PREVIEW_DESKTOP.png
-docs/PREVIEW_MOBILE.png
-docs/REDPOINTS.md
-docs/SHUFFLE_400_ADMIN_TIMEZONE_FIX_2026-11-10.md
-docs/V12_ADMIN_RELIABILITY_AND_FEATURE_REMOVAL.md
-docs/V12_VALIDATION_REPORT.md
-docs/V14_PUBLIC_RACES_AND_GAMING.md
-docs/V15_DESIGN_CALENDAR_GAMING.md
-docs/V16_UNIFORMITY_AND_RELIABILITY.md
-docs/V17_TIMER_CARD_REFINEMENT.md
-docs/V18_EMPIREDROP_PRIZE_PUBLISH_FIX.md
-docs/V19_SHUFFLE_FIRST_MOBILE.md
-docs/V20_COMPACT_MOBILE_LISTS.md
-docs/V21_RACE_WINDOWS.md
-docs/V22_SHUFFLE_TOP15_REFRESH.md
-docs/V23_CROSS_PLATFORM_LIVE.md
-docs/V24_PROVIDER_CADENCE.md
-docs/V25_LIVE_STANDINGS.md
-docs/VALIDATION.md
-docs/empiredrop_partner_openapi_2.0.1.yaml
-docs/redlogo(3).png
-empiredrop.py
-empiredrop_deploy_keys.py
-empiredrop_features.py
-empiredrop_races.py
-fairness.py
-gaming.py
-holdem.py
-integrations.py
-movement.py
-operations_log.py
-poker.py
-presentation.py
-private/admin_store.seed.json
-private/settings.json
-provider_admin.py
-race.py
-race_support.py
-release_check.py
-requirements-dev.txt
-requirements-spaces.txt
-requirements.txt
-runtime.py
-runtime.txt
-shuffle_deploy_key.py
-spaces_state.py
-static/admin-calendar.js
-static/admin-empiredrop.js
-static/admin-feedback.js
-static/admin-gaming.js
-static/admin-health.js
-static/admin-logs.js
-static/admin-providers.js
-static/admin-workspace.css
-static/admin-workspace.js
-static/app.js
-static/empiredrop.css
-static/empiredrop.js
-static/experience.css
-static/experience.js
-static/fairness.js
-static/gaming.css
-static/gaming.js
-static/history.css
-static/history.js
-static/holdem-fairness.js
-static/holdem-ui.js
-static/holdem.css
-static/live-standings.js
-static/plinko.js
-static/public-control.css
-static/public-control.js
-static/rank-movement.js
-static/receipt-verifier.js
-static/redlogo.ico
-static/redlogo.png
-static/style.css
-static/v11-system.css
-static/v20-system.css
-storage.py
-store_schema.py
-telemetry.py
-templates/admin.html
-templates/admin_activity.html
-templates/admin_attention.html
-templates/admin_empiredrop.html
-templates/admin_gaming.html
-templates/admin_health.html
-templates/admin_overview.html
-templates/admin_players.html
-templates/admin_provider_summary.html
-templates/admin_race.html
-templates/admin_settings.html
-templates/admin_shuffle.html
-templates/base.html
-templates/change_review.html
-templates/error.html
-templates/gaming.html
-templates/gaming_fairness.html
-templates/history.html
-templates/holdem_table.html
-templates/icons.html
-templates/index.html
-templates/login.html
-templates/macros.html
-templates/recovery_panel.html
-tests/assert_visual_pixels.py
-tests/fairness_v2_vectors.json
-tests/fairness_v3_vectors.json
-tests/fairness_v4_vectors.json
-tests/fairness_vectors.json
-tests/fixtures/empiredrop_race_success.json
-tests/fixtures/v16_countdown_uniformity.html
-tests/gaming_motion.cjs
-tests/generate_fairness_vectors.py
-tests/generate_v4_vectors.py
-tests/holdem_vectors.py
-tests/package.json
-tests/serve_admin_gaming_fixture.py
-tests/serve_game_fixture.py
-tests/serve_gaming_motion_fixture.py
-tests/test_admin_controls.py
-tests/test_admin_gaming_frontend.cjs
-tests/test_admin_reliability_v13.py
-tests/test_admin_uniform.py
-tests/test_app.py
-tests/test_baccarat.py
-tests/test_blackjack.py
-tests/test_clarity_update.py
-tests/test_deployment_optimization.py
-tests/test_do_package.py
-tests/test_empiredrop.py
-tests/test_empiredrop_contract.py
-tests/test_empiredrop_frontend.cjs
-tests/test_empiredrop_public_ssr.py
-tests/test_empiredrop_qol.py
-tests/test_empiredrop_races.py
-tests/test_empiredrop_slug_recovery.py
-tests/test_extra_games.py
-tests/test_fairness_frontend.cjs
-tests/test_gaming_ip.py
-tests/test_health_release.py
-tests/test_history_frontend.cjs
-tests/test_holdem.py
-tests/test_navigation_v12.py
-tests/test_public_menu_v10.cjs
-tests/test_redpoints.py
-tests/test_shuffle_admin_browser.cjs
-tests/test_shuffle_admin_hotfix.py
-tests/test_v11_flask_navigation.py
-tests/test_v14_public_experience.py
-tests/test_v15_modernization.py
-tests/test_v16_asset_budget.py
-tests/test_v16_reliability.py
-tests/test_v17_timer_card.py
-tests/test_v18_empiredrop_publish.py
-tests/test_v19_mobile.py
-tests/test_v20_mobile_lists.py
-tests/test_v21_schedule_windows.py
-tests/test_v22_shuffle_top15.py
-tests/test_v23_cross_platform.py
-tests/test_v24_provider_cadence.py
-tests/test_v24_rank_movement_frontend.cjs
-tests/test_v25_live_standings.py
-tests/test_v25_live_standings_frontend.cjs
-tests/test_weekly_history.py
-tools/admin_acceptance_v13.py
-tools/deployment_diagnostics.py
-tools/live_smoke_v12.py
-tools/live_smoke_v13.py
-tools/live_smoke_v14.py
-tools/live_smoke_v19.py
-tools/verify_redpoints.py
-tools/visual_acceptance_v16.py
-tools/visual_acceptance_v20.py
-wager_backend.py
-weekly_history.py
+redhunllef-rebuilt/
+  .env.example
+  .github/workflows/test.yml
+  .gitignore
+  BUILD_MANIFEST.json
+  CHANGES.md
+  FILE_STRUCTURE.md
+  Procfile
+  RAID_UPDATE.md
+  README.md
+  START_HERE.md
+  UPDATE.md
+  abuse_guard.py
+  app.yaml
+  baccarat.py
+  blackjack.py
+  boss.py
+  boss_avatar.py
+  boss_extras.py
+  boss_progress.py
+  config.py
+  docs/ADMIN_GAMING.png
+  docs/BACCARAT_MOBILE.png
+  docs/BLACKJACK_DESKTOP.png
+  docs/BOSS_CONTROLS_DESKTOP.png
+  docs/BOSS_CONTROLS_MOBILE.png
+  docs/BOSS_MOBILE.png
+  docs/COINFLIP_MOBILE.png
+  docs/COMMUNITY_BOSS.md
+  docs/COMMUNITY_UPDATE.md
+  docs/GAMING_DESKTOP.png
+  docs/GAMING_MOBILE.png
+  docs/HEALTH_DESKTOP.png
+  docs/HEALTH_MOBILE.png
+  docs/HISTORY_MOBILE.png
+  docs/LIMBO_MOBILE.png
+  docs/PERFORMANCE.md
+  docs/PLINKO_DESKTOP.png
+  docs/POKER_DESKTOP.png
+  docs/POKER_MOBILE.png
+  docs/PREVIEW_DESKTOP.png
+  docs/PREVIEW_MOBILE.png
+  docs/REDPOINTS.md
+  docs/VALIDATION.md
+  fairness.py
+  gaming.py
+  holdem.py
+  integrations.py
+  poker.py
+  presentation.py
+  private/admin_store.seed.json
+  private/settings.json
+  race.py
+  race_support.py
+  release_check.py
+  requirements.txt
+  runtime.py
+  runtime.txt
+  static/admin-feedback.js
+  static/admin-gaming.js
+  static/admin-health.js
+  static/app.js
+  static/boss-preview.js
+  static/boss.css
+  static/boss.js
+  static/experience.css
+  static/experience.js
+  static/fairness.js
+  static/gaming.css
+  static/gaming.js
+  static/history.css
+  static/history.js
+  static/holdem-fairness.js
+  static/holdem-ui.js
+  static/holdem.css
+  static/homepage.js
+  static/plinko.js
+  static/receipt-verifier.js
+  static/redlogo.ico
+  static/redlogo.png
+  static/style.css
+  storage.py
+  store_schema.py
+  telemetry.py
+  templates/admin.html
+  templates/admin_attention.html
+  templates/admin_boss.html
+  templates/admin_gaming.html
+  templates/admin_health.html
+  templates/admin_overview.html
+  templates/admin_players.html
+  templates/admin_race.html
+  templates/admin_settings.html
+  templates/base.html
+  templates/boss.html
+  templates/change_review.html
+  templates/error.html
+  templates/gaming.html
+  templates/gaming_fairness.html
+  templates/history.html
+  templates/holdem_table.html
+  templates/icons.html
+  templates/index.html
+  templates/login.html
+  templates/macros.html
+  templates/recovery_panel.html
+  tests/assert_visual_pixels.py
+  tests/clarity_motion.cjs
+  tests/experience_motion.cjs
+  tests/fairness_v2_vectors.json
+  tests/fairness_v3_vectors.json
+  tests/fairness_v4_vectors.json
+  tests/fairness_vectors.json
+  tests/gaming_motion.cjs
+  tests/generate_fairness_vectors.py
+  tests/generate_v4_vectors.py
+  tests/holdem_motion.cjs
+  tests/holdem_vectors.py
+  tests/package.json
+  tests/render_fixtures.py
+  tests/serve_admin_gaming_fixture.py
+  tests/serve_game_fixture.py
+  tests/serve_gaming_motion_fixture.py
+  tests/serve_gui_fixture.py
+  tests/test_admin_controls.py
+  tests/test_admin_gaming_frontend.cjs
+  tests/test_app.py
+  tests/test_baccarat.py
+  tests/test_blackjack.py
+  tests/test_boss.py
+  tests/test_boss_admin.py
+  tests/test_boss_frontend.cjs
+  tests/test_clarity_update.py
+  tests/test_comfort_update.py
+  tests/test_community.py
+  tests/test_extra_games.py
+  tests/test_fairness_frontend.cjs
+  tests/test_frontend.cjs
+  tests/test_gaming_ip.py
+  tests/test_gui_update.py
+  tests/test_health_release.py
+  tests/test_history_frontend.cjs
+  tests/test_holdem.py
+  tests/test_homepage_frontend.cjs
+  tests/test_player_access.py
+  tests/test_raid_update.py
+  tests/test_redpoints.py
+  tests/test_username_http.cjs
+  tests/test_username_save.py
+  tests/test_weekly_history.py
+  tests/visual_checks.cjs
+  tools/verify_redpoints.py
+  wager_backend.py
+  weekly_history.py
 ```
 
-## V25 live-standings files
-
-- `movement.py` — shared server movement-event construction and safe public/admin projections.
-- `static/live-standings.js` — 5-second conditional local standings synchronization with atomic in-place rendering.
-- `static/rank-movement.js` — shared `NEW`, `↑N`, and `↓N` renderer with exact server expiration.
-- `docs/V25_LIVE_STANDINGS.md` — timing contract, ordering, recovery, and diagnostics.
-- `tests/test_v25_live_standings.py` — backend sequence/movement/feed contracts.
-- `tests/test_v25_live_standings_frontend.cjs` — open-page no-refresh update path.
-
-The project still launches only with `python wager_backend.py`; JSON persistence remains the default and no database service is required.
+All source uses UTF-8. Bytecode caches, local test fixtures, installed test tools
+and live runtime data are excluded. Original private configuration is included;
+keep your customized/newer configuration when installing this update.

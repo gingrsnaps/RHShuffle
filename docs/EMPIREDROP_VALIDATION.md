@@ -1,12 +1,28 @@
-# EmpireDrop independent release — test evidence and limits
+# Validation of this delivery — October 29, 2026
 
-- Offline EmpireDrop-specific backend tests: 13 passed (Python 3.13, synthetic requests) on 2026-10-29.
-- Public provider-switching frontend test: 1 passed (Node.js; synthetic DOM).
-- Python source compile: passed for modified files; all project Python modules are checked before packaging.
-- Jinja templates: all templates parsed successfully with Jinja2.
-- JavaScript syntax: new or modified JS files pass `node --check`.
-- Package: SHA-256 manifest hashes and ZIP CRC checked during final packaging.
-- **Not performed:** Live EmpireDrop API call (official contract unknown); full Flask integration regressions (Flask and Waitress unavailable in execution environment); DigitalOcean deployment or live user verification.
-- Tests do not prove an actual provider API response exists, that the keys have required scopes, or that any wager is attributable to referral `red`.
+**Completed locally**
 
-All numeric fixtures are artificial. Failure cases reject 401, 403, 429, redirects, invalid data and unexpected pagination without publishing partial standings. The source tree includes `tests/test_empiredrop.py` for full Flask integration once dependencies are installed.
+- Python AST compilation of every `.py` file: passed.
+- Jinja2 parsing of every HTML template: passed.
+- Node syntax checks of `static/empiredrop.js` and `static/admin-empiredrop.js`: passed.
+- Node-native DOM mock UI test of provider tabs and EmpireDrop rendering: 1 passed.
+- Standalone synthetic EmpireDrop adapter checks: passed (correct red-only filtering, duplicate wager sums, invalid wager rejection, HTTPS host validation, authenticated/unmasked versus public/masked projection, independent persisted service key).
+- `tests/test_clarity_update.py` provider/UI-contract checks: 2 passed. This file was generated as a *new* smoke-test replacement: the predecessor test was referenced in the old build manifest but not available among individually uploaded files.
+
+**Not completed in this execution environment**
+
+- Complete Flask/Waitress-backed Python integration tests: cannot import Flask/Waitress because those dependencies are not installed and the package index was unreachable here. No claim of a full pass is made.
+- Browser DOM/Playwright tests: browser fixtures need Flask/Waitress plus JS test dependencies. Not executed.
+- EmpireDrop real API communication: no official verified endpoint/signature/wager schema; private production keys were **not used** to send a live network request.
+- Production DigitalOcean deployment: not performed.
+
+On your machine run:
+
+```bash
+python -m pip install -r requirements.txt
+python wager_backend.py --check
+python -m unittest discover -s tests -p 'test_*.py'
+python wager_backend.py
+```
+
+Optional: `npm --prefix tests install --ignore-scripts`, then `npm --prefix tests test`. Node is for development tests only.

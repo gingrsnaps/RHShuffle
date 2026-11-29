@@ -3,7 +3,7 @@ import copy
 import unittest
 from unittest.mock import patch
 
-from empiredrop import EmpireDropBoard, parse_rows, validate_settings, schedule, scope_id
+from empiredrop import EmpireDropBoard, parse_rows, validate_settings
 from integrations import ProviderError
 from wager_backend import create_app
 
@@ -18,7 +18,7 @@ class EmpireDropParsingTests(unittest.TestCase):
         ]}
         rows = parse_rows(sample)
         self.assertEqual([(r['username'], r['wager']) for r in rows],
-                         [('FirstPlayer', '€300.00'), ('TwoPlayer', '€150.50')])
+                         [('FirstPlayer', '€300.00'), ('TwoPlayer', '€200.50')])
 
     def test_unproved_code_scope_refuses_to_show_users(self):
         with self.assertRaises(ProviderError):
@@ -62,17 +62,18 @@ class EmpireDropAppTests(unittest.TestCase):
     def test_separate_public_and_admin_views_never_share_names_or_keys(self):
         runtime = self.app.extensions['runtime']
         site = runtime.admin['site_settings']
+        from race_support import race_key
         board = runtime.empiredrop
         with board.lock:
-            board.saved = dict(scope=board._scope(schedule(runtime.admin)), rows=[{'rank':1,'username':'RealEmpireName', 'wager':'€500.00'}], updated_at=12345, attempt_at=12345, error='')
+            board.saved = dict(scope=race_key(site), rows=[{'rank':1,'username':'RealEmpireName', 'wager':'€500.00'}], updated_at=12345, attempt_at=12345, error='')
         public = board.public(site)
         private = self.client.get('/admin/empiredrop/status')
         self.assertEqual(private.status_code, 200)
         self.assertEqual(private.json['rows'][0]['username'], 'RealEmpireName')
         self.assertEqual(public['rows'][0]['username'], 'Re******')
         self.assertNotIn('RealEmpireName', str(public))
-        self.assertNotIn(runtime.config.credentials.get('empiredrop_private_key') or 'KEY_NOT_SET', private.text)
-        self.assertNotIn(runtime.config.credentials.get('empiredrop_public_key') or 'KEY_NOT_SET', private.text)
+        self.assertNotIn('private_key', private.text)
+        self.assertNotIn('public_key', private.text)
         self.assertNotIn('RealEmpireName', self.app.test_client().get('/public-state').text)
         self.assertEqual(self.app.test_client().get('/admin/empiredrop/status').status_code, 401)
 

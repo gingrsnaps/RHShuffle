@@ -134,26 +134,6 @@
     d.setUTCDate(d.getUTCDate() + days);
     return d.toISOString().slice(0, 16);
   }
-  // Construct the current Tuesday 6 PM -> Tuesday 6 PM window in Eastern
-  // *wall time*, not UTC. The Python server resolves EST/EDT at save time,
-  // avoiding a one-hour drift when daylight saving changes.
-  function currentEasternWeek() {
-    const current = new Date(easternInput(Date.now()) + "Z");
-    const start = new Date(current);
-    const elapsed = (current.getUTCDay() - 2 + 7) % 7;
-    start.setUTCDate(start.getUTCDate() - elapsed);
-    start.setUTCHours(18, 0, 0, 0);
-    if (start > current) start.setUTCDate(start.getUTCDate() - 7);
-    const startText = start.toISOString().slice(0, 16);
-    return [startText, daysAfter(startText, 7)];
-  }
-  id("currentWeek")?.addEventListener("click", () => {
-    const [start, end] = currentEasternWeek();
-    id("f-start_et").value = start;
-    id("f-end_et").value = end;
-    id("f-start_et").dispatchEvent(new Event("input", { bubbles: true }));
-    toast("Current Eastern Time week prepared. Review and confirm before publishing.");
-  });
   id("startNow")?.addEventListener("click", () => {
     id("f-start_et").value = easternInput(Date.now());
     id("f-end_et").value = daysAfter(id("f-start_et").value, 7);
@@ -168,14 +148,7 @@
         (new Date(end.value + "Z") - new Date(start.value + "Z")) / 86400000,
       ) || 7,
     );
-    const now = easternInput(Date.now());
-    if (!end.value || end.value < now) {
-      // Avoid generating another already-expired race from an old backup.
-      const [, currentEnd] = currentEasternWeek();
-      start.value = currentEnd;
-    } else {
-      start.value = end.value;
-    }
+    start.value = end.value || easternInput(Date.now());
     end.value = daysAfter(start.value, duration);
     start.dispatchEvent(new Event("input", { bubbles: true }));
     toast("Draft prepared. Review the dates before saving.");
@@ -183,65 +156,31 @@
 
   if (!document.body.dataset.feed) return;
   const isAdmin = document.body.dataset.page === "admin";
-  const PUBLIC_POLL_MS = 15000; // Full public state; standings use the dedicated 5s feed.
-  const ADMIN_POLL_MS = 60000;
-  const pollInterval = isAdmin ? ADMIN_POLL_MS : PUBLIC_POLL_MS;
   let site = {},
     offset = 0,
     sourceAt = 0,
     jobs = {},
     busy = false,
     timer,
-    clockTimer,
     next = 0,
     urgentUntil = 0;
   let pollAgain = false,
     lastWork = "",
     receipt = null;
-  let movementWindowSeconds = 45,
-    shuffleTiming = {};
   let publicCache = null,
     publicETag = "",
-    lastPublicRuntime = "",
-    lastPublicSequence = -1,
     lastProviderFailure = "";
   let participantVersion = "",
     redVersion = "",
-    historyVersion = "",
-    shuffleRenderVersion = "";
+    historyVersion = "";
   try {
     const boot = JSON.parse(document.body.dataset.bootstrap);
     site = boot.site;
     offset = boot.server_time * 1000 - Date.now();
   } catch {}
-  const serverNowMs = () => Date.now() + offset;
-  function expireRankMovements() {
-    globalThis.RedRankMovement?.expireAll(document, serverNowMs());
-  }
-  function compactDuration(totalSeconds) {
-    let seconds = Math.max(0, Math.ceil(Number(totalSeconds) || 0));
-    const minutes = Math.floor(seconds / 60);
-    seconds %= 60;
-    return minutes ? `${minutes}m ${String(seconds).padStart(2, "0")}s` : `${seconds}s`;
-  }
-  function updateShuffleRefreshStatus(now) {
-    const node = id("shuffleRefreshStatus");
-    if (!node) return;
-    const updated = Number(shuffleTiming.updated_at || sourceAt || 0);
-    const next = Number(shuffleTiming.next_check || 0);
-    const state = String(shuffleTiming.state || "");
-    const pieces = [];
-    if (updated) pieces.push(`Updated ${compactDuration(now - updated)} ago`);
-    else pieces.push("Waiting for first verified update");
-    if (state === "checking") pieces.push("Provider check running");
-    else if (next > now) pieces.push(`Next provider check in ${compactDuration(next - now)}`);
-    else pieces.push(`Provider cadence ${compactDuration(shuffleTiming.refresh_interval || 90)}`);
-    node.textContent = pieces.join(" · ");
-  }
   function clock() {
     if (document.hidden) return;
-    const now = serverNowMs() / 1000;
-    expireRankMovements();
+    const now = (Date.now() + offset) / 1000;
     const state =
       !site.start_time || site.end_time <= site.start_time
         ? "unconfigured"
@@ -285,7 +224,6 @@
         id("sourceTime"),
         "Updated " + Math.max(0, Math.floor(now - sourceAt)) + "s ago",
       );
-    updateShuffleRefreshStatus(now);
     for (const [name, job] of Object.entries(jobs)) {
       const remaining = Math.max(0, Math.ceil(job.next_check - now));
       text(
@@ -496,7 +434,7 @@
         const action = cell(""),
           link = document.createElement("a");
         link.href =
-          "/admin/leaderboards/shuffle/players?edit=" +
+          "/admin?tab=players&edit=" +
           encodeURIComponent(r.username) +
           "#override";
         link.className = "text-link";
@@ -532,71 +470,20 @@
         ?.focus({ preventScroll: true });
     if (red) filterRed();
   }
-  function updateRankMovement(node, row) {
-    globalThis.RedRankMovement?.render(node, row, {
-      nowMs: serverNowMs(),
-      windowSeconds: movementWindowSeconds,
-      newAriaLabel: "New in the Top 15",
-    });
-  }
-
-  function renderShuffleTop15(value, site) {
-    const slots = Array.isArray(value.top15) && value.top15.length === 15
-      ? value.top15
-      : Array.from({length:15}, (_, index) => {
-          const rank = index + 1;
-          return (value.rows || []).find((row) => Number(row.rank) === rank) ||
-            {rank, username:"Open position", wager:"$0.00", open:true};
-        });
-    const version = JSON.stringify([value.shuffle_revision || "", value.shuffle_sequence || 0, value.shuffle_movement_sequence || 0, site.prizes || {}]);
-    if (version === shuffleRenderVersion) return;
-    shuffleRenderVersion = version;
-    for (let rank = 1; rank <= 15; rank += 1) {
-      const row = slots[rank - 1] || {rank, username:"Open position", wager:"$0.00", open:true};
-      document.querySelectorAll(`#shuffleBoard [data-rank="${rank}"]`).forEach((node) => {
-        text(node.querySelector("[data-name]"), row.open ? "Open position" : row.username);
-        text(node.querySelector("[data-wager]"), row.open ? "$0.00" : row.wager);
-        text(node.querySelector("[data-prize]"), currency(site.prizes?.[rank]));
-        node.classList.toggle("is-open-position", Boolean(row.open));
-        updateRankMovement(node, row);
-      });
-    }
-  }
-
   function apply(value, began) {
     if (!value.site || !value.freshness || !Number.isFinite(value.server_time))
       throw new Error("The update response is incomplete.");
-    if (!isAdmin && Number.isFinite(Number(value.snapshot_sequence)) && value.runtime_id) {
-      const sequence = Number(value.snapshot_sequence);
-      if (lastPublicRuntime === value.runtime_id && sequence < lastPublicSequence) return false;
-      if (lastPublicRuntime !== value.runtime_id) {
-        lastPublicRuntime = value.runtime_id;
-        lastPublicSequence = -1;
-        shuffleRenderVersion = "";
-      }
-      lastPublicSequence = Math.max(lastPublicSequence, sequence);
-    }
     site = value.site;
     offset = value.server_time * 1000 - (began + Date.now()) / 2;
     sourceAt = value.freshness.updated_at;
-    movementWindowSeconds = Number(value.movement_window_seconds || 45);
-    shuffleTiming = value.provider_timing?.shuffle || {
-      updated_at: sourceAt,
-      refresh_interval: Number(value.interval || 90),
-      next_check: 0,
-      state: "scheduled",
-    };
+    text(id("raceTitle"), site.race_title);
+    text(id("raceDescription"), site.race_description);
     text(id("sponsorName"), site.sponsor_name);
     text(id("poolTotal"), site.total_prize);
     text(id("playerCount"), value.count);
     text(id("dataState"), value.freshness.label);
     text(id("sourceTime"), date(sourceAt));
-    // Visitors get a single calm availability state. Provider diagnostics and
-    // request details remain in the authenticated Admin Control Center.
-    notice(
-      "leaderboardMessage",
-      isAdmin ? value.leaderboard_message || "" : value.rows?.length ? "" : "Standings are temporarily unavailable.",
-    );
+    notice("leaderboardMessage", value.leaderboard_message || "");
     notice(
       "sourceWarning",
       [value.freshness.warning, isAdmin ? value.freshness.error : ""]
@@ -615,10 +502,8 @@
       id("sponsorLink").href = site.sponsor_url;
     if (isAdmin) {
       jobs = value.jobs || {};
-      // Shared admin sidebar consumes the existing status response; no extra poll.
-      document.dispatchEvent(new CustomEvent("admin:status", { detail: value }));
       if (value.health) globalThis.RedHealth?.render(value.health);
-      if (value.providers) globalThis.RedProviderCards?.render(value);
+      if (value.boss) globalThis.RedHealth?.renderBoss(value.boss);
       if (value.checkpoint && id("recoveryReminder")) {
         id("recoveryReminder").hidden = !value.checkpoint.changes;
         text(id("recoveryReminderDetail"), value.checkpoint.details);
@@ -715,14 +600,28 @@
         id("browserCheck"),
         "Dashboard checked " +
           date(value.server_time) +
-          " · next dashboard poll in 60 seconds",
+          " · next update in 60 seconds",
       );
     } else {
-      // Render one complete versioned Top 15 in a single pass. Every rank
-      // from 1 through 15 is explicitly refreshed, including open positions.
-      renderShuffleTop15(value, site);
+      const rows = new Map((value.rows || []).map((row) => [row.rank, row]));
+      document.querySelectorAll("[data-rank]").forEach((node) => {
+        const n = Number(node.dataset.rank),
+          row = rows.get(n);
+        text(
+          node.querySelector("[data-name]"),
+          row?.username || "Open position",
+        );
+        text(node.querySelector("[data-wager]"), row?.wager || "$0.00");
+        text(node.querySelector("[data-prize]"), currency(site.prizes[n]));
+      });
       if (value.empiredrop)
-        document.dispatchEvent(new CustomEvent('empiredrop:update', { detail: {...value.empiredrop, movement_window_seconds:value.movement_window_seconds, shuffle_site:value.site, server_time:value.server_time, clock_offset_ms:offset, snapshot_sequence:value.snapshot_sequence, runtime_id:value.runtime_id} }));
+        document.dispatchEvent(new CustomEvent('empiredrop:update', { detail: value.empiredrop }));
+      if (value.boss)
+        document.dispatchEvent(
+          new CustomEvent("boss:summary", {
+            detail: { boss: value.boss, server_time: value.server_time },
+          }),
+        );
       text(
         id("streamStatus"),
         !value.stream?.available
@@ -854,7 +753,7 @@
       )
         notice(
           "networkError",
-          isAdmin ? "A newer version was deployed. Save your draft, then reload." : "Standings are temporarily unavailable.",
+          "A newer version was deployed. Save your draft, then reload.",
         );
     } catch (error) {
       notice(
@@ -867,11 +766,11 @@
       );
     } finally {
       busy = false;
-      if (!next) next = began + pollInterval;
+      if (!next) next = began + 60000;
       else if (next <= began)
-        next += pollInterval * (Math.floor((began - next) / pollInterval) + 1);
+        next += 60000 * (Math.floor((began - next) / 60000) + 1);
       if (next <= Date.now())
-        next += pollInterval * (Math.floor((Date.now() - next) / pollInterval) + 1);
+        next += 60000 * (Math.floor((Date.now() - next) / 60000) + 1);
       const urgent =
         Date.now() < urgentUntil && Object.values(jobs).some(checkingSoon);
       const delay = pollAgain
@@ -922,39 +821,20 @@
       poll();
     }
   });
-  function startPublicClock() {
-    clearTimeout(clockTimer);
-    if (document.hidden) return;
-    const tick = () => {
-      if (document.hidden) return;
-      clock();
-      const phase = ((serverNowMs() % 1000) + 1000) % 1000;
-      clockTimer = setTimeout(tick, Math.max(100, 1025 - phase));
-    };
-    tick();
-  }
   document.addEventListener("visibilitychange", () => {
     clearTimeout(timer);
-    startPublicClock();
     if (!document.hidden) {
       next = 0;
       poll();
     }
   });
   window.addEventListener("pageshow", (event) => {
-    startPublicClock();
     if (event.persisted) {
       next = 0;
       poll();
     }
   });
-  window.addEventListener("focus", () => {
-    if (document.hidden) return;
-    startPublicClock();
-    next = 0;
-    poll();
-  });
-  startPublicClock();
-  window.addEventListener("pagehide", () => clearTimeout(clockTimer), {once:true});
+  clock();
+  setInterval(clock, 1000);
   poll();
 })();
