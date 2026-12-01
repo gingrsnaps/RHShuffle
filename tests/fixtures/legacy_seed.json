@@ -1,0 +1,45 @@
+{
+  "version": 6,
+  "secret_key": "synthetic-fixture-signing-material-synthetic-fixture-signing-material",
+  "users": {
+    "fixture_admin": {
+      "pw_hash": "synthetic-fixture-password-hash-not-for-login",
+      "created_at": 1786043027,
+      "created_by": "fixture"
+    }
+  },
+  "site_settings": {
+    "start_time": 1795561200,
+    "end_time": 1796166000,
+    "refresh_seconds": 90,
+    "campaign_code_filter": "Red"
+  },
+  "overrides": {},
+  "audit_log": [],
+  "banned_ips": [],
+  "health": {
+    "last_success": 1786043029
+  },
+  "leaderboard_snapshots": {
+    "last_top15": [
+      {
+        "rank": 1,
+        "username": "FixturePlayer",
+        "weighted_wager": "123.45",
+        "wager": "$123.45",
+        "raw_wager": "250.00",
+        "source": "shuffle",
+        "row_count": 1
+      }
+    ],
+    "prev_top15": [],
+    "updated_at": 1786043029
+  },
+  "empiredrop_race": {
+    "mode": "monthly",
+    "day": 28,
+    "hour": 18
+  },
+  "shuffle_weekly": true,
+  "updated_at": 1786043053
+}

@@ -3,11 +3,17 @@ from __future__ import annotations
 import copy
 import secrets
 import time
-from race_support import STORE_VERSION, canonical_site, clean_overrides, clean_snapshots, integer, race_key, validate_site
+from race_support import (STORE_VERSION, canonical_site, clean_overrides, clean_snapshots, integer, race_key, validate_site,
+                          SHUFFLE_NOV24_START, SHUFFLE_DEC01_END, LEGACY_BUNDLED_SHUFFLE, is_shuffle_week, empty_snapshots)
 from weekly_history import clean_history
+from empiredrop import (DEFAULT_RACE, VERIFIED_CURRENT_RACE, CURRENT_RACE_SLUG,
+                        schedule as empire_schedule)
+
+CALENDAR_MIGRATION = "calendar_defaults_20261129"
+EMPIRE_CURRENT_MIGRATION = "empiredrop_verified_race_20261201"
 
 
-def upgrade_store(value, defaults, health_defaults):
+def upgrade_store(value, defaults, health_defaults, *, empire_defaults=None):
     """Upgrade additively and preserve password hashes, settings, and history."""
     if not isinstance(value, dict):
         raise ValueError("The admin store must contain a JSON object.")
@@ -37,11 +43,63 @@ def upgrade_store(value, defaults, health_defaults):
     if not isinstance(raw_site, dict):
         raise ValueError("Saved race settings must be an object; they were not replaced with defaults.")
     site = canonical_site(raw_site, defaults)
+    original_site = copy.deepcopy(site)
+    migrations = store.setdefault('migrations', {})
+    if not isinstance(migrations, dict):
+        raise ValueError("Saved migration metadata must be an object.")
+    # Repair known bundled test dates once. After that, every deliberately
+    # saved custom window survives both restarts and future upgrades.
+    repaired_calendar = (not migrations.get(CALENDAR_MIGRATION) and
+                         (site['start_time'], site['end_time']) in LEGACY_BUNDLED_SHUFFLE)
+    if repaired_calendar:
+        site['start_time'], site['end_time'] = SHUFFLE_NOV24_START, SHUFFLE_DEC01_END
+    migrations[CALENDAR_MIGRATION] = True
     errors = validate_site(site)
     if errors:
         raise RuntimeError("Saved race settings need correction: " + "; ".join(errors.values()))
     store["site_settings"] = site
-    store.setdefault("settings_revision", 1)
+    # Adopt the verified current provider race once for untouched old defaults.
+    # An administrator's unrelated custom calendar or explicit source always wins.
+    if not migrations.get(EMPIRE_CURRENT_MIGRATION):
+        previous_race = copy.deepcopy(store.get('empiredrop_race'))
+        previous_api = copy.deepcopy(store.get('empiredrop_api'))
+        api = previous_api if isinstance(previous_api, dict) else {}
+        effective_slug = str(api.get('race_slug', (empire_defaults or {}).get('race_slug', '')) or '').strip()
+        audit = store.get('audit_log', [])
+        edited = isinstance(audit, list) and any(isinstance(item, dict) and
+            item.get('action') in {'empiredrop_schedule', 'empiredrop_source', 'empiredrop_bind', 'empiredrop_publish',
+                                  'save_empiredrop_schedule', 'save_empiredrop_config'} for item in audit)
+        missing = not isinstance(previous_race, dict) or not previous_race
+        monthly = (isinstance(previous_race, dict) and previous_race.get('mode', 'monthly') == 'monthly' and
+                   previous_race.get('day', 28) == 28 and previous_race.get('hour', 18) == 18)
+        old_weekly = isinstance(previous_race, dict) and previous_race.get('mode') == 'weekly'
+        old_fixed = (isinstance(previous_race, dict) and previous_race.get('mode') == 'custom' and
+                     previous_race.get('start_time') == 1795906800 and previous_race.get('end_time') == 1798498800)
+        adopt = not effective_slug and not edited and (missing or monthly or old_weekly or old_fixed)
+        evidence = store.setdefault('migration_evidence', {})
+        if not isinstance(evidence, dict):
+            raise ValueError('Saved migration evidence must be an object.')
+        evidence[EMPIRE_CURRENT_MIGRATION] = dict(
+            applied=adopt, recorded_at=int(time.time()),
+            previous_race=previous_race, previous_api=previous_api,
+            effective_source_slug=effective_slug,
+            reason=('untouched_provider_mismatch' if adopt else 'explicit_source' if effective_slug
+                    else 'administrator_edit' if edited else 'custom_calendar'))
+        if adopt:
+            store['empiredrop_race'] = copy.deepcopy(VERIFIED_CURRENT_RACE)
+            store['empiredrop_api'] = {**api, 'race_slug': CURRENT_RACE_SLUG}
+        migrations[EMPIRE_CURRENT_MIGRATION] = True
+    # The monthly template remains available as an intentional future/reset choice.
+    # Once the marker exists, no restart changes a subsequently saved schedule.
+    if not isinstance(store.get('empiredrop_race'), dict) or not store.get('empiredrop_race'):
+        store['empiredrop_race'] = copy.deepcopy(DEFAULT_RACE)
+    elif store['empiredrop_race'].get('mode') == 'weekly':
+        store['empiredrop_race'] = copy.deepcopy(DEFAULT_RACE)
+    empire_schedule(store)  # Validate the independent monthly/custom calendar.
+    store.setdefault('shuffle_weekly', is_shuffle_week(site['start_time'], site['end_time']))
+    if type(store['shuffle_weekly']) is not bool:
+        raise ValueError('Shuffle weekly mode must be true or false.')
+    store.setdefault('settings_revision', 1)
     store.setdefault("data_revision", 1)
     for field in ("settings_revision", "data_revision"):
         if isinstance(store[field], bool) or not isinstance(store[field], int) or store[field] < 1:
@@ -75,8 +133,32 @@ def upgrade_store(value, defaults, health_defaults):
     snapshots.setdefault("last_top15", snapshots.get("last_top11") or [])
     snapshots.setdefault("prev_top15", snapshots.get("prev_top11") or [])
     snapshots.setdefault("updated_at", None)
-    snapshots.setdefault("race_key", race_key(site))
-    # Validate a legacy snapshot without discarding any unknown original fields.
+    # An unkeyed old snapshot belongs to the dates that were actually saved
+    # beside it, before the one-time calendar repair.
+    snapshots.setdefault("race_key", race_key(original_site))
+    snapshot_at = snapshots.get('updated_at')
+    predates_schedule = (type(snapshot_at) is int and snapshot_at > 0 and
+                         snapshot_at < original_site['start_time'] and
+                         bool(snapshots.get('last_top15') or snapshots.get('prev_top15')))
+    if snapshots['race_key'] != race_key(site) or predates_schedule:
+        # Earlier builds kept a redundant admin snapshot after changing dates.
+        # Preserve it as detached history; it must neither block startup nor
+        # acquire the new race's key and masquerade as current standings.
+        archive = store.setdefault('detached_snapshots', [])
+        if not isinstance(archive, list):
+            raise ValueError('Saved snapshot archive must be an array.')
+        archive.append(dict(leaderboard_snapshots=copy.deepcopy(snapshots),
+                            reason='snapshot_predates_schedule' if predates_schedule else 'schedule_changed',
+                            preserved_at=int(time.time())))
+        if repaired_calendar and not predates_schedule and snapshots['race_key'] == race_key(original_site):
+            clean_snapshots(snapshots, race_key(original_site))
+            store['race_history'].append(dict(site_settings=original_site,
+                overrides=copy.deepcopy(store['overrides']),
+                leaderboard_snapshots=copy.deepcopy(snapshots),
+                archived_at=int(time.time())))
+            store['overrides'] = {}
+        snapshots = store['leaderboard_snapshots'] = empty_snapshots(race_key(site))
+    # Preserve unknown legacy fields, but validate every active snapshot.
     clean_snapshots(snapshots, race_key(site))
     health["last_success"] = health.get("last_success") or snapshots.get("updated_at") or 0
     store.pop("payout_status", None)

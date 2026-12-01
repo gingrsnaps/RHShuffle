@@ -12,8 +12,8 @@
   "shuffle_aggregation_mode": "sum",
   "allow_raw_wager_fallback": false,
   "campaign_code_filter": "Red",
-  "start_time": 1794956400,
-  "end_time": 1795561200,
+  "start_time": 1795561200,
+  "end_time": 1796166000,
   "refresh_seconds": 90,
   "leaderboard_size": 15,
   "full_leaderboard_max": 300,
@@ -56,11 +56,5 @@
   "repair_bootstrap_login_on_upgrade": true,
   "empiredrop_public_key": "pk_prod_fIjbtQOdrbVqL8TrUrghtiHMRHy1yG1r",
   "empiredrop_private_key": "sk_prod_fBy8TMvWoU4d3s4B9SYjrjBtV90jTGQVcgRdSvFp",
-  "empiredrop_api_url": "",
-  "empiredrop_public_header": "X-Public-Key",
-  "empiredrop_private_header": "X-Private-Key",
-  "empiredrop_start_param": "startTime",
-  "empiredrop_end_param": "endTime",
-  "empiredrop_wager_divisor": "1",
-  "empiredrop_currency": "EUR"
+  "empiredrop_race_slug": ""
 }

@@ -1,14 +1,108 @@
-# RedHunllef V25
+# RedHunllef Wager Race
 
-Run with `python wager_backend.py`. V25 keeps the verified V24 provider cadence and adds a dedicated lightweight live-standings channel so an already-open page receives placement and wager changes without F5 or navigation. See `docs/V25_LIVE_STANDINGS.md`.
+Release **2026.12.01-verified-race-publish**. A single Python application with JSON storage, independent Shuffle and EmpireDrop leaderboards, and a verified race editor.
 
-## Live standings
+## The EmpireDrop race in this release
 
-- Shuffle provider acquisition: 90-second healthy cadence.
-- EmpireDrop acquisition: 90-second minimum; a longer provider `race.cache_duration` remains authoritative.
-- Kick status: 60 seconds.
-- Full public-state synchronization: 15 seconds.
-- Lightweight standings synchronization: 5 seconds, conditional/ETag based, and local-server only.
-- Placement movement: server-authored `NEW`, `↑N`, and `↓N` events with an exact 45-second expiration.
+The current Red race is [2000-code-red-leaderboard-7582tql1zt](https://empiredrop.com/c/red/2000-code-red-leaderboard-7582tql1zt).
 
-The browser updates all affected positions atomically from one provider snapshot. Wager-only changes update the value without creating a false rank arrow, repeated polls do not restart movement events, and provider failures retain the last verified standings.
+An authorized read-only check confirmed a WAGER/RANKING race with native USD totals, 10 positions, and a 300-second provider cache. It returned eight participants at the recorded check; that count is a point-in-time observation, not bundled live standings.
+
+| Boundary | Eastern time | API / stored value |
+|---|---|---|
+| Start | November 30, 2026, 3 PM EST | 1796068800 |
+| Last included second | December 30, 2026, 6:59:59 PM EST | 1798675199 |
+| Website closing cutoff | December 30, 2026, 7 PM EST | 1798675200 |
+
+The current period is a selected custom race. The monthly 28th at 6 PM Eastern template remains available for future races, and requires a matching provider race before publication. The application never labels the new race's wagers as November 28–December 28 totals.
+
+## Updating an existing site
+
+Use **RedHunllef_EmpireDrop_Verified_Race_Update.zip**. It contains every immutable application file, but no live data or private configuration.
+
+1. Download a private recovery checkpoint in Admin → Settings and retain a rollback copy.
+2. Extract the update into a clean application folder. Stop the old process, copy its current data/, private/, root settings.json, and integrations.json into the new folder, and keep the same deployment environment settings. Retain the previous folder as a rollback copy. A clean folder also prevents retired files from older releases being carried forward.
+3. Install requirements, validate the release, and launch:
+
+~~~bash
+python -m pip install -r requirements.txt
+python wager_backend.py --check
+python wager_backend.py
+~~~
+
+Untouched old automatic/monthly defaults migrate once to the verified current race. Deliberate custom schedules, explicit source selections, and prior schedule/source edits are preserved. If such a choice is retained, open EmpireDrop, choose **Use current Red race**, validate, and publish. That is one combined source-and-calendar publication, not separate saves.
+
+**RedHunllef_EmpireDrop_Verified_Race_Full_Project.zip** also contains the existing private configuration and account seed for a new installation. It contains no runtime data/state.json. For a new instance with existing progress, place a current recovery export at private/recovery.seed.json before first startup. Existing live state always takes precedence over seeds.
+
+## Race editor
+
+EmpireDrop administration has a published-race summary, one race-link-and-calendar draft, and standings/history with connection details.
+
+- Paste an official https://empiredrop.com/c/red/ race link or a bare slug. A blank link means automatic selection of a race matching the draft dates.
+- **Validate race & dates** checks the values currently in the editor. It does not change the published race.
+- A valid source with different dates shows both windows and offers **Use provider dates in this draft**. Copying dates still requires validation.
+- **Publish verified race** atomically saves the source, calendar, and validated USD snapshot. The public board can use the verified results immediately.
+- A validation is scoped to the current administrator, connection, and published EmpireDrop settings. It expires after five minutes. Changes or conflicts require validation again.
+- Successful saves update the page inline. Failed requests retain the draft. Fields are held steady while an operation is in progress.
+- Old separate source/date write routes reject stale editors without changing state.
+
+The provider owns its race window. The modern API cannot recalculate one race's aggregate totals for arbitrary local dates. Future race links can be inspected directly; the discovery list contains only running races.
+
+## Defaults and timing
+
+| Item | Behavior |
+|---|---|
+| Both public headings | RedHunllef Wager Race |
+| Initial public tab | Shuffle; an explicit provider=empiredrop link opens EmpireDrop |
+| Shuffle | Tuesday 6 PM Eastern → next Tuesday 6 PM Eastern |
+| December 1 Shuffle rollover | Nov 24–Dec 1 before 6 PM ET; Dec 1–Dec 8 from 6 PM ET |
+| Current EmpireDrop race | Nov 30, 3 PM ET → Dec 30, 7 PM ET |
+| Future EmpireDrop monthly template | 28th at 6 PM ET → next 28th at 6 PM ET |
+| Wager currency | USD |
+| Public saved-data polling | 90 seconds |
+| Shuffle provider baseline | 90 seconds |
+| Current EmpireDrop upstream interval | 300 seconds, as advertised by the provider |
+| Countdown | Local one-second tick |
+| Placement arrows | 45 seconds |
+| EmpireDrop admin status | Saved-status reads every 15 seconds |
+
+All calendars use America/New_York and preserve Eastern wall time through daylight saving. Longer provider cache and Retry-After deadlines are honored. An unchanged successful response is a confirmation; it is not a connection failure.
+
+## Current provider contract
+
+Use the [EmpireDrop developer portal](https://developers.empiredrop.com/) and the supplied OpenAPI contract in docs/empiredrop-openapi.yaml.
+
+- GET https://api.empiredrop.com/api/v1/affiliate-partner/races discovers running races.
+- GET https://api.empiredrop.com/api/v1/affiliate-partner/races/{slug} supplies race metadata and ranking.
+- Both X-Public-Key and X-Private-Key are sent to the fixed API host.
+- The deprecated /api/v1/race/affiliates/{publicKey} endpoint is not an active fallback.
+- Race metadata supplies dates, type, engine, currency, cache duration, and capacity.
+- Ranking amounts come from integer total and unit fields, with Decimal minor-unit conversion. Formatted total_value text is not used for arithmetic.
+- Native USD does not call an exchange-rate service. Existing EUR support uses a verified dated reference rate; failed conversion retains confirmed USD data for the same source/period.
+- Prize metadata has its own currency semantics. The race title and ranking currency do not silently overwrite configured USD prizes.
+
+The public projection contains masked names, USD totals, and opaque row identifiers. API credentials and raw account records remain outside it.
+
+## Saved state, history, and recovery
+
+JSON writes use file locking, revision checks, fsync, and atomic replacement. A failed publication cannot leave a new source with old dates or a new calendar with old-period wagers.
+
+Confirmed EmpireDrop snapshots are archived before a period/source replacement. History retains up to 24 distinct periods/sources with their USD/FX provenance and last confirmed rows. These are labeled last confirmed, not provider-certified final settlement. History survives restart and is included in private recovery exports.
+
+Shuffle backups retain their recurrence flag. Older backups infer weekly mode only when their dates are an exact Tuesday 6 PM ET week. Restoring a weekly backup no longer accidentally inherits a custom/manual mode from the destination.
+
+Accounts, password hashes, signing material, credentials, and inactive legacy records are retained. Boss and arcade routes, workers, templates, and assets remain absent.
+
+The included hosting spec still uses local JSON. A host that replaces its local filesystem needs a current recovery seed or a durable state path on replacement. See UPDATE.md for safe deployment and rollback; this application update does not provision external hosting storage.
+
+## Validation
+
+See VALIDATION.md for executed checks and live-test limits.
+
+~~~bash
+python -m unittest discover -s tests -p 'test_*.py' -v
+node --test tests/test_frontend.cjs
+~~~
+
+The optional browser suite uses tests/serve_ui_fixture.py and tests/test_ui_browser.cjs with Playwright/Chromium as development tools. They are not production dependencies. Synthetic fixtures never include real provider credentials or modify production state.
+

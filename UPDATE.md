@@ -1,1 +1,35 @@
-V25 adds true no-refresh standings updates through a dedicated 5-second local-server feed while preserving 90-second Shuffle provider acquisition, TTL-aware EmpireDrop acquisition, 60-second Kick checks, 15-second full-state synchronization, and exact 45-second server-expiring placement movement events.
+# Update and recovery — 2026.12.01-verified-race-publish
+
+## Existing installation
+
+Use the Update ZIP. Keep a current private recovery export and a copy of the prior project. Extract redhunllef/ into a clean application folder. Stop the old process before copying its current data/, private/, root settings.json, and integrations.json into the new folder. Retain the same environment configuration and any external STATE_FILE location. Install requirements, run the strict release check, and start with python wager_backend.py from the new folder. Keep the previous folder as the rollback copy; using a clean folder also removes unreferenced boss/game files left by much older releases.
+
+The Update ZIP excludes data/, private/, settings.json, integrations.json, locks, bytecode, and runtime backups. Its immutable manifest excludes these mutable paths, so normal administration does not invalidate release checks.
+
+## One-time EmpireDrop correction
+
+The migration recognizes untouched old automatic/monthly defaults and adopts the verified current source plus its custom dates in one saved upgrade. It records the prior configuration and creates a recovery copy. A migration marker prevents later restarts from repeating it.
+
+Explicit source overrides, nondefault/custom calendars, and evidence of earlier deliberate EmpireDrop edits are retained. For these installations, use the combined editor's current Red race shortcut and validate/publish once. The new editor shows the current source and published dates clearly.
+
+The current race closes Dec 30 at 7 PM Eastern. Its custom period remains fixed after it ends. Select and validate the next provider race deliberately, or return to automatic monthly selection after a matching monthly provider race exists.
+
+## Preserve live data across hosting replacements
+
+Copying the current data directory while the old process is stopped retains data/state.json and its recovery records. An external persistent STATE_FILE path can remain the same. A deployment that creates a fresh filesystem cannot obtain the old instance's local state from this ZIP. Export a current recovery checkpoint and include it at private/recovery.seed.json before that replacement, or use an existing durable state path.
+
+DigitalOcean documents the normal App Platform local filesystem as ephemeral: https://docs.digitalocean.com/products/app-platform/how-to/store-data/ . No external storage infrastructure is created by this update.
+
+## Check the installed release
+
+- /healthz returns 2026.12.01-verified-race-publish.
+- /readyz confirms readable and writable saved state.
+- EmpireDrop shows the intended race, Nov 30 3 PM → Dec 30 7 PM Eastern, unless a deliberate prior custom configuration was preserved.
+- Successful provider confirmation populates USD standings up to the actual race capacity. A queued refresh alone is not confirmation.
+- All six admin sections remain available. A race publication updates the source, schedule, and initial verified standings together.
+
+## Rollback
+
+Stop the application. Preserve the current state and a recovery export before restoring old code. If the previous release cannot read an upgraded state/backup format, restore its matching pre-update recovery copy alongside that release. Never overwrite current data with the old bundled account seed.
+
+Full recovery includes EmpireDrop history, current standings, both schedules, accounts, signing material, Shuffle history, and inactive archives. Retained historical results are last confirmed snapshots, not independently certified final settlement.

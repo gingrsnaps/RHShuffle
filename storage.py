@@ -2,7 +2,7 @@
 
 One small JSON document holds current state. A process lock serializes writers,
 including a brief local deployment overlap. Writes use fsync + atomic replace;
-a failed write never publishes partial state. Keep one App Platform instance.
+a failed write never publishes a partial leaderboard. Keep one App Platform instance.
 """
 from contextlib import contextmanager
 import copy
@@ -11,21 +11,25 @@ import logging
 import os
 from pathlib import Path
 import secrets
+import re
+from decimal import Decimal
 import tempfile
 import threading
 import time
 
 from werkzeug.security import generate_password_hash
-from race_support import read_json, clean_snapshots, race_key
+from race_support import read_json, clean_snapshots, race_key, canonical_site, decimal_amount
 from store_schema import upgrade_store
 from race import empty
 from presentation import valid_marker
 from weekly_history import clean_history
-from gaming import validate_gaming, migrate_legacy_profiles
 from telemetry import Measurements
-from spaces_state import SpacesMirror, SpacesError
+from empiredrop import schedule as empire_schedule, scope_id as empire_scope, validate_settings as empire_settings
+from race_support import fmt_et
 
 LOG = logging.getLogger("redhunllef")
+EMPIRE_HISTORY_LIMIT = 24
+EMPIRE_ROWS_LIMIT = 100
 
 
 class StoreError(RuntimeError):
@@ -70,12 +74,6 @@ class Store:
         self.cached, self.stamp = None, None
         self.measurements = Measurements()
         self._probe, self._probe_until = None, 0
-        # Optional remote authority: never treat an old bundled JSON snapshot as
-        # current when durable Spaces state has been configured.
-        self.mirror = SpacesMirror.from_environment(self.key)
-        if self.mirror:
-            self.mirror.prepare(self.path, state_key=self.key,
-                                bootstrap=os.getenv('RH_SPACES_BOOTSTRAP_LOCAL') == '1')
         self.initialize()
 
     @contextmanager
@@ -140,12 +138,6 @@ class Store:
                     yield value
                     if transaction and value != current:
                         writing = time.perf_counter()
-                        if self.mirror:
-                            # Write the remote authority before acknowledging a save.
-                            # Fail closed rather than silently falling back to a
-                            # disposable App Platform filesystem.
-                            value['_mirror_sequence'] = int(current.get('_mirror_sequence', 0)) + 1
-                            self.mirror.persist(value, expected=current)
                         atomic_json(self.path, value)
                         self._remember(value)
                         written = (time.perf_counter()-writing)*1000
@@ -189,51 +181,22 @@ class Store:
         with self.lock, self._file_lock():
             existing = self._disk()
             if existing is not None:
-                upgrade_store(existing["admin"], self.config.site, {})
+                updated = self.upgraded_document(existing)
                 if not existing['admin'].get('users'):
                     raise StoreError('Saved account store contains no accounts. It was not replaced.')
-                validate_gaming(existing.get('gaming'))
-                # V13 schedule saves could silently switch EmpireDrop to the
-                # deprecated timestamp endpoint. Migrate only that retired
-                # source choice back to the documented partner-race API while
-                # preserving the selected slug, prizes, accounts and all live
-                # data. A private recovery record is kept before the change.
-                empire_cfg = existing['admin'].get('empiredrop_races')
-                if isinstance(empire_cfg, dict) and empire_cfg.get('source_mode') == 'legacy_window':
-                    upgraded = copy.deepcopy(existing)
-                    previous_cfg = copy.deepcopy(empire_cfg)
-                    migrated_cfg = copy.deepcopy(empire_cfg)
-                    migrated_cfg['source_mode'] = 'races'
-                    migrated_cfg['race_window_policy'] = 'provider'
-                    migrated_cfg['auto_select'] = True
-                    self.backup_in(upgraded, 'before-empiredrop-official-api-migration', {
-                        'empiredrop_races': previous_cfg,
-                        'empiredrop_race': copy.deepcopy(upgraded['admin'].get('empiredrop_race')),
-                    })
-                    upgraded['admin']['empiredrop_races'] = migrated_cfg
-                    upgraded['revision'] += 1
-                    atomic_json(self.path, upgraded)
-                    self._remember(upgraded)
-                    existing = upgraded
-                    LOG.warning('MIGRATION EmpireDrop deprecated date-window source changed to official partner races; saved slug and other state retained.')
-                if existing.get('boss') is not None or existing.get('avatar') is not None:
-                    upgraded = copy.deepcopy(existing)
-                    migrated = migrate_legacy_profiles(upgraded.get('gaming'), upgraded.get('boss'))
-                    self.backup_in(upgraded, 'before-retired-profile-removal',
-                                   {'boss': upgraded.get('boss'), 'avatar': upgraded.get('avatar')})
-                    upgraded.pop('boss', None)
-                    upgraded.pop('avatar', None)
-                    upgraded['revision'] += 1
-                    atomic_json(self.path, upgraded)
-                    self._remember(upgraded)
-                    existing = upgraded
-                    LOG.info('MIGRATION Retired profile data removed; %s Gaming recovery record(s) preserved by unique name match.', migrated)
-                LOG.info("ACCOUNTS Existing accounts, settings and RedPoints retained from JSON.")
+                if updated != existing:
+                    # Persist a complete pre-migration recovery before touching
+                    # accounts, schedules, or any provider cache.
+                    self.backup_in(updated, 'recommended-defaults-migration', existing)
+                    # History-only preservation does not invalidate an admin
+                    # draft or an in-flight provider request for unchanged dates.
+                    if updated['admin'] != existing['admin']:
+                        updated['revision'] += 1
+                    atomic_json(self.path, updated)
+                    self._remember(updated)
+                    LOG.info('STORAGE Updated saved configuration; accounts and previous snapshots preserved.')
+                LOG.info('ACCOUNTS Existing accounts and provider state loaded from JSON.')
                 return
-            # Optional fail-closed guard: deployers who have moved state out of
-            # the container can refuse an accidental reset to an ancient seed.
-            if self.config.production and os.getenv('RH_REQUIRE_EXISTING_STATE') == '1':
-                raise StoreError('No persisted state found; refusing to bootstrap accounts or restore an older race seed.')
             value = self._import_sqlite()
             if value is None:
                 legacy, source = None, "first-run defaults"
@@ -245,13 +208,14 @@ class Store:
                     legacy = dict(version=7, users={self.config.superadmin: dict(
                         pw_hash=generate_password_hash(self.config.bootstrap_password), auth_version=1)},
                         secret_key=secrets.token_hex(32), site_settings=self.config.site)
-                admin, _ = upgrade_store(legacy, self.config.site, {})
+                admin, _ = upgrade_store(legacy, self.config.site, {}, empire_defaults=self.config.empiredrop)
                 weekly = clean_history(admin.pop('weekly_history', None))
-                redpoints = validate_gaming(admin.pop('redpoints', None))
-                # Retired profile data is intentionally removed. The untouched legacy document
-                # is retained in the automatic import recovery file below.
-                admin.pop("community_boss", None)
-                admin.pop("community_boss_avatar", None)
+                retired = admin.pop('retired_gameplay', {})
+                if not isinstance(retired, dict):
+                    raise ValueError('The retired gameplay recovery archive must be an object.')
+                for name in ('redpoints', 'community_boss', 'community_boss_avatar'):
+                    if name in admin:
+                        retired.setdefault(name, admin.pop(name))
                 marker = valid_marker(admin.pop("recovery_export", None))
                 if not admin["users"]:
                     raise StoreError("Saved account store contains no accounts. The original was not replaced.")
@@ -265,12 +229,312 @@ class Store:
                 saved["source"] = [dict(username=r["username"], weighted=r["original_weighted_wager"],
                                         raw=r["raw_wager"], row_count=r["row_count"]) for r in saved["rows"]]
                 value = dict(format=1, key=self.key, revision=1, admin=admin, live={"shuffle": saved, "weekly_history":weekly},
-                             gaming=redpoints, checkpoint=marker, recoveries=[])
+                             retired_gameplay=retired, checkpoint=marker, recoveries=[])
+                self.import_empire_saved(admin, value["live"])
+                self.import_empire_history(admin, value)
+                if self.empire_selection(legacy) != self.empire_selection(admin):
+                    self.archive_empire_in(value, value['live'].get('empiredrop'), legacy,
+                                           reason='recommended-race-migration')
+                elif (value['live'].get('empiredrop') and
+                      value['live']['empiredrop'].get('scope') != self.empire_selection(admin)[0]):
+                    self.archive_empire_in(value, value['live']['empiredrop'], legacy,
+                                           reason='provider-period-advanced')
                 self.backup_in(value, "before-rebuild-import", {"admin": legacy, "source": source})
-                LOG.info("MIGRATION Imported %s; original accounts, hashes and dates retained.", source)
+                LOG.info("MIGRATION Imported %s; original accounts and prior race data preserved.", source)
             atomic_json(self.path, value)
             self._remember(value)
             LOG.info("STORAGE JSON save ready. No SQL or extra service is used.")
+
+    def upgraded_document(self, existing):
+        """Normalize the admin schema while keeping one authoritative live cache.
+
+        Old JSON builds wrote an obsolete leaderboard_snapshots field back into
+        admin on startup. Dates could then change while that field kept the old
+        scope, making the next startup fail. Import it once, preserve superseded
+        copies, and keep current standings exclusively in live.shuffle.
+        """
+        updated = copy.deepcopy(existing)
+        admin, _ = upgrade_store(existing['admin'], self.config.site, {}, empire_defaults=self.config.empiredrop)
+        legacy = admin.pop('leaderboard_snapshots')
+        admin.pop('health', None)
+        site = admin['site_settings']
+        old = updated['live'].get('shuffle')
+        if old is None:
+            restored = empty(site)
+            checked = clean_snapshots(legacy, race_key(site))
+            restored.update(rows=checked['last_top15'], previous_top=checked['prev_top15'],
+                updated_at=checked['updated_at'] or 0,
+                snapshot_only=bool(checked['last_top15']), count=len(checked['last_top15']))
+            restored['source'] = [dict(username=r['username'], weighted=r['original_weighted_wager'],
+                raw=r['raw_wager'], row_count=r['row_count']) for r in restored['rows']]
+            updated['live']['shuffle'] = restored
+        elif old.get('key') != race_key(site):
+            # Scope is checked before displaying a cache. Keep mismatched data
+            # for recovery without assigning it to the newly selected dates.
+            admin.setdefault('detached_snapshots', []).append(dict(
+                provider='shuffle', snapshot=copy.deepcopy(old),
+                reason='provider_scope_changed', preserved_at=int(time.time())))
+            previous_site = canonical_site(existing['admin']['site_settings'], self.config.site)
+            if old.get('key') == race_key(previous_site):
+                captured = dict(race_key=old['key'], last_top15=copy.deepcopy(old.get('rows', [])[:15]),
+                    prev_top15=copy.deepcopy(old.get('previous_top', [])[:15]),
+                    updated_at=old.get('updated_at') or None)
+                checked = clean_snapshots(captured, race_key(previous_site))
+                archive = next((entry for entry in reversed(admin['race_history'])
+                    if race_key(entry['site_settings']) == race_key(previous_site)), None)
+                if archive is None:
+                    admin['race_history'].append(dict(site_settings=previous_site,
+                        overrides=copy.deepcopy(existing['admin'].get('overrides', {})),
+                        leaderboard_snapshots=checked, archived_at=int(time.time())))
+                elif not archive.get('leaderboard_snapshots', {}).get('last_top15'):
+                    archive['leaderboard_snapshots'] = checked
+            updated['live']['shuffle'] = empty(site)
+        elif legacy.get('last_top15') and legacy != dict(
+                race_key=old.get('key'), last_top15=old.get('rows', [])[:15],
+                prev_top15=old.get('previous_top', [])[:15], updated_at=old.get('updated_at') or None):
+            admin.setdefault('detached_snapshots', []).append(dict(
+                leaderboard_snapshots=legacy, reason='replaced_legacy_cache', preserved_at=int(time.time())))
+        self.import_empire_saved(admin, updated['live'])
+        self.import_empire_history(admin, updated)
+        if self.empire_selection(existing['admin']) != self.empire_selection(admin):
+            self.archive_empire_in(updated, updated['live'].get('empiredrop'), existing['admin'],
+                                   reason='recommended-race-migration')
+        elif (updated['live'].get('empiredrop') and
+              updated['live']['empiredrop'].get('scope') != self.empire_selection(admin)[0]):
+            # A server can be offline at the monthly boundary. Preserve the
+            # previous confirmed period before the first new provider request.
+            self.archive_empire_in(updated, updated['live']['empiredrop'], existing['admin'],
+                                   reason='provider-period-advanced')
+        if 'retired_gameplay' in admin:
+            recovered = admin.pop('retired_gameplay')
+            if not isinstance(recovered, dict):
+                raise ValueError('The retired gameplay recovery archive must be an object.')
+            archive = updated.setdefault('retired_gameplay', {})
+            if not isinstance(archive, dict):
+                raise ValueError('Saved retired gameplay archive must be an object.')
+            for name, document in recovered.items():
+                archive.setdefault(name, document)
+        for field in ('boss', 'avatar', 'gaming'):
+            if field in updated:
+                archive = updated.setdefault('retired_gameplay', {})
+                if not isinstance(archive, dict):
+                    raise StoreError('An existing legacy archive has an invalid format. Original state untouched.')
+                archive.setdefault(field, updated.pop(field))
+        updated['admin'] = admin
+        return updated
+
+    @staticmethod
+    def import_empire_saved(admin, live):
+        """Restore an exported provider cache once, preserving its original scope.
+
+        Invalid or superseded copies remain inert recovery material. They never
+        replace an existing live cache, and no provider request is made here.
+        """
+        snapshot = admin.pop('empiredrop_saved', None)
+        if snapshot is None:
+            return
+        valid = isinstance(snapshot, dict)
+        try:
+            if not valid or not isinstance(snapshot.get('scope'), str) or not re.fullmatch('[a-f0-9]{24}', snapshot['scope']):
+                raise ValueError
+            rows = snapshot.get('rows')
+            if not isinstance(rows, list) or len(rows) > EMPIRE_ROWS_LIMIT:
+                raise ValueError
+            for field in ('updated_at', 'attempt_at'):
+                stamp = snapshot.get(field, 0)
+                if type(stamp) is not int or not 0 <= stamp <= int(time.time()) + 300:
+                    raise ValueError
+            seen = set()
+            for row in rows:
+                if (not isinstance(row, dict) or type(row.get('rank')) is not int
+                        or not 1 <= row['rank'] <= EMPIRE_ROWS_LIMIT or row['rank'] in seen
+                        or not isinstance(row.get('username'), str) or not 1 <= len(row['username']) <= 128
+                        or not isinstance(row.get('wager'), str) or len(row['wager']) > 64
+                        or ('provider_id' in row and not isinstance(row['provider_id'], str))):
+                    raise ValueError
+                seen.add(row['rank'])
+                if row['wager'].startswith('$'):
+                    decimal_amount(row['wager'], limit=Decimal('100000000000000000000'))
+            signature = snapshot.get('source_signature')
+            if signature is not None and (not isinstance(signature, str) or not re.fullmatch('[a-f0-9]{64}', signature)):
+                raise ValueError
+        except (ValueError, TypeError):
+            valid = False
+        if valid and 'empiredrop' not in live:
+            live['empiredrop'] = copy.deepcopy(snapshot)
+        elif snapshot != live.get('empiredrop'):
+            archive = admin.setdefault('detached_snapshots', [])
+            if not isinstance(archive, list):
+                raise ValueError('Saved snapshot archive must be an array.')
+            archive.append(dict(provider='empiredrop', snapshot=copy.deepcopy(snapshot),
+                reason='recovered_cache_superseded' if valid else 'invalid_recovery_cache',
+                preserved_at=int(time.time())))
+            if not valid:
+                LOG.warning('STORAGE Preserved an invalid EmpireDrop recovery cache outside active standings.')
+
+    def empire_selection(self, admin):
+        """Selection identity excludes credentials and unrelated admin settings."""
+        options = admin.get('empiredrop_api') or {}
+        if not isinstance(options, dict):
+            raise ValueError('Saved EmpireDrop connection settings must be an object.')
+        selected = empire_settings({**self.config.empiredrop, **options})['race_slug']
+        return empire_scope(empire_schedule(admin)), selected
+
+    @staticmethod
+    def empire_identity(snapshot, admin=None, defaults=None):
+        """A historical race is its provider identity and exact date window."""
+        value = snapshot or {}
+        options = (admin or {}).get('empiredrop_api') or {}
+        if not isinstance(options, dict):
+            options = {}
+        slug = (value['race_slug'] if 'race_slug' in value else
+                options.get('race_slug', (defaults or {}).get('race_slug', ''))) or ''
+        return value.get('scope'), str(slug)
+
+    @staticmethod
+    def valid_empire_snapshot(snapshot, *, confirmed=False):
+        """Check bounded recovery/cache structure without inventing verification."""
+        try:
+            if (not isinstance(snapshot, dict) or not isinstance(snapshot.get('scope'), str)
+                    or not re.fullmatch('[a-f0-9]{24}', snapshot['scope'])):
+                return False
+            if confirmed and (type(snapshot.get('updated_at')) is not int or snapshot['updated_at'] <= 0):
+                return False
+            for key in ('updated_at', 'attempt_at'):
+                stamp = snapshot.get(key, 0)
+                if type(stamp) is not int or not 0 <= stamp <= 4102444799:
+                    return False
+            rows = snapshot.get('rows')
+            if not isinstance(rows, list) or len(rows) > EMPIRE_ROWS_LIMIT:
+                return False
+            seen = set()
+            for row in rows:
+                if (not isinstance(row, dict) or type(row.get('rank')) is not int
+                        or not 1 <= row['rank'] <= EMPIRE_ROWS_LIMIT or row['rank'] in seen
+                        or not isinstance(row.get('username'), str) or not 1 <= len(row['username']) <= 128
+                        or not isinstance(row.get('wager'), str) or not 1 <= len(row['wager']) <= 64
+                        or ('provider_id' in row and not isinstance(row['provider_id'], str))):
+                    return False
+                seen.add(row['rank'])
+                if row['wager'].startswith('$'):
+                    decimal_amount(row['wager'], limit=Decimal('100000000000000000000'))
+            signature = snapshot.get('source_signature')
+            if signature is not None and (not isinstance(signature, str) or not re.fullmatch('[a-f0-9]{64}', signature)):
+                return False
+            slug = snapshot.get('race_slug', '')
+            return isinstance(slug, str) and len(slug) <= 128
+        except (ValueError, TypeError):
+            return False
+
+    def empire_archive_record(self, snapshot, admin=None, *, reason='race-replaced', archived_at=None):
+        if not self.valid_empire_snapshot(snapshot, confirmed=True):
+            return None
+        scope, slug = self.empire_identity(snapshot, admin, self.config.empiredrop)
+        start, end = snapshot.get('start_time'), snapshot.get('end_time')
+        if not (type(start) is int and type(end) is int and 0 < start < end <= 4102444799
+                and empire_scope({'start_time': start, 'end_time': end}) == scope):
+            start = end = None
+            if isinstance(admin, dict):
+                period = empire_schedule(admin, snapshot['updated_at'])
+                if empire_scope(period) == scope:
+                    start, end = period['start_time'], period['end_time']
+        record = dict(scope=scope, race_slug=slug, updated_at=snapshot['updated_at'],
+                      archived_at=int(time.time()) if archived_at is None else archived_at,
+                      reason=str(reason)[:80], status='last_confirmed',
+                      snapshot=copy.deepcopy(snapshot))
+        # Older caches omitted these fields. Enrich only the archived copy with
+        # metadata we can prove, so a later recovery does not guess from a new race.
+        record['snapshot'].setdefault('race_slug', slug)
+        for key in ('provider_name', 'source_mode', 'currency', 'source_currency',
+                    'fx_note', 'fx_rate', 'fx_date', 'provider_start_et', 'provider_end_et'):
+            if key in snapshot:
+                record[key] = copy.deepcopy(snapshot[key])
+        if start is not None:
+            record.update(start_time=start, end_time=end)
+            record['snapshot'].setdefault('start_time', start)
+            record['snapshot'].setdefault('end_time', end)
+            record.setdefault('provider_start_et', fmt_et(start))
+            record.setdefault('provider_end_et', fmt_et(end))
+        return record
+
+    @staticmethod
+    def merge_empire_archive(conn, record):
+        """Idempotent bounded append; a newer confirmed copy wins for one race."""
+        records = conn.setdefault('empiredrop_history', [])
+        identity = (record['scope'], record['race_slug'])
+        for index, existing in enumerate(records):
+            if (existing['scope'], existing['race_slug']) == identity:
+                if record['updated_at'] <= existing['updated_at']:
+                    return
+                records[index] = record
+                break
+        else:
+            records.append(record)
+        records.sort(key=lambda row: (row['archived_at'], row['updated_at'], row['scope'], row['race_slug']))
+        del records[:-EMPIRE_HISTORY_LIMIT]
+
+    def archive_empire_in(self, conn, snapshot, admin=None, *, reason='race-replaced'):
+        record = self.empire_archive_record(snapshot, admin, reason=reason)
+        if record is not None:
+            self.merge_empire_archive(conn, record)
+
+    def import_empire_history(self, admin, conn):
+        """Restore history independently of settings and never replace newer data."""
+        existing = conn.get('empiredrop_history', [])
+        recovered = admin.pop('empiredrop_history', [])
+        if not isinstance(existing, list) or not isinstance(recovered, list):
+            raise ValueError('The EmpireDrop history recovery archive must be an array.')
+        conn['empiredrop_history'] = []
+        for entry in existing + recovered:
+            record = None
+            if isinstance(entry, dict):
+                stamp = entry.get('archived_at')
+                if type(stamp) is int and 0 <= stamp <= 4102444799:
+                    record = self.empire_archive_record(entry.get('snapshot'), admin,
+                        reason=entry.get('reason', 'recovery-import'), archived_at=stamp)
+            if record is None:
+                # Retain unknown/invalid material inert instead of silently
+                # replacing an active provider cache or dropping recovery data.
+                detached = admin.setdefault('detached_empiredrop_history', [])
+                if not isinstance(detached, list):
+                    raise ValueError('The detached EmpireDrop archive must be an array.')
+                if entry not in detached:
+                    detached.append(copy.deepcopy(entry))
+            else:
+                self.merge_empire_archive(conn, record)
+
+    def empire_history(self, raw=False):
+        """Private history projection; public standings never include this data."""
+        with self.connection() as conn:
+            records = copy.deepcopy(conn.get('empiredrop_history', []))
+        if raw:
+            return records
+        result = []
+        fields = ('scope', 'race_slug', 'provider_name', 'start_time', 'end_time',
+                  'provider_start_et', 'provider_end_et', 'currency', 'source_currency',
+                  'source_mode', 'fx_note', 'fx_rate', 'fx_date', 'updated_at', 'archived_at')
+        for record in reversed(records):
+            summary = {key: record[key] for key in fields if key in record}
+            summary.update(status='last_confirmed', last_success=record['updated_at'],
+                rows=[{key: row[key] for key in ('rank', 'source_rank', 'username', 'wager') if key in row}
+                      for row in record['snapshot'].get('rows', [])])
+            result.append(summary)
+        return result
+
+    def validate_empire_commit(self, snapshot, admin):
+        """Accept only a confirmed USD snapshot for the candidate saved selection."""
+        if not self.valid_empire_snapshot(snapshot, confirmed=True):
+            raise ValueError('The verified EmpireDrop snapshot is invalid. Validate the draft again.')
+        scope, selected = self.empire_selection(admin)
+        period = empire_schedule(admin)
+        slug = snapshot.get('race_slug')
+        if (snapshot['scope'] != scope or not isinstance(slug, str) or not slug
+                or (selected and selected != slug)
+                or snapshot.get('currency') != 'USD'
+                or any(not row['wager'].startswith('$') for row in snapshot['rows'])
+                or snapshot.get('error') or snapshot.get('error_kind')
+                or any(key in snapshot and snapshot[key] != period[key] for key in ('start_time', 'end_time'))):
+            raise ValueError('The verified EmpireDrop snapshot does not match the saved race. Validate the draft again.')
 
     def _import_sqlite(self):
         """One-time, read-only bridge from the previous release. Never delete it."""
@@ -285,27 +549,41 @@ class Store:
                 if not row:
                     raise StoreError("The previous local save has no matching account record. It was not replaced.")
                 admin = json.loads(row[1])
-                upgrade_store(admin, self.config.site, {})
                 if not admin.get('users'):
                     raise StoreError('The previous local save has no accounts. It was not replaced.')
                 tables = {r[0] for r in old.execute("SELECT name FROM sqlite_master WHERE type='table'")}
                 value = dict(format=1, key=self.key, revision=row[0], admin=admin,
                              live={r[0]: json.loads(r[1]) for r in old.execute("SELECT service,document FROM rh_live WHERE name=?", (self.key,))},
                              recoveries=[])
-                row = old.execute("SELECT document FROM rh_checkpoint WHERE name=?", (self.key,)).fetchone() if 'rh_checkpoint' in tables else None
-                value['checkpoint'] = json.loads(row[0]) if row else None
-                value['gaming'] = None
+                archive = {}
+                for field, table in (("boss", "rh_boss"), ("avatar", "rh_boss_avatar"), ("checkpoint", "rh_checkpoint")):
+                    row = old.execute(f"SELECT document FROM {table} WHERE name=?", (self.key,)).fetchone() if table in tables else None
+                    if field == 'checkpoint': value['checkpoint'] = json.loads(row[0]) if row else None
+                    elif row: archive[field] = json.loads(row[0])
+                if archive: value['retired_gameplay'] = archive
                 if 'rh_recovery' in tables:
                     for reason, created, document in old.execute("SELECT reason,created,document FROM rh_recovery WHERE name=? ORDER BY created DESC LIMIT 10", (self.key,)):
                         self.backup_in(value, reason, json.loads(document), created=created)
         except (sqlite3.Error, ValueError) as exc:
-            raise StoreError("The old local save could not be imported. Keep it intact; no default accounts or state replaced it.") from exc
+            raise StoreError("The old local save could not be imported. Keep it intact; no default accounts or race data replaced it.") from exc
+        value = self.upgraded_document(value)
         LOG.info("MIGRATION Previous SQLite save imported into JSON; old file left intact. New writes use JSON only.")
         return value
 
     def admin(self):
         with self.connection() as value:
             return value['revision'], copy.deepcopy(value['admin'])
+
+    def read_service(self, service):
+        """Read settings revision and provider cache from one consistent document."""
+        with self.connection() as value:
+            return value['revision'], copy.deepcopy(value['admin']), copy.deepcopy(value['live'].get(service))
+
+    def avatar(self, conn):
+        return copy.deepcopy(conn.get('avatar'))
+
+    def avatar_in(self, conn, value):
+        conn['avatar'] = copy.deepcopy(value)
 
     def checkpoint(self, marker=None):
         if marker is not None:
@@ -319,7 +597,17 @@ class Store:
         with self.connection() as value:
             return copy.deepcopy(value['live'].get(service))
 
-    def live_in(self, conn, service, value):
+    def live_in(self, conn, service, value, *, previous_admin=None):
+        if service == 'empiredrop':
+            old = conn['live'].get(service)
+            before = conn['admin'] if previous_admin is None else previous_admin
+            # A new period, a new selected race, or loss of confirmation must
+            # not destroy the previous confirmed standings. Ordinary failed
+            # refreshes retain updated_at and therefore do not add history.
+            if (self.empire_identity(old, before, self.config.empiredrop) !=
+                    self.empire_identity(value, conn['admin'], self.config.empiredrop)
+                    or (old and old.get('updated_at', 0) and not value.get('updated_at'))):
+                self.archive_empire_in(conn, old, before, reason='provider-window-replaced')
         conn['live'][service] = copy.deepcopy(value)
 
     def publish(self, service, value, expected_revision=None):
@@ -328,14 +616,26 @@ class Store:
                 raise Conflict("Race settings changed during the provider check; a new check is queued.")
             self.live_in(conn, service, value)
 
-    def save(self, value, revision, *, snapshot=None, backup_reason=None):
+    def save(self, value, revision, *, snapshot=None, empire_snapshot=None, backup_reason=None):
         with self.connection(transaction=True) as conn:
             if conn['revision'] != revision:
                 raise Conflict("Another administrator saved changes. Reload and review before saving again.")
+            if empire_snapshot is not None:
+                self.validate_empire_commit(empire_snapshot, value)
             if backup_reason:
-                self.backup_in(conn, backup_reason, {'admin': conn['admin'], 'live': conn['live']})
-            conn['admin'], conn['revision'] = copy.deepcopy(value), revision + 1
+                self.backup_in(conn, backup_reason, {'admin': conn['admin'], 'live': conn['live'],
+                    'empiredrop_history': conn.get('empiredrop_history', [])})
+            saved_admin = copy.deepcopy(value)
+            saved_admin.pop('leaderboard_snapshots', None)
+            saved_admin.pop('health', None)
+            previous_admin = conn['admin']
+            if self.empire_selection(previous_admin) != self.empire_selection(saved_admin):
+                self.archive_empire_in(conn, conn['live'].get('empiredrop'), previous_admin,
+                                       reason='published-selection-changed')
+            conn['admin'], conn['revision'] = saved_admin, revision + 1
             if snapshot is not None: self.live_in(conn, 'shuffle', snapshot)
+            if empire_snapshot is not None:
+                self.live_in(conn, 'empiredrop', empire_snapshot, previous_admin=previous_admin)
         return revision + 1
 
     def backup_in(self, conn, reason, document, *, created=None):
@@ -354,7 +654,38 @@ class Store:
 
     @contextmanager
     def job(self, service):
-        yield True
+        """Coalesce provider work during a brief local process overlap."""
+        if service not in {'shuffle', 'kick', 'weekly_history', 'empiredrop'}:
+            raise ValueError('Unknown background service.')
+        with open(str(self.path) + '.' + service + '.job.lock', 'a+b') as handle:
+            acquired = False
+            try:
+                if os.name == 'nt':
+                    import msvcrt
+                    handle.seek(0, os.SEEK_END)
+                    if not handle.tell():
+                        handle.write(b'0'); handle.flush()
+                    handle.seek(0)
+                    try:
+                        msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                        acquired = True
+                    except OSError:
+                        pass
+                else:
+                    import fcntl
+                    try:
+                        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        acquired = True
+                    except BlockingIOError:
+                        pass
+                yield acquired
+            finally:
+                if acquired:
+                    if os.name == 'nt':
+                        handle.seek(0)
+                        msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+                    else:
+                        fcntl.flock(handle, fcntl.LOCK_UN)
 
     def close_job(self):
         pass

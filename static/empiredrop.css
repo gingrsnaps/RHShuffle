@@ -5,8 +5,12 @@
 .provider-tabs [role="tab"]:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .empire-sponsor .sponsor-symbol { color: #ffb6bf; background: #361622; }
 .empire-podium { margin-top: 20px; }
-.empire-podium .podium-values { grid-template-columns: 1fr 1fr; }
+.empire-podium .podium-values { grid-template-columns: 1fr; }
 .empire-podium .podium-name { min-height: 1.2em; }
+.empire-podium[data-positions="1"] { grid-template-columns: minmax(0,1fr); }
+.empire-podium[data-positions="2"] { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.empire-source-link { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 16px; }
+.empire-source-link[hidden], #empirePodium[hidden], #empireTableWrap[hidden] { display: none !important; }
 #empireBoard .section-title { margin-top: 20px; }
 #empireBoard .leaderboard-foot { margin-bottom: 30px; }
 #shuffleBoard[hidden], #empireBoard[hidden] { display: none !important; }
@@ -19,18 +23,11 @@
 }
 /* Only the selected provider's race schedule is visible. */
 #shuffleRaceClock[hidden], #empireRaceClock[hidden] {display:none!important}
+#empireRaceClock .clock {font-size:clamp(1.1rem,2vw,1.5rem);white-space:normal}
 
-/* EmpireDrop now mirrors Shuffle's two-column wager/prize presentation. */
-#empireBoard .public-table td:last-child {font-variant-numeric:tabular-nums}
-#empireBoard .podium-values small {line-height:1.2}
-#empireBoard .podium-values strong {overflow-wrap:anywhere}
-@media (max-width:520px){.empire-podium .podium-values{grid-template-columns:1fr 1fr}}
+/* The countdown remains a complete value at every viewport width. */
+#empireRaceClock .clock{white-space:nowrap;font-size:clamp(1.25rem,2.6vw,2.65rem);font-variant-numeric:tabular-nums;letter-spacing:-.045em}
+#empireRaceClock #empireRaceMode{font-size:.88rem;font-weight:500}
 
-.empire-history-list{display:grid;gap:8px}
-.empire-history-row{padding:12px;border:1px solid var(--line);border-radius:10px;display:grid;gap:5px}
-.empire-history-row small{color:var(--muted)}
-
-/* Mirror Shuffle's source status; hide the inactive provider status cleanly. */
-#shuffleSourceStatus[hidden], #empireSourceStatus[hidden] {display:none!important}
-#empireSourceStatus small {font-variant-numeric:tabular-nums}
-@media (max-width:700px) { #empireSourceStatus {text-align:left;align-items:flex-start} }
+.empire-feed-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 20px;line-height:1.6}.empire-feed-meta>span{min-width:0;overflow-wrap:anywhere}
+@media(max-width:650px){.empire-feed-meta{grid-template-columns:1fr;gap:7px}}

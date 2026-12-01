@@ -1,0 +1,61 @@
+{
+  "purpose": "One bounded read-only comparison of urllib and Requests using the configured official EmpireDrop race endpoint",
+  "endpoint": "https://api.empiredrop.com/api/v1/affiliate-partner/races/2000-code-red-leaderboard-7582tql1zt",
+  "configuration": "Current project configuration; inherited environment preserved",
+  "provided_header_names": [
+    "Accept",
+    "User-Agent",
+    "X-Public-Key",
+    "X-Private-Key"
+  ],
+  "user_agent": "RedHunllef-EmpireDrop/5.0",
+  "same_provided_headers_both_clients": true,
+  "credentials_or_player_names_recorded": false,
+  "redirects_followed": false,
+  "tls_verification_enabled": true,
+  "proxy_tls_environment_modified": false,
+  "requests_version": "2.34.2",
+  "openssl_version": "OpenSSL 3.5.9 29 Sep 2026",
+  "proxy_maps_equal": true,
+  "tls_environment_names_present": [
+    "REQUESTS_CA_BUNDLE",
+    "SSL_CERT_FILE"
+  ],
+  "per_request_wall_clock_deadline_seconds": 19,
+  "requests": [
+    {
+      "transport": "urllib.request",
+      "started_utc": "2026-12-01T10:00:54.104482+00:00",
+      "timeout_seconds": 12,
+      "status": 200,
+      "phase": "complete",
+      "headers_seconds": 6.319,
+      "elapsed_seconds": 6.319,
+      "bytes": 2359,
+      "race_slug": "2000-code-red-leaderboard-7582tql1zt",
+      "race_currency": "USD",
+      "ranking_count": 8
+    },
+    {
+      "transport": "requests.get",
+      "started_utc": "2026-12-01T10:01:00.423547+00:00",
+      "timeout_connect_read_seconds": [
+        5,
+        12
+      ],
+      "stream": true,
+      "status": 200,
+      "phase": "complete",
+      "headers_seconds": 4.503,
+      "elapsed_seconds": 4.503,
+      "bytes": 2359,
+      "race_slug": "2000-code-red-leaderboard-7582tql1zt",
+      "race_currency": "USD",
+      "ranking_count": 8
+    }
+  ],
+  "network_calls": 2,
+  "retries": 0,
+  "production_state_modified": false,
+  "conclusion": "Both clients completed headers and body successfully. The earlier application timeout did not reproduce in this comparison. This does not establish the cause of intermittent application timeouts or verify hosted deployment."
+}

@@ -1,191 +1,334 @@
-/* Protected EmpireDrop-only admin panel. No raw keys are transmitted to the browser. */
+/* A race link and its calendar are one draft. Only a verified preview can publish. */
 (() => {
   'use strict';
-  if (!document.getElementById('empireAdminTitle')) return;
-  const id = x => document.getElementById(x);
-  let pending = false, expired = false;
-  const fmt = t => t ? new Intl.DateTimeFormat('en-US', {timeZone:'America/New_York', year:'numeric', month:'short', day:'numeric', hour:'numeric', minute:'2-digit', timeZoneName:'short'}).format(new Date(t*1000)) : 'Not yet verified';
-  const render = data => {
-    if (expired) return;
-    id('empireAdminStatus').textContent = data.label || 'Awaiting verified EmpireDrop data';
-    if (id('empireRaceSlug')) id('empireRaceSlug').textContent = data.race_meta?.slug || 'Not discovered';
-    if (id('empireRaceMode')) id('empireRaceMode').textContent = (data.source_mode || 'races').toUpperCase();
-    id('empireAdminConfirmed').textContent = fmt(data.updated_at);
-    id('empireAdminAttempted').textContent = fmt(data.attempt_at);
-    id('empireAdminChecking').textContent = data.checking ? 'Checking provider' : data.queued_at > data.attempt_at ? 'Refresh queued' : 'Idle';
-    id('empireError').hidden = !data.error;
-    id('empireError').textContent = data.error || '';
-    // Show the provider's actual active race when automatic recovery occurs.
-    const recovery = id('empireSlugRecovery');
-    if (recovery) {
-      recovery.hidden = !data.selection_warning;
-      recovery.textContent = data.selection_warning || '';
-    }
-    const body = document.createDocumentFragment();
-    (Array.isArray(data.rows) ? data.rows.slice(0,10) : []).forEach(r => {
-      const tr = document.createElement('tr');
-      for (const v of [String(r.rank).padStart(2,'0'), r.username, r.user_id || '—', r.wager, r.prize || '—']) {
-        const td = document.createElement('td'); td.textContent = String(v ?? ''); tr.appendChild(td);
-      }
-      body.appendChild(tr);
-    });
-    if (!body.childNodes.length) {
-      const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 5;
-      td.textContent = 'No ranked players returned for this race. A closed race or a new race may return an empty ranking.'; tr.appendChild(td); body.appendChild(tr);
-    }
-    id('empireAdminRows').replaceChildren(body);
-    filterEmpirePlayers();
+  const id = name => document.getElementById(name);
+  if (!id('empireAdminTitle')) return;
+  const text = (name, value) => { const node = id(name); if (node) node.textContent = String(value ?? ''); };
+  const show = (name, value) => { const node = id(name); if (node) node.hidden = !value; };
+  const form = id('empireDraftForm');
+  const mode = id('empireMode'), start = id('empireStart'), end = id('empireEnd'), link = id('empireRaceLink');
+  const token = form?.elements.namedItem('settings_token');
+  const csrf = form?.elements.namedItem('csrf')?.value || id('empireKeysForm')?.elements.namedItem('csrf')?.value;
+  let pending = false, busy = false, expired = false, validation = null, preview = null;
+  let published = {}, generation = 0, historySignature = '';
+  const fmt = time => time ? new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York', dateStyle: 'medium', timeStyle: 'short'
+  }).format(new Date(time * 1000)) + ' ET' : 'No confirmed update yet';
+  const windowText = value => [value?.start_et || value?.start_input || '', value?.end_et || value?.end_input || ''].join(' → ');
+  const draft = () => ({race_link: link?.value.trim() || '', mode: mode?.value || 'custom',
+    start_et: start?.value || '', end_et: end?.value || '', settings_token: token?.value || ''});
+  const signature = () => JSON.stringify(draft());
+  const feedback = (message, kind = '') => {
+    const node = id('empireDraftFeedback');
+    if (node) { node.textContent = message; node.className = 'notice ' + kind; node.hidden = !message; }
   };
-  const clear = () => {
-    expired = true; id('empireAdminRows').replaceChildren();
-    id('empireAdminStatus').textContent = 'Admin session expired. Sign in again.';
-    id('empireAdminConfirmed').textContent = 'Private data hidden';
-    id('empireAdminAttempted').textContent = 'Private data hidden';
-  };
-  async function poll() {
-    if (pending || document.hidden || expired) return;
-    pending = true;
+  const failure = error => error.name === 'AbortError'
+    ? 'No confirmation received. Your draft is kept. Check the published race before retrying.'
+    : String(error.message || 'Request failed.').slice(0, 500);
+  function officialURL(value) {
+    try { const url = new URL(value); return url.protocol === 'https:' && url.hostname === 'empiredrop.com' ? url.href : ''; }
+    catch { return ''; }
+  }
+  function updateSchedulePreview() {
+    if (!mode) return;
+    const custom = mode.value === 'custom';
+    start.required = end.required = custom;
+    show('empireCustomDates', custom);
+    text('empireSchedulePreview', custom
+      ? `${(start.value || 'Choose a start').replace('T', ' ')} Eastern → ${(end.value || 'Choose an end').replace('T', ' ')} Eastern.`
+      : 'Recurring monthly: the 28th at 6 PM Eastern to the next 28th at 6 PM Eastern. The provider must use those same dates.');
+  }
+  function invalidate(message = 'Draft changed · validate again') {
+    validation = null;
+    if (id('empirePublish')) id('empirePublish').disabled = true;
+    text('empireDraftStatus', message);
+    if (preview) text('empirePreviewBadge', 'Draft changed · revalidate');
+  }
+  function changed() { invalidate(); feedback(''); updateSchedulePreview(); }
+  for (const field of [link, mode, start, end]) {
+    field?.addEventListener('input', changed);
+    field?.addEventListener('change', changed);
+  }
+  function notifyDraftChange() {
+    form?.dispatchEvent(new Event('input', {bubbles: true}));
+    changed();
+  }
+  function freeze() {
+    busy = true;
+    const controls = form ? [...form.querySelectorAll('input:not([type="hidden"]),select,button')] : [];
+    const states = controls.map(node => node.disabled);
+    controls.forEach(node => { node.disabled = true; });
+    form?.setAttribute('aria-busy', 'true');
+    return () => {
+      controls.forEach((node, index) => { node.disabled = expired || states[index]; });
+      busy = false;
+      form?.removeAttribute('aria-busy');
+      if (id('empirePublish')) id('empirePublish').disabled = expired || !validation || validation.signature !== signature();
+    };
+  }
+  function clearPrivateStatus() {
+    expired = true; validation = null;
+    id('empireAdminRows')?.replaceChildren(); id('empireHistoryList')?.replaceChildren();
+    id('empireRacePicker')?.replaceChildren();
+    for (const name of ['empireOfficialSlug', 'empireOfficialWindow', 'empireObservedRace', 'empireRacesResult']) text(name, '');
+    for (const name of ['empireValidation', 'empireRacePickerWrap']) show(name, false);
+    text('empireAdminStatus', 'Session expired. Sign in again.');
+    feedback('Your admin session or permission is no longer valid. Sign in again.', 'warning');
+    form?.querySelectorAll('input,select,button').forEach(node => { node.disabled = true; });
+  }
+  async function request(url, options = {}, timeoutMs = 30000) {
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const response = await fetch('/admin/empiredrop/status', {credentials:'same-origin', cache:'no-store'});
-      if (response.status === 401 || response.status === 403) { clear(); return; }
-      if (!response.ok) throw new Error('Status unavailable');
-      render(await response.json());
-    } catch { if (!expired) id('empireAdminStatus').textContent = 'Status request failed; last known results may be stale.'; }
+      const response = await fetch(url, {...options, credentials: 'same-origin', cache: 'no-store',
+        headers: {Accept: 'application/json', ...options.headers}, signal: controller.signal});
+      if (response.status === 401 || response.status === 403) {
+        clearPrivateStatus(); throw Error('Your admin session or permission is no longer valid. Sign in again.');
+      }
+      if (!response.headers.get('content-type')?.includes('application/json')) throw Error('The server did not return a valid response. Your draft is kept.');
+      const value = await response.json();
+      if (!response.ok || value.ok === false) {
+        const error = Error(value.error || value.message || 'The server could not complete this request.');
+        error.status = response.status; error.payload = value; throw error;
+      }
+      return value;
+    } finally { window.clearTimeout(timeout); }
+  }
+  const post = (url, value, timeoutMs) => request(url, {method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRF-Token': csrf}, body: JSON.stringify(value)}, timeoutMs);
+
+  function tableRows(rows, emptyMessage) {
+    const fragment = document.createDocumentFragment();
+    for (const row of rows) {
+      const tr = document.createElement('tr');
+      for (const [index, value] of [String(row.source_rank || row.rank).padStart(2, '0'), row.username, row.wager].entries()) {
+        const td = document.createElement('td'); td.textContent = String(value ?? '');
+        if (index === 2) td.className = 'number'; tr.append(td);
+      }
+      fragment.append(tr);
+    }
+    if (!rows.length) {
+      const tr = document.createElement('tr'), td = document.createElement('td');
+      td.colSpan = 3; td.className = 'empty'; td.textContent = emptyMessage; tr.append(td); fragment.append(tr);
+    }
+    return fragment;
+  }
+  function renderHistory(history) {
+    const entries = Array.isArray(history) ? history : [];
+    const next = JSON.stringify(entries);
+    if (next === historySignature) return;
+    historySignature = next;
+    text('empireHistoryCount', entries.length ? `(${entries.length})` : '');
+    const body = document.createDocumentFragment();
+    for (const entry of entries) {
+      const details = document.createElement('details'); details.className = 'archived-race';
+      const summary = document.createElement('summary');
+      summary.textContent = entry.provider_name || entry.name || entry.summary || entry.race_slug || 'Completed EmpireDrop race';
+      const period = entry.schedule || entry;
+      const dates = document.createElement('p'); dates.className = 'small muted';
+      dates.textContent = (period.start_et || period.end_et) ? windowText(period) :
+        [entry.provider_start_et, entry.provider_end_et].filter(Boolean).join(' → ');
+      const checked = document.createElement('p'); checked.className = 'small muted';
+      checked.textContent = 'Last successful response: ' + fmt(entry.updated_at || entry.last_success);
+      const wrap = document.createElement('div'); wrap.className = 'table-scroll'; wrap.tabIndex = 0;
+      const table = document.createElement('table'); table.className = 'empire-admin-table';
+      const head = document.createElement('thead'), tr = document.createElement('tr');
+      const rows = Array.isArray(entry.rows) ? entry.rows : [];
+      const verifiedUSD = entry.currency === 'USD' && entry.status === 'last_confirmed' &&
+        ['automatic_discovery', 'selected_race'].includes(entry.source_mode) &&
+        rows.every(row => typeof row.wager === 'string' && row.wager.startsWith('$'));
+      for (const label of ['Place', 'Player', verifiedUSD ? 'Wager total (USD)' : 'Wager total']) {
+        const th = document.createElement('th'); th.textContent = label; tr.append(th);
+      }
+      tr.lastElementChild.className = 'number'; head.append(tr);
+      const tbody = document.createElement('tbody');
+      tbody.append(tableRows(rows, 'No confirmed standings in this archive.'));
+      table.append(head, tbody); wrap.append(table); details.append(summary, dates, checked, wrap); body.append(details);
+    }
+    if (!entries.length) { const p = document.createElement('p'); p.className = 'small muted'; p.textContent = 'No completed periods have been archived yet.'; body.append(p); }
+    id('empireHistoryList')?.replaceChildren(body);
+  }
+  function render(data) {
+    if (expired || !data) return;
+    published = data;
+    const provider = data.provider_race || {}, schedule = data.schedule || {};
+    text('empireSavedWindow', windowText(schedule));
+    text('empireSavedMode', schedule.mode === 'monthly' ? 'Recurring monthly · 28th at 6 PM Eastern' : 'Selected race · custom period');
+    text('empirePublishedName', provider.provider_name || 'RedHunllef Wager Race');
+    text('empireAdminStatus', data.label || 'Awaiting a confirmed update');
+    text('empireAdminConfirmed', fmt(data.updated_at));
+    text('empireAdminAttempted', data.attempt_at ? fmt(data.attempt_at) : 'Not attempted');
+    text('empireAdminChanged', data.changed_at ? fmt(data.changed_at) : 'No confirmed change yet');
+    text('empireAdminNext', data.checking ? 'Checking now' : data.next_check ? fmt(data.next_check) : 'Scheduling');
+    text('empireAdminChecking', data.checking ? 'Checking provider' : !data.running ? 'Worker not running' : data.queued_at > data.attempt_at ? 'Refresh queued for the next allowed check' : 'Automatic checks enabled');
+    for (const [name, value] of [['empireError', data.error], ['empireNextAction', data.next_action]]) { text(name, value || ''); show(name, !!value); }
+    text('empireNextPeriodPolicy', data.next_period_policy || (schedule.mode === 'monthly'
+      ? 'The monthly window advances on the 28th. The next provider race must match its dates.'
+      : 'This race keeps its exact dates when it ends. Validate the next race before publishing it.'));
+    text('empireSourceMode', data.configuration?.race_slug ? 'Selected race' : 'Automatic selection');
+    text('empireCurrencyNote', data.fx_note || 'USD · awaiting verified totals');
+    text('empireOfficialSlug', provider.race_slug || 'Awaiting a matching race');
+    text('empireOfficialWindow', provider.provider_start_et ? provider.provider_start_et + ' → ' + provider.provider_end_et : 'No provider dates confirmed yet');
+    text('empireCacheDuration', String(data.effective_interval || provider.cache_duration || 90) + ' seconds');
+    const source = officialURL(data.source_url);
+    show('empireSourceLink', !!source); if (source && id('empireSourceLink')) id('empireSourceLink').href = source;
+    const observed = data.observed_race || {};
+    text('empireObservedRace', observed.provider_start_et ? 'Most recently checked provider race: ' +
+      (observed.provider_name || observed.race_slug || '') + ' · ' + observed.provider_start_et + ' → ' + observed.provider_end_et : '');
+    show('empireObservedRace', !!observed.provider_start_et);
+    const limit = Number(data.rows_limit || provider.provider_rows_limit) || 10;
+    text('empireRowsCapacity', `Up to ${limit} positions · USD`);
+    id('empireAdminRows')?.replaceChildren(tableRows((Array.isArray(data.rows) ? data.rows : []).slice(0, limit),
+      'No confirmed wagers for this period yet. Review the connection status above.'));
+    renderHistory(data.history);
+    for (const node of document.querySelectorAll('[data-credential]')) {
+      const item = data.configured?.[node.dataset.credential];
+      if (item) node.textContent = item.configured ? item.masked : 'Not configured';
+    }
+    for (const node of document.querySelectorAll('[data-credential-source]')) {
+      const item = data.configured?.[node.dataset.credentialSource]; if (item) node.textContent = item.source;
+    }
+    if (!busy && token?.value && data.configuration_token && data.configuration_token !== token.value) {
+      invalidate('Published settings changed · review required');
+      text('empireDraftConflict', 'Published settings changed in another session. Your draft is kept. Use “Load published settings” to review the latest version before publishing.');
+      show('empireDraftConflict', true);
+    }
+  }
+  function writePublishedDraft(data) {
+    if (!form) return;
+    const period = data.schedule || {};
+    link.value = data.configuration?.race_slug ? data.source_url || data.configuration.race_slug : '';
+    mode.value = period.mode || 'custom';
+    start.value = period.start_input || ''; end.value = period.end_input || '';
+    token.value = data.configuration_token || token.value;
+    validation = preview = null; show('empireValidation', false); show('empireDraftConflict', false);
+    updateSchedulePreview(); invalidate('Published settings loaded · ready to validate');
+    document.dispatchEvent(new CustomEvent('admin:saved', {detail: {form}}));
+  }
+  async function poll() {
+    if (pending || busy || document.hidden || expired) return;
+    pending = true; const begun = generation;
+    try { const result = await request('/admin/empiredrop/status'); if (begun === generation && !busy) render(result); }
+    catch (error) { if (!expired) text('empireAdminStatus', failure(error)); }
     finally { pending = false; }
   }
-  const test = id('testEmpireConnection');
-  if (test) test.addEventListener('click', async () => {
-    test.disabled = true;
-    id('empireTestResult').textContent = 'Testing official EmpireDrop connection without saving any wagers…';
+  function renderPreview(value) {
+    preview = value;
+    const provider = value.provider_race || {};
+    show('empireValidation', true);
+    text('empirePreviewName', provider.provider_name || provider.race_slug || 'Provider race');
+    text('empirePreviewBadge', value.publishable ? 'Verified · ready to publish' : 'Dates or source need review');
+    text('empirePreviewLocal', windowText(value.schedule));
+    text('empirePreviewProvider', [provider.provider_start_et, provider.provider_end_et].filter(Boolean).join(' → ') || 'Provider dates unavailable');
+    text('empirePreviewCurrency', provider.currency === 'USD' ? 'Native USD' : provider.currency || 'Unverified');
+    text('empirePreviewCount', Number.isInteger(value.qualified_players) ? String(value.qualified_players) : 'Not confirmed');
+    text('empirePreviewLimit', provider.provider_rows_limit ? `${provider.provider_rows_limit} positions` : 'Not specified');
+    text('empirePreviewCache', provider.cache_duration ? `${provider.cache_duration} seconds` : 'Not specified');
+    text('empirePreviewMessage', value.message || (value.publishable ? 'These settings and results are ready to publish.' : 'Review the provider dates before publishing.'));
+    show('empireUseProviderDates', !value.comparison?.matches && !!provider.start_input && !!provider.end_input);
+  }
+  form?.addEventListener('submit', async event => {
+    event.preventDefault(); if (busy || expired || !form.reportValidity()) return;
+    invalidate('Validating this draft…'); feedback('Checking the draft race link, dates, currency, and standings.');
+    const values = draft(), sent = signature(), restore = freeze();
     try {
-      const response = await fetch('/admin/empiredrop/test', {
-        method:'POST', credentials:'same-origin', cache:'no-store',
-        headers:{'X-CSRF-Token':test.dataset.csrf, 'Accept':'application/json'}
-      });
-      if (response.status === 401 || response.status === 403) { clear(); return; }
-      const value = await response.json();
-      id('empireTestResult').textContent = (value.ok ? 'Confirmed: ' : 'Not connected: ') + (value.message || 'No result');
-    } catch { id('empireTestResult').textContent = 'Unable to complete the test.'; }
-    finally { test.disabled = false; }
-  });
-  // Diagnostic requests only return race IDs and field *names*, not player values
-  // or API credentials. They use the same CSRF/session protections as admin.
-  async function inspectRace(buttonId, path, payload = null) {
-    const button = id(buttonId), panel = id('empireRaceDiagnostics');
-    if (!button || !panel) return;
-    button.disabled = true;
-    panel.textContent = 'Contacting the EmpireDrop races API…';
-    try {
-      const response = await fetch(path, {
-        method: 'POST', credentials: 'same-origin', cache: 'no-store',
-        headers: {'Accept':'application/json', 'Content-Type':'application/json',
-                  'X-CSRF-Token': button.dataset.csrf},
-        body: JSON.stringify(payload || {})
-      });
-      if (response.status === 401 || response.status === 403) { clear(); return; }
-      const body = await response.json();
-      // Never interpolate response data as HTML; textContent prevents injection.
-      panel.textContent = JSON.stringify(body, null, 2);
-      // Race slugs from the API are offered as a selection helper, never
-      // written to settings until the admin clicks Save below.
-      const choices = id('empireDiscoveredSlugs');
-      if (choices && path.endsWith('/discover')) {
-        choices.replaceChildren();
-        const races = body.ok && Array.isArray(body.races) ? body.races : [];
-        if (races.length) {
-          const select = document.createElement('select');
-          select.id = 'empireDiscoveredRaceSelect';
-          const placeholder = document.createElement('option');
-          placeholder.value = ''; placeholder.textContent = 'Choose a race from the verified list';
-          select.appendChild(placeholder);
-          races.forEach(r => {
-            const option = document.createElement('option');
-            option.value = r.slug;
-            option.textContent = (r.name || r.slug) + ' · ' + r.slug;
-            select.appendChild(option);
-          });
-          const use = document.createElement('button');
-          use.type = 'button'; use.className = 'button';
-          use.textContent = 'Use selected race (not saved yet)';
-          use.addEventListener('click', () => {
-            if (!select.value) return;
-            id('empireRaceSlugInput').value = select.value;
-            id('empireRaceSlugInput').focus();
-          });
-          choices.append(select, use);
-        } else {
-          choices.textContent = 'No running races were returned. Finished and scheduled races are intentionally excluded.';
-        }
+      const result = await post('/admin/empiredrop/preview', values, 60000);
+      if (sent !== signature()) { invalidate(); return; }
+      renderPreview(result);
+      if (result.publishable && result.validation_token) {
+        validation = {token: result.validation_token, signature: sent};
+        text('empireDraftStatus', 'Verified · ready to publish');
+        feedback('Validation passed. Review the dates and results below, then publish when ready.', 'success');
+      } else {
+        text('empireDraftStatus', 'Review required · nothing published');
+        feedback(result.message || 'The provider race does not match this draft. Review both windows below.', 'warning');
       }
-    } catch {
-      panel.textContent = 'Race endpoint request failed. See server logs for a safe error classification.';
-    } finally { button.disabled = false; }
-  }
-  id('empireDiscover')?.addEventListener('click', () =>
-    inspectRace('empireDiscover', '/admin/empiredrop/discover'));
-  id('empireProbe')?.addEventListener('click', () =>
-    inspectRace('empireProbe', '/admin/empiredrop/probe',
-                {slug: id('empireRaceSlugInput')?.value?.trim() || ''}));
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
-  window.setInterval(poll, 15000);
-})();
-
-/* Prize preview is purely client-side: saving validates all ten amounts server-side. */
-(() => {
-  const form = document.querySelector('form[action="/admin/empiredrop/rewards"]');
-  if (!form) return;
-  const output = document.getElementById('empireRewardTotal');
-  function preview() {
-    let total = 0;
-    for (let i=1;i<=10;i++) {
-      const input = form.querySelector(`[name="prize_${i}"]`);
-      const n = Number(input?.value);
-      if (!Number.isFinite(n) || n<0) { output.textContent = 'Check amount for place '+i;return; }
-      total += n;
-    }
-    const currency = form.querySelector('[name="currency"]').value;
-    output.textContent = new Intl.NumberFormat('en-US', {style:'currency',currency}).format(total);
-  }
-  const status = document.getElementById('empireRewardSaveState');
-  const original = new FormData(form);
-  const baseline = JSON.stringify([...original].filter(([key]) => !['csrf'].includes(key)));
-  function state() {
-    const current = JSON.stringify([...new FormData(form)].filter(([key]) => !['csrf'].includes(key)));
-    if (status) status.textContent = current === baseline ? 'No unsaved changes' : 'Unsaved prize changes';
-  }
-  form.addEventListener('input',()=>{preview();state();});
-  form.addEventListener('change',()=>{preview();state();});
-  let submitting = false;
-  form.addEventListener('submit',event=>{
-    if (submitting) { event.preventDefault(); return; }
-    const submitter = event.submitter;
-    const mode = submitter?.value === 'publish' ? 'publish' : 'draft';
-    // Disabled submit buttons are omitted from native form serialization.
-    // Persist the click intent in a hidden field before locking the buttons so
-    // Save & publish cannot silently arrive at the server as Save draft.
-    const intent = form.querySelector('[name="save_mode_intent"]');
-    if (intent) intent.value = mode;
-    submitting = true;
-    form.setAttribute('aria-busy','true');
-    const publish = mode === 'publish';
-    if (status) status.textContent = publish ? 'Saving and verifying public prizes…' : 'Saving draft…';
-    for (const button of form.querySelectorAll('[data-payout-submit]')) {
-      button.disabled = true;
-      if (button === submitter) button.textContent = publish ? 'Publishing…' : 'Saving…';
-    }
+    } catch (error) {
+      if (error.payload?.provider_race) renderPreview(error.payload);
+      invalidate('Validation failed · draft kept'); feedback(failure(error), 'warning');
+      if (error.status === 409) { show('empireDraftConflict', true); text('empireDraftConflict', 'Published settings changed. Load their latest version before validating again.'); }
+    } finally { restore(); }
   });
-  preview();state();
+  id('empirePublish')?.addEventListener('click', async () => {
+    if (busy || expired || !validation || validation.signature !== signature()) return;
+    const values = {validation_token: validation.token, settings_token: token.value};
+    const restore = freeze(); generation++;
+    text('empireDraftStatus', 'Publishing verified race…'); feedback('Waiting for the server to confirm the published race.');
+    try {
+      const result = await post('/admin/empiredrop/publish', values);
+      if (!result.state?.schedule) throw Error('Save response is incomplete. Your draft is kept; check the published race before retrying.');
+      const state = {...result.state, configuration_token: result.settings_token || result.state.configuration_token};
+      // Re-enable before resetting the dirty baseline: FormData omits disabled controls.
+      restore(); writePublishedDraft(state); render(state);
+      text('empireDraftStatus', 'Published · all changes saved'); feedback(result.message || 'Verified race published.', 'success');
+      document.dispatchEvent(new CustomEvent('empiredrop:published', {detail: state}));
+    } catch (error) {
+      invalidate('Publish not confirmed · draft kept'); feedback(failure(error), 'warning');
+      if (error.status === 409) { text('empireDraftConflict', 'Published settings or this validation changed. Load published settings, review your draft, and validate again.'); show('empireDraftConflict', true); }
+    } finally { restore(); }
+  });
+  id('empireUseProviderDates')?.addEventListener('click', () => {
+    const provider = preview?.provider_race;
+    if (!provider?.start_input || !provider?.end_input) return;
+    mode.value = 'custom'; start.value = provider.start_input; end.value = provider.end_input;
+    if (!link.value.trim() && provider.race_slug) link.value = provider.race_slug;
+    notifyDraftChange(); feedback('Provider dates copied to your draft. Validate again before publishing.');
+  });
+  id('empireCurrentPreset')?.addEventListener('click', () => {
+    link.value = 'https://empiredrop.com/c/red/2000-code-red-leaderboard-7582tql1zt';
+    mode.value = 'custom'; start.value = '2026-11-30T15:00'; end.value = '2026-12-30T19:00';
+    notifyDraftChange(); feedback('Current Red race loaded as a draft. Validate its live provider response before publishing.');
+  });
+  id('empireUseAutomatic')?.addEventListener('click', () => {
+    link.value = ''; notifyDraftChange(); feedback('Automatic selection will find a supported race with these dates. Validate before publishing.');
+  });
+  id('empireResetMonthly')?.addEventListener('click', async () => {
+    if (busy || expired) return;
+    const restore = freeze();
+    try {
+      const result = await request('/admin/schedule-defaults');
+      mode.value = 'monthly'; start.value = result.empiredrop.start_input; end.value = result.empiredrop.end_input;
+      restore(); notifyDraftChange(); feedback('Current monthly template loaded. This does not change the published race. Validate its provider match before publishing.');
+    } catch (error) { feedback(failure(error), 'warning'); }
+    finally { restore(); }
+  });
+  id('empireReloadPublished')?.addEventListener('click', async () => {
+    if (busy || expired) return;
+    const restore = freeze(); generation++;
+    try { const result = await request('/admin/empiredrop/status'); restore(); writePublishedDraft(result); render(result); feedback('Latest published settings loaded.'); }
+    catch (error) { feedback(failure(error), 'warning'); }
+    finally { restore(); }
+  });
+  id('empireDiscoverRaces')?.addEventListener('click', async () => {
+    if (busy || expired) return;
+    const values = draft(), restore = freeze(); text('empireRacesResult', 'Finding running EmpireDrop races for this draft…');
+    try {
+      const result = await post('/admin/empiredrop/races', values, 60000);
+      const races = Array.isArray(result.races) ? result.races : [], picker = id('empireRacePicker');
+      picker.replaceChildren(new Option('Choose a race', ''));
+      for (const item of races) {
+        const dates = [item.start_et || item.start_date, item.end_et || item.end_date].filter(Boolean).join(' → ');
+        const option = new Option([item.name || item.slug, item.currency, dates,
+          item.compatible === false ? 'Unsupported race' : item.matches_schedule ? 'Dates match' : 'Different dates · review available'].filter(Boolean).join(' · '), item.slug);
+        option.disabled = item.compatible === false; picker.add(option);
+      }
+      show('empireRacePickerWrap', races.length > 0);
+      text('empireRacesResult', races.length ? `${races.length} running race${races.length === 1 ? '' : 's'} found. Choose one to validate its dates.` : 'No running races returned. Check the EmpireDrop partner dashboard.');
+    } catch (error) { text('empireRacesResult', failure(error)); }
+    finally { restore(); }
+  });
+  id('empireRacePicker')?.addEventListener('change', event => {
+    if (!event.target.value) return; link.value = event.target.value; notifyDraftChange();
+    feedback('Race selected in this draft. Validate to see its dates and standings.');
+  });
+  document.addEventListener('empiredrop:refresh-requested', poll);
+  document.addEventListener('admin:expired', clearPrivateStatus);
+  document.addEventListener('admin:saved', event => {
+    if (event.detail.form?.id === 'empireKeysForm') { invalidate('Credentials changed · validate again'); poll(); }
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+  try { render(JSON.parse(id('empirePublished').dataset.state)); } catch { /* Keep the server-rendered state. */ }
+  updateSchedulePreview();
+  window.setInterval(poll, 15000);
+  poll();
 })();
-
-/* Local search over the admin-only provider names and stable public IDs. */
-function filterEmpirePlayers() {
-  const input = document.getElementById('empireAdminSearch');
-  const body = document.getElementById('empireAdminRows');
-  if (!input || !body) return;
-  const q = input.value.trim().toLocaleLowerCase();
-  for (const tr of body.querySelectorAll('tr')) {
-    tr.hidden = q !== '' && !tr.textContent.toLocaleLowerCase().includes(q);
-  }
-}
-// The common admin-providers.js controller attaches the input event.
-// filterEmpirePlayers() is still used after each live table refresh.

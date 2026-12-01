@@ -1,15 +1,17 @@
 """EmpireDrop-only, read-only affiliate standings.
 
-The modern EmpireDrop Races path follows the user-supplied OpenAPI 2.0.1.
-Legacy generic wagering code remains for old configuration compatibility only.
-Official races use EmpireDrop's dates; custom/weekly windows opt in to the
-deprecated timestamp endpoint. Currency/unit and tied ranks remain authoritative.
+Uses the supplied EmpireDrop Partner Public API v2.0.1 OpenAPI contract:
+  GET https://api.empiredrop.com/api/v1/affiliate-partner/races
+  GET https://api.empiredrop.com/api/v1/affiliate-partner/races/{slug}
+with X-Public-Key and X-Private-Key. The provider's race determines the wager
+window; a local date field never changes the provider's race. We reject dates
+that don't match to prevent a mislabeled leaderboard. Never follow redirects.
 """
 from __future__ import annotations
 
 import copy
 from datetime import datetime, timedelta, timezone
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import hashlib
 import json
 import logging
@@ -20,38 +22,57 @@ from urllib.parse import urlsplit
 
 import requests
 
-from config import EMPIREDROP_MIN_INTERVAL, RANK_MOVEMENT_SECONDS
-from integrations import ProviderError
-from movement import preserve_movement_event, stamp_movement_event, public_movement_event, admin_event_record
-from empiredrop_races import (RaceAPI, RACE_DEFAULTS, validate_race_settings,
-                              select_race, normalize_race, keys_only,
-                              extract_race_rows, time_value, normalize_legacy_window)
+from integrations import ProviderError, retry_delay
 from race_support import EASTERN, fmt_et, local_input
-from empiredrop_features import (validate_rewards, rewards_public, payout_for_rows, mask_public_username, EMPIRE_PLACES)
 
 LOG = logging.getLogger('redhunllef.empiredrop')
 CODE = 'red'
 REFERRAL_URL = 'https://empiredrop.com/c/red'
 MAX_ROWS = 10000
-MAX_PAGES = 20
 
-# These are *placeholders*, not claims about EmpireDrop's official API.
-# Never enable a connection until each of them has been verified with the provider.
-DEFAULTS = {
-    'api_url': '', 'public_header': 'X-Public-Key', 'private_header': 'X-Private-Key',
-    'start_param': 'startTime', 'end_param': 'endTime', 'code_param': '',
-    'code_field': 'referralCode', 'name_field': 'username', 'user_id_field': '',
-    'wager_field': 'totalWagered', 'currency': 'EUR', 'wager_divisor': '1',
-    'code_scoped': False, 'record_mode': 'player_total', 'transaction_id_field': '',
-    'pagination_mode': 'none', 'cursor_param': 'cursor', 'next_cursor_field': 'nextCursor',
-    'verified_contract': False,
-    'auth_mode': 'dual_headers', 'http_method': 'GET', 'request_location': 'query',
-    'timestamp_format': 'unix_s', 'rows_path': '', 'next_cursor_path': '',
-}
+# Requested fixed EmpireDrop race. Both dates fall in EST (UTC-05:00).
+# No Shuffle settings are consulted, and these defaults are only used when a
+# saved EmpireDrop schedule has never been explicitly configured.
+DEFAULT_RACE = {'mode': 'monthly', 'day': 28, 'hour': 18}
+CURRENT_RACE_SLUG = '2000-code-red-leaderboard-7582tql1zt'
+VERIFIED_CURRENT_RACE = {'mode': 'custom', 'start_time': 1796068800, 'end_time': 1798675200}
+CURRENT_RACE_URL = REFERRAL_URL + '/' + CURRENT_RACE_SLUG
+
+# The current partner contract is fixed. Old generic field mappings are only
+# accepted as migration input; none of them can change a live request.
+API_ROOT = 'https://api.empiredrop.com/api/v1/affiliate-partner/races'
+DEFAULTS = {'api_url': API_ROOT, 'race_slug': '', 'currency': 'USD'}
 EDITABLE = frozenset(DEFAULTS)
-FIELD = re.compile(r'^[a-zA-Z][a-zA-Z0-9_-]{0,49}$')
-PATH = re.compile(r'^[a-zA-Z][a-zA-Z0-9_-]{0,49}(?:\.[a-zA-Z][a-zA-Z0-9_-]{0,49}){0,7}$')
-HEADER = re.compile(r'^[a-zA-Z][a-zA-Z0-9-]{0,49}$')
+RETIRED_SETTINGS = frozenset({
+    'public_header', 'private_header', 'start_param', 'end_param', 'code_param',
+    'code_field', 'name_field', 'user_id_field', 'wager_field', 'wager_divisor',
+    'code_scoped', 'record_mode', 'transaction_id_field', 'pagination_mode',
+    'cursor_param', 'next_cursor_field', 'verified_contract',
+})
+SLUG = re.compile(r'^[a-z0-9][a-z0-9-]{0,127}$')
+FX_URL = 'https://api.frankfurter.dev/v2/rate/eur/usd'
+FX_TTL = 12 * 3600
+FX_MAX_AGE = 7 * 86400
+
+NEXT_ACTIONS = {
+    'configuration': 'Add the provider-issued API keys in Advanced connection settings.',
+    'access': 'Check the EmpireDrop key permissions and allowed server IP in its partner dashboard.',
+    'no_race': 'Open Available races below. The provider needs a wager race matching the saved dates.',
+    'ambiguous': 'Choose the intended matching race in Advanced connection settings, then save.',
+    'schedule': 'Compare the saved and provider dates. Select a matching race or save the intended dates.',
+    'race_type': 'Select a WAGER race using the RANKING engine.',
+    'not_found': 'Use automatic selection, or select an available race from the current provider list.',
+    'rate_limit': 'No action needed. The next check will respect the provider retry time.',
+    'connection': 'The provider could not be reached. The worker will retry automatically.',
+    'timeout': 'The provider took too long to respond. The worker will retry automatically.',
+    'http': 'The provider returned an error. Existing confirmed results remain saved.',
+    'format': 'The provider response did not match its documented contract. Check again or contact the provider.',
+    'currency': 'USD conversion is temporarily unavailable. A native USD provider race avoids conversion.',
+    'closed': 'This provider race is closed. Last confirmed standings remain available.',
+    'source_changed': 'A new provider check is queued for the saved selection.',
+    'currency_migration': 'Wait for the first successful check to verify USD totals.',
+    'source_migration': 'Wait for the first successful check through the current partner API.',
+}
 
 
 def current_week(now=None):
@@ -68,22 +89,55 @@ def current_week(now=None):
     return int(start.timestamp()), int(end.timestamp())
 
 
+def current_month(now=None, day=28, hour=18):
+    """Recurring calendar month, 28th at 6 PM ET to next 28th at 6 PM ET.
+
+    Compute each endpoint in America/New_York separately. A monthly race is
+    not a fixed 30-day period, and DST transitions must not shift wall time.
+    """
+    moment = datetime.fromtimestamp(int(time.time() if now is None else now), EASTERN)
+    if type(day) is not int or not 1 <= day <= 28 or type(hour) is not int or not 0 <= hour <= 23:
+        raise ValueError('Invalid monthly EmpireDrop anchor.')
+    start = datetime(moment.year, moment.month, day, hour, tzinfo=EASTERN)
+    if moment < start:
+        year, month = (moment.year - 1, 12) if moment.month == 1 else (moment.year, moment.month - 1)
+        start = datetime(year, month, day, hour, tzinfo=EASTERN)
+    year, month = (start.year + 1, 1) if start.month == 12 else (start.year, start.month + 1)
+    end = datetime(year, month, day, hour, tzinfo=EASTERN)
+    return int(start.timestamp()), int(end.timestamp())
+
+
 def schedule(admin, now=None):
-    """EmpireDrop has its OWN race window; Shuffle dates are never consulted."""
-    saved = admin.get('empiredrop_race', {})
-    if not isinstance(saved, dict):
-        saved = {}
-    mode = saved.get('mode', 'weekly')
+    """EmpireDrop calendar is independent from Shuffle, including public state."""
+    saved = admin.get('empiredrop_race')
+    if not isinstance(saved, dict) or not saved:
+        saved = DEFAULT_RACE
+    mode = saved.get('mode', 'monthly')
     if mode == 'custom':
         start, end = int(saved.get('start_time', 0)), int(saved.get('end_time', 0))
         if not 0 < start < end <= 4102444799:
             raise ValueError('Invalid saved EmpireDrop schedule.')
+    elif mode in ('monthly', 'weekly'):
+        # Legacy weekly was an incorrect EmpireDrop option; treat it as the
+        # requested monthly 28th-to-28th schedule without changing Shuffle.
+        mode = 'monthly'
+        day, hour = int(saved.get('day', 28)), int(saved.get('hour', 18))
+        start, end = current_month(now, day=day, hour=hour)
     else:
-        mode = 'weekly'
-        start, end = current_week(now)
+        raise ValueError('Invalid saved EmpireDrop schedule mode.')
     return dict(start_time=start, end_time=end, mode=mode,
                 start_et=fmt_et(start), end_et=fmt_et(end),
                 start_input=local_input(start), end_input=local_input(end), code=CODE)
+
+
+def schedule_token(admin, now=None):
+    """Compare saved schedule choices, independent of polling and month rollover."""
+    saved = admin.get('empiredrop_race') or DEFAULT_RACE
+    if saved.get('mode') == 'custom':
+        parts = ['custom', int(saved.get('start_time', 0)), int(saved.get('end_time', 0))]
+    else:
+        parts = ['monthly', int(saved.get('day', 28)), int(saved.get('hour', 18))]
+    return hashlib.sha256(json.dumps(parts).encode('ascii')).hexdigest()[:24]
 
 
 def scope_id(site):
@@ -91,606 +145,518 @@ def scope_id(site):
     return hashlib.sha256(json.dumps(payload).encode('ascii')).hexdigest()[:24]
 
 
-def _standing_identity(row):
-    """Stable internal identity for movement comparisons; never exposed directly."""
-    value = row.get('user_id') or row.get('username') or ''
-    return str(value).strip().casefold()
-
-
-def _standings_revision(rows):
-    payload = [[r.get('rank'), _standing_identity(r), r.get('wager')]
-               for r in list(rows or [])[:EMPIRE_PLACES] if isinstance(r, dict)]
-    return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(',', ':')).encode('utf-8')).hexdigest()[:20]
-
-
-def attach_rank_movement(rows, previous, stamp):
-    """Version one verified EmpireDrop standings set and timestamp movement once."""
-    current = [dict(row) for row in list(rows or [])[:EMPIRE_PLACES]]
-    previous_rows = list((previous or {}).get('rows', []) or [])[:EMPIRE_PLACES]
-    revision = _standings_revision(current)
-    old_revision = (previous or {}).get('standings_revision') or _standings_revision(previous_rows)
-    old_sequence = int((previous or {}).get('standings_sequence', 0) or 0)
-    old_by_id = {_standing_identity(row): row for row in previous_rows if _standing_identity(row)}
-
-    if previous_rows and revision == old_revision:
-        for row in current:
-            preserve_movement_event(row, old_by_id.get(_standing_identity(row), {}), RANK_MOVEMENT_SECONDS)
-        sequence = old_sequence or 1
-        changed_at = int((previous or {}).get('standings_changed_at', (previous or {}).get('updated_at', 0)) or 0)
-    else:
-        has_previous = bool(previous_rows)
-        old_ranks = {_standing_identity(row): row.get('rank') for row in previous_rows if _standing_identity(row)}
-        for row in current:
-            prior = old_ranks.get(_standing_identity(row))
-            rank = row.get('rank')
-            movement = prior - rank if isinstance(prior, int) and isinstance(rank, int) else None
-            row['movement'] = movement
-            row['new_entry'] = bool(has_previous and prior is None)
-            stamp_movement_event(row, 'empiredrop', _standing_identity(row), stamp, RANK_MOVEMENT_SECONDS)
-        sequence = old_sequence + (1 if revision != old_revision else 0)
-        if current and not sequence:
-            sequence = 1
-        changed_at = int(stamp) if revision != old_revision else int((previous or {}).get('standings_changed_at', 0) or 0)
-    return current, revision, sequence, changed_at
-
-
 def validate_settings(value):
-    """Validate a user-approved provider contract without accepting any keys."""
-    if not isinstance(value, dict) or set(value) - EDITABLE:
+    """Migrate obsolete knobs to the one supported, modern partner contract."""
+    if not isinstance(value, dict) or set(value) - EDITABLE - RETIRED_SETTINGS:
         raise ValueError('Unexpected EmpireDrop configuration field.')
-    result = {**DEFAULTS, **value}
-    url = str(result['api_url']).strip()
-    if url:
-        p = urlsplit(url)
-        if (p.scheme != 'https' or not p.hostname or p.hostname != 'empiredrop.com'
-            and not p.hostname.endswith('.empiredrop.com') or p.username or p.password
-            or p.port not in (None, 443) or p.query or p.fragment or not p.path.startswith('/')):
-            raise ValueError('Official API URL must use HTTPS on an empiredrop.com host without credentials or query.')
-    result['api_url'] = url
-    for key in ('public_header', 'private_header'):
-        if not HEADER.fullmatch(str(result[key])):
-            raise ValueError('Invalid EmpireDrop credential header name.')
-    if result['public_header'].casefold() == result['private_header'].casefold():
-        raise ValueError('Credential headers must be different.')
-    # Never let the configuration overwrite sensitive HTTP control headers.
-    prohibited = {'authorization', 'host', 'cookie', 'set-cookie', 'content-length',
-                  'connection', 'location', 'transfer-encoding', 'proxy-authorization'}
-    if any(result[k].casefold() in prohibited for k in ('public_header', 'private_header')):
-        raise ValueError('Use the provider-documented API credential headers.')
-    for key in ('start_param', 'end_param', 'cursor_param'):
-        if not FIELD.fullmatch(str(result[key])):
-            raise ValueError('Invalid EmpireDrop query/response field: ' + key)
-    for key in ('code_field', 'name_field', 'wager_field', 'next_cursor_field'):
-        if not PATH.fullmatch(str(result[key])):
-            raise ValueError('Invalid EmpireDrop JSON field path: ' + key)
-    for key in ('code_param',):
-        if result[key] and not FIELD.fullmatch(str(result[key])):
-            raise ValueError('Invalid EmpireDrop query field: ' + key)
-    for key in ('user_id_field', 'transaction_id_field', 'rows_path', 'next_cursor_path'):
-        if result[key] and not PATH.fullmatch(str(result[key])):
-            raise ValueError('Invalid EmpireDrop JSON path: ' + key)
-    if result['auth_mode'] not in ('dual_headers', 'private_header', 'public_header', 'bearer_private', 'basic_pair'):
-        raise ValueError('Unsupported API authentication mode.')
-    if result['http_method'] not in ('GET', 'POST'):
-        raise ValueError('Unsupported read-only API HTTP method.')
-    if result['request_location'] not in ('query', 'json'):
-        raise ValueError('Unsupported parameter location.')
-    if result['http_method'] == 'GET' and result['request_location'] != 'query':
-        raise ValueError('GET API requests must use query parameters.')
-    if result['timestamp_format'] not in ('unix_s', 'unix_ms', 'iso8601_utc'):
-        raise ValueError('Unsupported timestamp format.')
-    if len({result['start_param'], result['end_param'], result['code_param'] or '__none__'}) != 3:
-        raise ValueError('Date and referral-code query parameters must differ.')
-    if result['currency'] not in ('EUR', 'USD'):
-        raise ValueError('Currency must be EUR or USD, as documented by the provider.')
-    try:
-        divisor = Decimal(str(result['wager_divisor']))
-        if not divisor.is_finite() or not 0 < divisor <= 10**12:
-            raise ValueError
-    except (InvalidOperation, ValueError):
-        raise ValueError('Wager divisor must be a finite positive number.') from None
-    if result['record_mode'] not in ('player_total', 'transactions'):
-        raise ValueError('Record mode must be aggregated player totals or individual transactions.')
-    if result['record_mode'] == 'transactions' and not result['transaction_id_field']:
-        raise ValueError('Transaction responses require a unique transaction identifier field.')
-    if result['pagination_mode'] not in ('none', 'cursor'):
-        raise ValueError('Choose no pagination or provider-verified cursor pagination.')
-    if result['pagination_mode'] == 'cursor' and result['cursor_param'] in (result['start_param'], result['end_param'], result['code_param']):
-        raise ValueError('Cursor parameter must not overwrite other query parameters.')
-    for key in ('code_scoped', 'verified_contract'):
-        result[key] = value.get(key) is True  # never interpret the string "false" as true
-    return result
+    slug = normalize_race_link(value.get('race_slug'))
+    return {**DEFAULTS, 'race_slug': slug}
 
 
-def read_path(value, path):
-    """Read explicitly configured dotted JSON fields; never evaluate expressions."""
-    if not path:
-        return value
-    for part in path.split('.'):
-        if not isinstance(value, dict):
-            return None
-        value = value.get(part)
-    return value
+def normalize_race_link(value):
+    """Accept one official code-red race URL or a documented race slug."""
+    text = str(value or '').strip()
+    if not text:
+        return ''
+    if '://' in text:
+        parsed = urlsplit(text)
+        if (parsed.scheme != 'https' or parsed.netloc.lower() != 'empiredrop.com'
+                or parsed.username or parsed.password or not parsed.path.startswith('/c/red/')):
+            raise ValueError('Use an https://empiredrop.com/c/red/ race link or an official race slug.')
+        text = parsed.path[len('/c/red/'):].rstrip('/')
+    if not SLUG.fullmatch(text):
+        raise ValueError('Use an official EmpireDrop race link or slug containing lowercase letters, digits and hyphens.')
+    return text
 
 
-def format_timestamp(seconds, mode):
-    if mode == 'unix_s':
-        return int(seconds)
-    if mode == 'unix_ms':
-        return int(seconds) * 1000
-    return datetime.fromtimestamp(int(seconds), timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z')
-
-
-def build_auth_headers(opts, keys):
-    mode = opts['auth_mode']
-    public, private = keys.get('empiredrop_public_key', ''), keys.get('empiredrop_private_key', '')
-    if mode == 'dual_headers':
-        if not public or not private:
-            raise ProviderError('Both EmpireDrop keys are required for the configured auth mode.', kind='configuration')
-        return {opts['public_header']: public, opts['private_header']: private}, None
-    if mode in ('private_header', 'bearer_private'):
-        if not private:
-            raise ProviderError('EmpireDrop private key is missing.', kind='configuration')
-        if mode == 'bearer_private':
-            return {'Authorization': 'Bearer ' + private}, None
-        return {opts['private_header']: private}, None
-    if mode == 'public_header':
-        if not public:
-            raise ProviderError('EmpireDrop public key is missing.', kind='configuration')
-        return {opts['public_header']: public}, None
-    if not public or not private:
-        raise ProviderError('Both EmpireDrop keys are required for Basic authentication.', kind='configuration')
-    return {}, (public, private)
-
-
-def extract_page(payload, *, rows_path=""):
-    if rows_path:
-        rows = read_path(payload, rows_path)
-        if not isinstance(rows, list):
-            raise ProviderError("EmpireDrop configured rows path is not an array.", kind="format")
-        return rows, payload if isinstance(payload, dict) else None
-    """Accept known safe envelope shapes, not arbitrary nested number fields."""
-    if isinstance(payload, list):
-        return payload, None
-    if not isinstance(payload, dict):
-        raise ProviderError('EmpireDrop returned an unsupported JSON object.', kind='format')
-    rows = None
-    for key in ('data', 'results', 'leaderboard', 'users', 'items', 'referrals'):
-        candidate = payload.get(key)
-        if isinstance(candidate, list):
-            rows = candidate; break
-        if isinstance(candidate, dict):
-            for inner in ('rows', 'users', 'items', 'leaderboard', 'data'):
-                if isinstance(candidate.get(inner), list):
-                    rows = candidate[inner]; break
-        if rows is not None:
-            break
-    if rows is None and isinstance(payload.get('rows'), list):
-        rows = payload['rows']
-    if rows is None:
-        raise ProviderError('EmpireDrop response lacks a valid list of wager records.', kind='format')
-    return rows, payload
-
-
-def parse_rows(payload, *, settings=None, currency=None, divisor=None):
-    """Filter to referral `red` and normalize verified wager amounts.
-
-    Aggregated player totals are deduplicated by maximum value, NOT summed.
-    Only proven transaction rows with unique transaction IDs are ever summed.
-    """
-    opts = {**DEFAULTS, **(settings or {})}
-    if currency is not None: opts['currency'] = currency
-    if divisor is not None: opts['wager_divisor'] = divisor
-    opts = validate_settings(opts)
-    rows, _ = extract_page(payload, rows_path=opts['rows_path'])
-    if len(rows) > MAX_ROWS:
-        raise ProviderError('EmpireDrop returned too many records.', kind='format')
-    totals, display_names, seen_transactions = {}, {}, set()
-    matched_code, valid = False, 0
-    for row in rows:
-        if not isinstance(row, dict):
-            continue
-        code = read_path(row, opts['code_field'])
-        if code is None:
-            if not opts['code_scoped']:
-                continue
-        elif not isinstance(code, str) or code.strip().casefold() != CODE:
-            continue
-        matched_code = True
-        name, amount = read_path(row, opts['name_field']), read_path(row, opts['wager_field'])
-        if not isinstance(name, str) or not name.strip() or len(name.strip()) > 64 or amount is None or isinstance(amount, bool):
-            continue
-        try:
-            wager = Decimal(str(amount)) / Decimal(str(opts['wager_divisor']))
-        except (InvalidOperation, ValueError, TypeError, ZeroDivisionError):
-            continue
-        if not wager.is_finite() or wager < 0 or wager > Decimal('1e18'):
-            continue
-        user_id = read_path(row, opts['user_id_field']) if opts['user_id_field'] else None
-        identity = str(user_id).strip() if isinstance(user_id, (str, int)) and not isinstance(user_id, bool) and str(user_id).strip() else name.strip().casefold()
-        if opts['record_mode'] == 'transactions':
-            tx = read_path(row, opts['transaction_id_field'])
-            if not isinstance(tx, (str, int)) or isinstance(tx, bool) or not str(tx).strip():
-                raise ProviderError('A transaction is missing its unique identifier.', kind='format')
-            if str(tx) in seen_transactions:
-                continue
-            seen_transactions.add(str(tx))
-            totals[identity] = totals.get(identity, Decimal(0)) + wager
-        else:
-            totals[identity] = max(totals.get(identity, Decimal(0)), wager)
-        display_names.setdefault(identity, name.strip())
-        valid += 1
-    if rows and matched_code and not valid:
-        raise ProviderError('EmpireDrop red records lack valid username or wager fields.', kind='format')
-    if rows and not opts['code_scoped'] and not matched_code and not any(
-            isinstance(r, dict) and read_path(r, opts['code_field']) is not None for r in rows):
-        raise ProviderError('Referral field missing; do not show unverified referral results.', kind='format')
-    symbol = '€' if opts['currency'] == 'EUR' else '$'
-    winners = sorted(totals, key=lambda key: (-totals[key], display_names[key].casefold()))[:15]
-    return [dict(rank=i, username=display_names[key], wager=symbol + format(totals[key], ',.2f'))
-            for i, key in enumerate(winners, 1)]
-
-
-def meta_is_closed(saved):
-    meta = saved.get('race_meta') or {}
-    return meta.get('is_active') is False
+def source_url(slug):
+    return REFERRAL_URL + '/' + slug if slug else REFERRAL_URL
 
 
 class EmpireDropBoard:
     def __init__(self, config, store):
         self.config, self.store = config, store
-        self.lock, self.stop_event, self.wakeup = threading.RLock(), threading.Event(), threading.Event()
-        self.minimum_interval = EMPIREDROP_MIN_INTERVAL
+        self.lock = threading.RLock()
+        self.stop_event, self.wakeup = threading.Event(), threading.Event()
+        self.local = threading.local()
+        self.thread, self.interval = None, 90
         self.saved = store.live('empiredrop') or {}
-        saved_ttl = (self.saved.get('race_meta') or {}).get('cache_duration')
-        saved_ttl = saved_ttl if type(saved_ttl) is int and 0 < saved_ttl <= 86400 else 0
-        # Preserve a provider-advertised cache floor across process restarts.
-        self.thread, self.interval = None, min(3600, max(self.minimum_interval, saved_ttl))
-        self.last_manual, self.queued_at, self.checking = 0.0, 0, False
-        self.next_allowed = 0.0
-        self.events = None  # Assigned by the app; no sensitive provider payloads are recorded.
-        self._movement_events = []  # Process-local admin-only diagnostics, max 20 events.
+        self.fx_cache = {k: self.saved.get(k) for k in ('fx_rate', 'fx_date', 'fx_checked_at')
+                         if self.saved.get(k) is not None}
+        self.resolved = {}
+        self.last_manual, self.queued_at, self.checking, self.next_check = 0.0, 0, False, 0
+        self.not_before = 0
+        self.retry_until = 0
+        self.observed_race = copy.deepcopy(self.saved.get('observed_race') or {})
+        self.preview_cache = {}
 
-    def _record_movements(self, rows):
-        with self.lock:
-            known = {item.get('event_id') for item in self._movement_events}
-            for row in rows:
-                record = admin_event_record('empiredrop', row)
-                if not record or record['event_id'] in known:
-                    continue
-                record['username'] = str(row.get('username') or '')
-                record['user_id'] = str(row.get('user_id') or '')
-                self._movement_events.append(record)
-                known.add(record['event_id'])
-            self._movement_events = self._movement_events[-20:]
+    def configuration_token(self, admin=None):
+        if admin is None:
+            _, admin = self.store.admin()
+        content = [schedule_token(admin), self._signature(self._settings(admin))]
+        return hashlib.sha256(json.dumps(content).encode()).hexdigest()[:32]
 
-    def movement_diagnostics(self):
-        with self.lock:
-            return {
-                'standings_sequence': int(self.saved.get('standings_sequence', 0) or 0),
-                'movement_sequence': int(self.saved.get('movement_sequence', 0) or 0),
-                'movement_count': int(self.saved.get('movement_count', 0) or 0),
-                'events': copy.deepcopy(list(reversed(self._movement_events))),
-            }
-
-    def _settings(self):
-        _, admin = self.store.admin()
+    def _settings(self, admin=None):
+        if admin is None:
+            _, admin = self.store.admin()
         return validate_settings({**self.config.empiredrop, **admin.get('empiredrop_api', {})})
-
-    def _race_settings(self):
-        """Read the race-specific, non-secret configuration from administrator JSON."""
-        _, admin = self.store.admin()
-        return validate_race_settings(admin.get('empiredrop_races', {}))
-
-    def _race_api(self):
-        """Keys come from server configuration; they never go to the client."""
-        return RaceAPI(self._race_settings(), self.config.credentials)
-
-    def discover_races(self):
-        """Safe admin-only race catalog and schema metadata (no private key used)."""
-        races, shape = self._race_api().discover()
-        return {'races': races, 'response_shape': shape, 'count': len(races)}
-
-    def probe_race(self, slug=''):
-        """Inspect sanitized field *names* without publishing unverified totals."""
-        api = self._race_api()
-        # Direct slug inspection also works for scheduled/finished races, which
-        # are intentionally absent from EmpireDrop's running-races listing.
-        if slug:
-            selected = {'slug': slug, 'name': slug}
-        else:
-            races, _ = api.discover()
-            site = self._schedule()
-            selected = select_race(races, api.settings,
-                                   preferred_start=site['start_time'],
-                                   preferred_end=site['end_time'])
-        result = api.probe(selected['slug'])
-        result['race'] = selected
-        result['fields_verified'] = api.settings['race_verified_fields']
-        return result
-
-    def _scope(self, site):
-        """A race change invalidates a snapshot even within the same local week."""
-        settings = self._race_settings()
-        if settings['source_mode'] in ('legacy', 'legacy_window'):
-            return scope_id(site) + '-' + settings['source_mode']
-        # Provider-managed races must NOT reset just because Shuffle/local
-        # Tuesday's week changes. A manual slug change still resets the scope.
-        payload = [settings['source_mode'], settings['race_slug'],
-                   settings['api_base_url'], settings['race_window_policy']]
-        return hashlib.sha256(json.dumps(payload).encode('utf-8')).hexdigest()[:24]
-
-    def _fetch_races(self, site):
-        """Read documented list/detail API; let EmpireDrop define the race.
-
-        The list contains running races only. A configured slug is fetched
-        directly so admins can inspect historical and scheduled races too.
-        """
-        api = self._race_api()
-        recovered_from = ''
-        if api.settings['race_slug']:
-            selected = {'slug': api.settings['race_slug']}
-            try:
-                payload = api.details(selected['slug'])
-            except ProviderError as exc:
-                # A saved slug can become stale when EmpireDrop creates a new
-                # weekly race. Only recover when the admin explicitly enabled
-                # auto-selection AND exactly one current WAGER/RANKING race is
-                # available. Never silently choose between multiple races.
-                if not (exc.kind == 'scope' and exc.status == 404 and
-                        api.settings['auto_select']):
-                    raise
-                catalog, _ = api.discover()
-                try:
-                    fallback = select_race(catalog, {**api.settings, 'race_slug': ''},
-                                           preferred_start=site['start_time'],
-                                           preferred_end=site['end_time'])
-                except ProviderError as selection_error:
-                    raise ProviderError(
-                        'Saved EmpireDrop slug is unavailable (404). ' +
-                        str(selection_error) + ' Update Race API & selection in Admin.',
-                        kind='selection', status=404) from None
-                if fallback['slug'] == selected['slug']:
-                    # The list acknowledges this slug, yet its detail is
-                    # inaccessible: do not treat that as a stale selection.
-                    raise ProviderError(
-                        'EmpireDrop lists this race but its details return 404. '
-                        'Verify partner permissions with EmpireDrop support.',
-                        kind='scope', status=404) from None
-                recovered_from = selected['slug']
-                selected = fallback
-                payload = api.details(selected['slug'])
-                LOG.warning(
-                    'EmpireDrop saved slug returned 404; recovered using the sole '
-                    'running wager race. Confirm and save its current slug in Admin.')
-        else:
-            catalog, _ = api.discover()
-            selected = select_race(catalog, api.settings,
-                                   preferred_start=site['start_time'],
-                                   preferred_end=site['end_time'])
-            payload = api.details(selected['slug'])
-        race = payload.get('race')
-        if not isinstance(race, dict) or race.get('slug') != selected['slug']:
-            raise ProviderError('EmpireDrop race detail slug does not match selection.', kind='scope')
-        start, end = time_value(race.get('start_date')), time_value(race.get('end_date'))
-        if not start or not end or start >= end:
-            raise ProviderError('Race has invalid documented start_date/end_date.', kind='format')
-        if api.settings['race_window_policy'] == 'local':
-            # Local schedule may be contiguous [start,end), while EmpireDrop's
-            # end_date is inclusive (23:59:59). Accept the 1s boundary difference.
-            if start != site['start_time'] or abs(end - site['end_time']) > 1:
-                raise ProviderError('EmpireDrop race dates differ from local Tuesday schedule.', kind='window')
-        # The OpenAPI says ranking[] is not available for closed races. Empty
-        # rankings are valid initially and must not erase a saved closed race.
-        rows = normalize_race(payload, api.settings)
-        ttl = race.get('cache_duration')
-        if type(ttl) is not int or not 0 < ttl <= 86400:
-            raise ProviderError('Invalid race.cache_duration from provider.', kind='format')
-        engine, category = race.get('engine'), race.get('type')
-        metric = 'Tickets' if engine == 'RAFFLE' else ('Deposited' if category == 'DEPOSIT' else 'Wagered')
-        meta = {
-            'slug': race['slug'], 'name': str(race.get('name') or race['slug'])[:90],
-            # Safe metadata only; keys and unmasked player names are not logged.
-            'selection': ('recovered' if recovered_from else
-                          'configured' if api.settings['race_slug'] else 'automatic'),
-            'start_time': start, 'end_time': end,
-            'date_policy': api.settings['race_window_policy'],
-            'currency': race['currency'],
-            'unit': 'TICKETS' if engine == 'RAFFLE' else race['currency'],
-            'engine': engine, 'type': category, 'metric': metric,
-            'is_active': race.get('is_active') is True,
-            'is_locked': payload.get('is_locked') is True,
-            'cache_duration': ttl, 'ranks_limit': race.get('ranks_limit'),
-            'prize_count': len(payload.get('prizes', [])) if isinstance(payload.get('prizes'), list) else 0,
-            'winners_count': len(payload.get('winners', [])) if isinstance(payload.get('winners'), list) else 0,
-        }
-        # Do not hammer a provider endpoint while its ranking cache is hot.
-        self.interval = min(3600, max(self.minimum_interval, ttl))
-        return rows, meta
-
-    def _fetch_window(self, site):
-        """Explicit date-range mode through the documented *deprecated* API.
-
-        Unlike modern races, this route supports arbitrary Unix UTC windows,
-        but EmpireDrop may remove it. A retired endpoint produces a visible
-        error while preserving any last verified result for this window.
-        """
-        start = int(site['start_time'])
-        end = min(int(site['end_time']), int(time.time()))
-        if end <= start:
-            raise ProviderError('Custom EmpireDrop race has not started.',kind='window')
-        payload = self._race_api().legacy_window(start,end)
-        rows, info = normalize_legacy_window(payload,start,end)
-        ttl = info['cache_duration']
-        if type(ttl) is not int or not 0 < ttl <= 86400:
-            raise ProviderError('Invalid EmpireDrop cache duration.',kind='format')
-        self.interval = min(3600,max(self.minimum_interval,ttl))
-        meta = {'slug':'date-window','name':'Custom EmpireDrop wager race',
-                'start_time':start,'end_time':int(site['end_time']),
-                'currency':info['currency'],'unit':info['currency'],
-                'engine':'RANKING','type':'WAGER','metric':'Wagered',
-                'is_active':int(time.time()) < int(site['end_time']),
-                'cache_duration':ttl,'ranks_limit':len(rows),
-                'legacy_window':True, 'date_policy':'custom'}
-        return rows, meta
 
     def _schedule(self, now=None):
         _, admin = self.store.admin()
         return schedule(admin, now)
 
-    def fetch(self, site):
-        opts, keys = self._settings(), self.config.credentials
-        url = opts['api_url']
-        if not url or not opts['verified_contract']:
-            raise ProviderError('Official EmpireDrop wager API contract is not verified; configure and confirm it first.', kind='configuration')
-        if not opts['code_param'] and not opts['code_scoped']:
-            # Allowed only if the response includes a verified per-row code field.
-            pass
+    def _keys(self):
+        guard = getattr(self.config, 'credential_lock', None)
+        if guard is None:
+            return dict(self.config.credentials)
+        with guard:
+            return dict(self.config.credentials)
+
+    def _signature(self, options=None):
+        keys = self._keys()
+        values = [ (options or self._settings())['race_slug'],
+                   keys.get('empiredrop_public_key', ''), keys.get('empiredrop_private_key', '') ]
+        return hashlib.sha256(json.dumps(values).encode()).hexdigest()
+
+    def _auth_headers(self):
+        keys = self._keys()
+        if not keys.get('empiredrop_public_key') or not keys.get('empiredrop_private_key'):
+            raise ProviderError('EmpireDrop public and private API keys are not configured.', kind='configuration')
+        return {'Accept': 'application/json', 'User-Agent': 'RedHunllef-EmpireDrop/5.0',
+                'X-Public-Key': keys['empiredrop_public_key'],
+                'X-Private-Key': keys['empiredrop_private_key']}
+
+    def _request(self, url):
+        """Current documented endpoints only. Keys are headers, never URL data."""
+        if url != API_ROOT and not (url.startswith(API_ROOT + '/') and SLUG.fullmatch(url[len(API_ROOT)+1:])):
+            raise ProviderError('Unsupported EmpireDrop API path.', kind='configuration')
+        self.local.http_status = None
+        if time.time() < self.retry_until:
+            raise ProviderError('EmpireDrop retry window is active; the next check is scheduled.',
+                                kind='rate_limit', status=429, retry_after=max(1, int(self.retry_until-time.time())))
+        try:
+            with requests.get(url, headers=self._auth_headers(), timeout=(5, 20),
+                              allow_redirects=False, stream=True) as response:
+                code = response.status_code
+                self.local.http_status = code
+                retry = retry_delay(response.headers.get('Retry-After'))
+                if code == 429:
+                    self.retry_until = max(self.retry_until, int(time.time())+max(90, retry))
+                    raise ProviderError('EmpireDrop rate limit (HTTP 429); retry scheduled automatically.',
+                                        kind='rate_limit', status=code, retry_after=retry)
+                if code in (401, 403):
+                    raise ProviderError('EmpireDrop rejected the API keys or allowed server IP (HTTP '+str(code)+').',
+                                        kind='access', status=code)
+                if code in (404, 410):
+                    raise ProviderError('The selected EmpireDrop race is unavailable (HTTP '+str(code)+').',
+                                        kind='not_found', status=code)
+                if code != 200:
+                    if retry:
+                        self.retry_until = max(self.retry_until, int(time.time())+retry)
+                    raise ProviderError('EmpireDrop returned HTTP '+str(code)+'.',
+                                        kind='http', status=code, retry_after=retry)
+                raw, deadline = bytearray(), time.monotonic() + 30
+                for chunk in response.iter_content(65536):
+                    raw.extend(chunk)
+                    if len(raw) > 4*1024*1024 or time.monotonic() > deadline:
+                        raise ProviderError('EmpireDrop response exceeded its size or time allowance.', kind='format')
+                try:
+                    return json.loads(raw)
+                except (ValueError, UnicodeError, TypeError):
+                    raise ProviderError('EmpireDrop returned invalid JSON.', kind='format') from None
+        except requests.Timeout:
+            raise ProviderError('EmpireDrop timed out. Last confirmed standings remain saved.', kind='timeout') from None
+        except requests.RequestException:
+            raise ProviderError('EmpireDrop could not be reached. Last confirmed standings remain saved.', kind='connection') from None
+
+    def _usd_rate(self):
+        """Cache a dated reference rate. Never turn an unverified EUR value into USD."""
         now = int(time.time())
-        start, end = int(site['start_time']), min(int(site['end_time']), now)
-        if end <= start:
-            raise ProviderError('EmpireDrop race has not started.', kind='window')
-        headers = {'Accept':'application/json', 'User-Agent':'RedHunllef-EmpireDrop/3.0'}
-        auth_headers, basic_auth = build_auth_headers(opts, keys)
-        headers.update(auth_headers)
-        params = {opts['start_param']:format_timestamp(start, opts['timestamp_format']),
-                  opts['end_param']:format_timestamp(end, opts['timestamp_format'])}
-        if opts['code_param']:
-            params[opts['code_param']] = CODE
-        rows, cursor, used = [], None, set()
-        for page in range(MAX_PAGES):
-            query = dict(params)
-            if cursor is not None:
-                query[opts['cursor_param']] = cursor
+        old = dict(self.fx_cache)
+        def valid_rate(value, checked_age):
             try:
-                # Never forward either credential to a redirect destination.
-                kwargs = {'headers': headers, 'timeout': (5,20), 'allow_redirects': False,
-                          'stream': True}
-                if basic_auth:
-                    kwargs['auth'] = basic_auth
-                if opts['request_location'] == 'json':
-                    kwargs['json'] = query
-                else:
-                    kwargs['params'] = query
-                if opts['http_method'] == 'GET':
-                    response_context = requests.get(url, **kwargs)
-                else:
-                    response_context = requests.post(url, **kwargs)
-                with response_context as response:
-                    status = response.status_code
-                    if status in (301, 302, 303, 307, 308):
-                        raise ProviderError('EmpireDrop API redirected; credentials were not forwarded.', kind='http', status=status)
-                    if status == 429:
-                        raise ProviderError('EmpireDrop rate limited the request.', kind='rate_limit', status=status)
-                    if status in (401, 403):
-                        raise ProviderError('EmpireDrop rejected authentication or affiliate API permissions.', kind='access', status=status)
-                    if status != 200:
-                        raise ProviderError('EmpireDrop returned HTTP ' + str(status), kind='http', status=status)
-                    body = bytearray()
-                    for chunk in response.iter_content(65536):
-                        body.extend(chunk)
-                        if len(body) > 4*1024*1024:
-                            raise ProviderError('EmpireDrop response is larger than 4 MB.', kind='format')
-                    try:
-                        payload = json.loads(body, parse_float=Decimal)
-                    except (ValueError, UnicodeError, TypeError):
-                        raise ProviderError('EmpireDrop returned invalid JSON.', kind='format') from None
-            except requests.RequestException:
-                raise ProviderError('EmpireDrop could not be reached.', kind='connection') from None
-            part, envelope = extract_page(payload, rows_path=opts['rows_path'])
-            rows.extend(part)
-            if len(rows) > MAX_ROWS:
-                raise ProviderError('More than 10,000 wager records; verify pagination.', kind='format')
-            next_cursor = (read_path(envelope, opts['next_cursor_path']) if opts['next_cursor_path']
-                           else read_path(envelope, opts['next_cursor_field'])) if envelope else None
-            if next_cursor in (None, '', False):
-                return parse_rows(rows, settings={**opts, "rows_path": ""})
-            if opts['pagination_mode'] != 'cursor':
-                raise ProviderError('EmpireDrop returned additional pages; configure documented cursor pagination before publishing.', kind='format')
-            if not isinstance(next_cursor, (str, int)) or len(str(next_cursor)) > 512 or str(next_cursor) in used:
-                raise ProviderError('EmpireDrop returned an invalid or repeated page cursor.', kind='format')
-            cursor = str(next_cursor)
-            used.add(cursor)
-        raise ProviderError('EmpireDrop pagination exceeded the configured safety limit.', kind='format')
+                rate = Decimal(str(value['fx_rate']))
+                checked = int(value['fx_checked_at'])
+                date = datetime.strptime(str(value['fx_date']), '%Y-%m-%d').replace(tzinfo=timezone.utc)
+                age_days = (datetime.fromtimestamp(now, timezone.utc).date() - date.date()).days
+                return (rate.is_finite() and Decimal('0.2') < rate < Decimal('5')
+                        and 0 <= now-checked <= checked_age and 0 <= age_days <= 7)
+            except (KeyError, ValueError, TypeError, InvalidOperation, OverflowError):
+                return False
+        if valid_rate(old, FX_TTL):
+            return Decimal(str(old['fx_rate'])), old['fx_date'], int(old['fx_checked_at'])
+        try:
+            with requests.get(FX_URL, timeout=(4, 8), allow_redirects=False,
+                              headers={'Accept': 'application/json'}, stream=True) as response:
+                if response.status_code != 200:
+                    raise ValueError('Reference service unavailable')
+                raw, deadline = bytearray(), time.monotonic()+12
+                for chunk in response.iter_content(8192):
+                    raw.extend(chunk)
+                    if len(raw) > 65536 or time.monotonic() > deadline:
+                        raise ValueError('Oversized reference response')
+                payload = json.loads(raw)
+            if (not isinstance(payload, dict) or str(payload.get('base', '')).upper() != 'EUR'
+                    or str(payload.get('quote', '')).upper() != 'USD'):
+                raise ValueError('Unexpected exchange pair')
+            candidate = dict(fx_rate=str(payload.get('rate')), fx_date=payload.get('date'), fx_checked_at=now)
+            if not valid_rate(candidate, FX_TTL):
+                raise ValueError('Invalid or out-of-date reference')
+            self.fx_cache = candidate
+            return Decimal(candidate['fx_rate']), candidate['fx_date'], now
+        except (requests.RequestException, ValueError, TypeError, InvalidOperation):
+            if valid_rate(old, FX_MAX_AGE):
+                return Decimal(str(old['fx_rate'])), old['fx_date'], int(old['fx_checked_at'])
+            raise ProviderError('A current EUR-to-USD reference rate is unavailable. Last verified USD results remain saved.',
+                                kind='currency') from None
+
+    def _as_usd(self, rows, metadata):
+        original = metadata.get('currency')
+        if original not in ('USD', 'EUR'):
+            raise ProviderError('Unsupported EmpireDrop provider currency.', kind='currency')
+        if not rows:
+            return [], {**metadata, 'currency': 'USD', 'source_currency': original,
+                        'fx_note': 'USD · no wagers in the provider response'}
+        rate, asof, checked = (Decimal(1), '', int(time.time())) if original == 'USD' else self._usd_rate()
+        result = []
+        for item in rows:
+            cents = item.get('native_minor')
+            if type(cents) is not int or not 0 <= cents <= 10**20:
+                raise ProviderError('EmpireDrop returned an unsupported amount.', kind='format')
+            amount = (Decimal(cents)*rate/100).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+            result.append({**item, 'wager': '$'+format(amount, ',.2f')})
+        return result, {**metadata, 'currency': 'USD', 'source_currency': original,
+                        'fx_rate': str(rate), 'fx_date': asof, 'fx_checked_at': checked,
+                        'fx_note': ('Native USD amounts' if original == 'USD' else
+                                    'EUR to USD · reference '+str(rate)+' · '+asof+' · Frankfurter')}
+
+    def list_races(self):
+        """Only running races are returned by the provider's discovery endpoint."""
+        data = self._request(API_ROOT)
+        if not isinstance(data, dict) or not isinstance(data.get('races'), list) or len(data['races']) > MAX_ROWS:
+            raise ProviderError('Partner races response is missing a bounded races list.', kind='format')
+        races, seen = [], set()
+        for race in data['races']:
+            if not isinstance(race, dict) or not isinstance(race.get('slug'), str) or not SLUG.fullmatch(race['slug']):
+                continue
+            if race['slug'] in seen:
+                continue
+            seen.add(race['slug'])
+            races.append({k: race.get(k) for k in ('slug', 'name', 'type', 'engine', 'start_date',
+                          'end_date', 'currency', 'cache_duration', 'ranks_limit', 'is_active')})
+        return races
+
+    @staticmethod
+    def _epoch(value):
+        if not isinstance(value, str):
+            raise ProviderError('EmpireDrop race has no documented UTC date.', kind='format')
+        try:
+            parsed = datetime.fromisoformat(value.replace('Z', '+00:00'))
+            if parsed.tzinfo is None or parsed.utcoffset() is None or parsed.microsecond:
+                raise ValueError
+            return int(parsed.timestamp())
+        except (ValueError, OverflowError, OSError):
+            raise ProviderError('EmpireDrop returned an invalid or timezone-free race timestamp.', kind='format') from None
+
+    @classmethod
+    def _dates_match(cls, race, site):
+        begin, end = cls._epoch(race.get('start_date')), cls._epoch(race.get('end_date'))
+        # Provider end is inclusive (xx:59:59); our countdown uses the exclusive cutoff.
+        return begin == site['start_time'] and end in (site['end_time'], site['end_time']-1)
+
+    @classmethod
+    def provider_metadata(cls, race):
+        if not isinstance(race, dict) or not isinstance(race.get('slug'), str) or not SLUG.fullmatch(race['slug']):
+            raise ProviderError('EmpireDrop returned an invalid race identifier.', kind='format')
+        begin, final = cls._epoch(race.get('start_date')), cls._epoch(race.get('end_date'))
+        # The current contract uses the last second of an hour. Normalize that
+        # final included second to the equivalent exclusive countdown boundary.
+        end = final + 1 if final % 3600 == 3599 else final
+        if begin <= 0 or end <= begin:
+            raise ProviderError('EmpireDrop returned an invalid race window.', kind='format')
+        cache = race.get('cache_duration', 90)
+        cache = max(90, cache) if type(cache) is int and 0 <= cache <= 86400 else 90
+        limit = race.get('ranks_limit', 10)
+        if type(limit) is not int or not 1 <= limit <= 1000:
+            raise ProviderError('EmpireDrop returned an invalid ranking capacity.', kind='format')
+        return dict(race_slug=race['slug'], provider_name=str(race.get('name') or '')[:120],
+                    provider_start_et=fmt_et(begin), provider_end_et=fmt_et(end),
+                    start_time=begin, end_time=end, provider_end_time=final,
+                    start_input=local_input(begin), end_input=local_input(end),
+                    currency=str(race.get('currency', '')).upper(), cache_duration=cache,
+                    provider_rows_limit=limit, provider_active=race.get('is_active', True),
+                    type=race.get('type'), engine=race.get('engine'))
+
+    def observe(self, payload):
+        if not isinstance(payload, dict):
+            raise ProviderError('EmpireDrop returned an invalid race response.', kind='format')
+        metadata = self.provider_metadata(payload.get('race'))
+        metadata['observed_at'] = int(time.time())
+        self.local.observed_race = metadata
+        with self.lock:
+            self.observed_race = copy.deepcopy(metadata)
+        return metadata
+
+    def inspect_draft(self, options, site):
+        """Read the actual draft; retain observed dates even on a mismatch.
+
+        A preview never publishes settings or live rows. Identical inspections
+        reuse the provider's advertised cache instead of spending rate limits.
+        """
+        slug = options['race_slug']
+        if not slug:
+            matches = [r for r in self.list_races() if self._matches(r, site)]
+            chosen = self._preferred(matches)
+            if not matches:
+                raise ProviderError('No running wager race matches these draft dates. Paste a race link to inspect its actual dates.', kind='no_race')
+            if chosen is None:
+                raise ProviderError('Several races match the draft. Choose the intended race.', kind='ambiguous')
+            slug = chosen['slug']
+        key = (slug, self._signature(options))
+        with self.lock:
+            cached = copy.deepcopy(self.preview_cache.get(key))
+        if cached and time.time() < cached['expires']:
+            payload, checked_at = cached['payload'], cached['checked_at']
+        else:
+            payload = self._request(API_ROOT + '/' + slug)
+            checked_at = int(time.time())
+        observed = self.observe(payload)
+        if observed['race_slug'] != slug:
+            raise ProviderError('EmpireDrop returned a different race identifier.', kind='format')
+        actual = {'start_time': observed['start_time'], 'end_time': observed['end_time']}
+        rows, metadata = self._parse_detail(payload, actual)
+        rows, metadata = self._as_usd(rows, metadata)
+        metadata['source_mode'] = 'selected_race' if options['race_slug'] else 'automatic_discovery'
+        with self.lock:
+            self.preview_cache = {k:v for k,v in self.preview_cache.items() if v['expires'] > time.time()}
+            if len(self.preview_cache) >= 20:
+                self.preview_cache.pop(next(iter(self.preview_cache)))
+            self.preview_cache[key] = {'payload': copy.deepcopy(payload), 'checked_at': checked_at,
+                                       'expires': checked_at + observed['cache_duration']}
+        matches = self._dates_match(payload['race'], site)
+        return dict(provider_race=observed, rows=rows, metadata=metadata, checked_at=checked_at,
+                    qualified_players=len(rows), comparison=dict(matches=matches,
+                        start_delta_seconds=actual['start_time']-site['start_time'],
+                        end_delta_seconds=actual['end_time']-site['end_time']))
+
+    def verified_snapshot(self, inspection, admin):
+        site, options = schedule(admin), self._settings(admin)
+        stamp = inspection['checked_at']
+        metadata = inspection['metadata']
+        observed = inspection['provider_race']
+        if (site['start_time'], site['end_time']) != (observed['start_time'], observed['end_time']):
+            raise ValueError('The reviewed provider window no longer matches the selected schedule.')
+        return dict(**metadata, scope=scope_id(site), source_signature=self._signature(options),
+                    rows=copy.deepcopy(inspection['rows']), updated_at=stamp, attempt_at=stamp,
+                    changed_at=stamp, error='', error_kind='', http_status=200,
+                    observed_race=copy.deepcopy(observed))
+
+    def accepted_snapshot(self, value):
+        """Adopt an already committed atomic publication without refetching."""
+        with self.lock:
+            self.saved = copy.deepcopy(value)
+            self.observed_race = copy.deepcopy(value.get('observed_race') or {})
+            self.resolved.clear()
+            self.interval = max(90, value.get('cache_duration', 90))
+            self.not_before = max(self.retry_until, value.get('updated_at', 0)+self.interval)
+            self.next_check = self.not_before
+            self.wakeup.set()
+
+    @classmethod
+    def _matches(cls, race, site):
+        if (race.get('type') != 'WAGER' or race.get('engine') != 'RANKING'
+                or race.get('is_active') is False or str(race.get('currency', '')).upper() not in ('EUR', 'USD')):
+            return False
+        try:
+            return cls._dates_match(race, site)
+        except ProviderError:
+            return False
+
+    @staticmethod
+    def _preferred(candidates):
+        native = [r for r in candidates if str(r.get('currency', '')).upper() == 'USD']
+        return native[0] if len(native) == 1 else candidates[0] if len(candidates) == 1 else None
+
+    def race_choices(self, site=None):
+        site = site or self._schedule()
+        choices = []
+        for race in self.list_races():
+            row = {**race, 'compatible': race.get('type') == 'WAGER' and race.get('engine') == 'RANKING',
+                   'matches_schedule': False, 'recommended': False, 'start_et': '', 'end_et': ''}
+            try:
+                row.update(matches_schedule=self._dates_match(race, site),
+                           start_et=fmt_et(self._epoch(race.get('start_date'))),
+                           end_et=fmt_et(self._epoch(race.get('end_date')) +
+                               (1 if self._epoch(race.get('end_date')) % 3600 == 3599 else 0)))
+            except ProviderError:
+                pass
+            choices.append(row)
+        preferred = self._preferred([r for r in choices if self._matches(r, site)])
+        if preferred:
+            preferred['recommended'] = True
+        return choices
+
+    @classmethod
+    def _parse_detail(cls, payload, site):
+        if not isinstance(payload, dict) or not isinstance(payload.get('race'), dict):
+            raise ProviderError('EmpireDrop detail response has no race object.', kind='format')
+        race = payload['race']
+        if race.get('type') != 'WAGER' or race.get('engine') != 'RANKING':
+            raise ProviderError('The selected race is not a WAGER/RANKING race.', kind='race_type')
+        if not cls._dates_match(race, site):
+            raise ProviderError('The provider race dates differ from the saved EmpireDrop dates. Compare both windows in admin.',
+                                kind='schedule')
+        ranking = payload.get('ranking')
+        if not isinstance(ranking, list) or len(ranking) > MAX_ROWS:
+            raise ProviderError('EmpireDrop ranking is missing or too large.', kind='format')
+        currency = str(race.get('currency', '')).upper()
+        if currency not in ('EUR', 'USD'):
+            raise ProviderError('EmpireDrop race currency is unsupported.', kind='format')
+        if 'is_active' in race and not isinstance(race['is_active'], bool):
+            raise ProviderError('EmpireDrop race activity flag is invalid.', kind='format')
+        rows, seen_ids = [], set()
+        for item in ranking:
+            if not isinstance(item, dict) or not isinstance(item.get('user'), dict):
+                raise ProviderError('EmpireDrop ranking contains an invalid player.', kind='format')
+            identity, name = item['user'].get('hash_id'), item['user'].get('name')
+            rank, total, unit = item.get('rank'), item.get('total'), item.get('unit')
+            if (not isinstance(identity, str) or not identity or len(identity) > 160
+                    or not isinstance(name, str) or not name.strip() or len(name) > 128
+                    or type(rank) is not int or rank < 1 or type(total) is not int or not 0 <= total <= 10**20
+                    or unit != currency or identity in seen_ids):
+                raise ProviderError('EmpireDrop returned an invalid or duplicated ranking player.', kind='format')
+            seen_ids.add(identity)
+            rows.append(dict(source_rank=rank, username=name.strip(), provider_id=identity, native_minor=total))
+        rows.sort(key=lambda row: (row['source_rank'], row['username'].casefold(), row['provider_id']))
+        for position, row in enumerate(rows, 1):
+            row['rank'] = position
+        metadata = cls.provider_metadata(race)
+        metadata.update(start_time=site['start_time'], end_time=site['end_time'],
+                        provider_end_et=fmt_et(site['end_time']))
+        return rows[:min(100, metadata['provider_rows_limit'])], metadata
+
+    def fetch_details(self, site):
+        """Automatic modern discovery is the default; an explicit slug is optional."""
+        options = self._settings()
+        signature = self._signature(options)
+        key = (scope_id(site), signature)
+        explicit = options['race_slug']
+        cached = self.resolved.get(key)
+        if not cached and self.saved.get('scope') == key[0] and self.saved.get('source_signature') == signature:
+            cached = self.saved.get('race_slug')
+        slug = explicit or cached
+        for attempt in range(2):
+            if not slug:
+                matches = [r for r in self.list_races() if self._matches(r, site)]
+                chosen = self._preferred(matches)
+                if not matches:
+                    raise ProviderError('No running WAGER/RANKING race matches the saved EmpireDrop dates. Open Available races in admin.',
+                                        kind='no_race')
+                if chosen is None:
+                    raise ProviderError('Several wager races match the saved dates. Choose the intended race in Advanced connection settings.',
+                                        kind='ambiguous')
+                slug = chosen['slug']
+            try:
+                payload = self._request(API_ROOT+'/'+slug)
+                self.observe(payload)
+                rows, metadata = self._parse_detail(payload, site)
+                if metadata['race_slug'] != slug:
+                    raise ProviderError('EmpireDrop returned a different race identifier.', kind='format')
+            except ProviderError as exc:
+                if cached and not explicit and not attempt and exc.kind in ('not_found', 'schedule', 'race_type'):
+                    self.resolved.pop(key, None)
+                    cached, slug = None, None
+                    continue
+                raise
+            self.resolved = {key: slug}
+            metadata['source_mode'] = 'selected_race' if explicit else 'automatic_discovery'
+            return self._as_usd(rows, metadata)
+        raise ProviderError('No matching provider race is available.', kind='no_race')
+
+    def fetch(self, site):
+        rows, _ = self.fetch_details(site)
+        return rows
 
     def check(self):
-        began = time.monotonic()
+        # Import locally: storage's schema migration imports this module.
+        from storage import Conflict
         now = int(time.time())
-        site = self._schedule(now)
-        scope = self._scope(site)
+        revision, admin = self.store.admin()
+        site, options = schedule(admin, now), self._settings(admin)
+        scope, signature = scope_id(site), self._signature(options)
         with self.lock:
+            if self.checking:
+                return copy.deepcopy(self.saved)
             self.checking = True
+            self.next_check = 0
         try:
-            previous = self.store.live('empiredrop') or {}
-            old = previous
+            old = self.store.live('empiredrop') or {}
             if old.get('scope') != scope:
-                old = {'scope':scope, 'rows':[], 'updated_at':0}
+                old = {'scope': scope, 'rows': [], 'updated_at': 0}
+            # A different key or explicit race is a different source, even within one month.
+            if old.get('source_signature') and old['source_signature'] != signature:
+                old = {'scope': scope, 'rows': [], 'updated_at': 0}
+            self.local.http_status = None
+            self.local.observed_race = None
             try:
-                race_config = self._race_settings()
-                if race_config['source_mode'] == 'races':
-                    rows, race_meta = self._fetch_races(site)
-                elif race_config['source_mode'] == 'legacy_window':
-                    rows, race_meta = self._fetch_window(site)
+                if now < site['start_time']:
+                    next_value = {**old, 'scope': scope, 'source_signature': signature,
+                                  'error': '', 'error_kind': '', 'state': 'upcoming'}
+                    self.interval = min(90, max(1, site['start_time']-now))
                 else:
-                    rows, race_meta = self.fetch(site), {}
-            except ProviderError as error:
-                next_value = {**old, 'attempt_at':now, 'error':str(error)[:220], 'error_kind':error.kind}
-                # 429 signals our poll frequency exceeded the provider's policy.
-                if error.kind == 'rate_limit':
-                    self.interval = min(3600, max(600, self.interval * 2))
-                LOG.warning('EmpireDrop check did not finish (%s).', error.kind)
-                if self.events:
-                    self.events.record('empiredrop','warning' if error.kind=='rate_limit' else 'error',
-                                       'api_rate_limited' if error.kind=='rate_limit' else 'refresh_failed',
-                                       http_status=error.status, code=error.kind,
-                                       duration_ms=round((time.monotonic()-began)*1000))
-            else:
-                # A closed race stops returning ranking[]. Keep its last
-                # verified standings, avoiding a false blank board at close.
-                if (not rows and race_meta and not race_meta.get('is_active', True)
-                    and (old.get('race_meta') or {}).get('slug') == race_meta.get('slug')
-                    and old.get('rows')):
-                    rows = old['rows']
-                if self.events:
-                    self.events.record('empiredrop','success','refresh_ok',count=len(rows),
-                                       http_status=200, duration_ms=round((time.monotonic()-began)*1000))
-                rows, standings_revision, standings_sequence, standings_changed_at = attach_rank_movement(rows, old, now)
-                old_movement_sequence = int(old.get('movement_sequence', 0) or 0)
-                new_events = [row for row in rows if row.get('movement_event_id') and int(row.get('movement_at', 0) or 0) == now]
-                movement_sequence = old_movement_sequence + (1 if new_events else 0)
-                movement_count = len(new_events) if standings_revision != old.get('standings_revision') else int(old.get('movement_count', 0) or 0)
-                self._record_movements(new_events)
-                next_value = {'scope':scope, 'rows':rows, 'updated_at':now,
-                              'attempt_at':now, 'error':'', 'error_kind':'',
-                              'race_meta':race_meta, 'rewards':self._rewards(),
-                              'standings_revision':standings_revision,
-                              'standings_sequence':standings_sequence,
-                              'movement_sequence':movement_sequence,
-                              'movement_count':movement_count,
-                              'standings_changed_at':standings_changed_at}
-            # Do not overwrite a newly changed schedule while HTTP was in flight.
-            if self._scope(self._schedule()) != scope:
-                return old
+                    rows, metadata = self.fetch_details(site)
+                    finished = int(time.time())
+                    if not rows and not metadata['provider_active'] and old.get('rows'):
+                        next_value = {**old, 'provider_active': False, 'attempt_at': finished,
+                                      'error': 'Race closed; last confirmed standings retained.', 'error_kind': 'closed',
+                                      'http_status': 200}
+                    else:
+                        changed = rows != old.get('rows')
+                        next_value = {'scope': scope, 'source_signature': signature, 'rows': rows,
+                                      'updated_at': finished, 'attempt_at': finished,
+                                      'changed_at': finished if changed else old.get('changed_at', finished),
+                                      'error': '', 'error_kind': '', 'http_status': 200,
+                                      'observed_race': copy.deepcopy(self.local.observed_race or {}), **metadata}
+                    self.interval = max(90, metadata['cache_duration'])
+            except ProviderError as exc:
+                next_value = {**old, 'scope': scope, 'source_signature': signature, 'attempt_at': int(time.time()),
+                              'error': str(exc)[:300], 'error_kind': exc.kind, 'http_status': exc.status}
+                if self.local.observed_race:
+                    next_value['observed_race'] = copy.deepcopy(self.local.observed_race)
+                if exc.kind == 'rate_limit':
+                    self.interval = min(3600, max(300, self.interval*2))
+                elif exc.kind in ('connection', 'http', 'timeout'):
+                    self.interval = min(900, max(90, self.interval*2))
+                else:
+                    self.interval = 90
+                self.interval = max(self.interval, exc.retry_after or 0)
+                if exc.kind == 'rate_limit' or exc.retry_after:
+                    # Provider retry limits outlive an admin edit or a rejected publish.
+                    self.retry_until = max(self.retry_until, int(time.time())+self.interval)
+                    self.not_before = max(self.not_before, self.retry_until)
+                    self.next_check = self.not_before
+                LOG.warning('EmpireDrop check incomplete (%s, HTTP %s).', exc.kind, exc.status or 'none')
+            latest_revision, latest = self.store.admin()
+            if (latest_revision != revision or scope_id(schedule(latest)) != scope
+                    or self._signature(self._settings(latest)) != signature):
+                self.wakeup.set()
+                return copy.deepcopy(self.saved)
+            try:
+                # Atomic compare-and-publish prevents an admin save racing this final check.
+                self.store.publish('empiredrop', next_value, expected_revision=revision)
+            except Conflict:
+                self.wakeup.set()
+                return copy.deepcopy(self.saved)
             with self.lock:
-                # Keep the last four *verified* previous race snapshots locally.
-                # Failed or partially mapped responses are never archived.
-                if (not next_value.get('error') and previous.get('updated_at') and
-                    (previous.get('scope') != next_value.get('scope') or
-                     (previous.get('race_meta') or {}).get('slug') !=
-                     (next_value.get('race_meta') or {}).get('slug'))):
-                    history = self.store.live('empiredrop_history') or []
-                    if not isinstance(history, list): history = []
-                    # Preserve the payout snapshot from the *previous* race,
-                    # not whatever the administrator configured for the new one.
-                    entry = {k:copy.deepcopy(previous.get(k)) for k in
-                             ('scope', 'rows', 'updated_at', 'race_meta','rewards')}
-                    history = [entry] + [v for v in history if
-                        isinstance(v, dict) and (v.get('scope'), (v.get('race_meta') or {}).get('slug')) !=
-                        (entry['scope'], (entry.get('race_meta') or {}).get('slug'))]
-                    self.store.publish('empiredrop_history', history[:4])
-                self.store.publish('empiredrop', next_value)
                 self.saved = next_value
-            return next_value
+                self.not_before = int(time.time()) + self.interval
+                # A different period is a different query; the old race's
+                # cache must not postpone discovering the new monthly race.
+                if site['mode'] == 'monthly' and site['end_time'] > time.time():
+                    self.not_before = min(self.not_before, site['end_time'])
+                self.not_before = max(self.not_before, self.retry_until)
+                self.next_check = self.not_before
+            return copy.deepcopy(next_value)
         finally:
             with self.lock:
                 self.checking = False
@@ -698,184 +664,114 @@ class EmpireDropBoard:
     def _visible(self, site):
         with self.lock:
             value = copy.deepcopy(self.saved)
-        if value.get('scope') != self._scope(site):
-            value = {'rows':[], 'updated_at':0, 'attempt_at':0, 'error':'', 'error_kind':''}
+        if value.get('scope') != scope_id(site):
+            return {'rows': [], 'updated_at': 0, 'attempt_at': 0, 'error': '', 'error_kind': ''}
+        if value.get('source_mode') == 'legacy_date_range':
+            return {**value, 'rows': [], 'updated_at': 0, 'error': 'Verifying the current partner source.',
+                    'error_kind': 'source_migration'}
+        if value.get('source_signature') and value['source_signature'] != self._signature():
+            return {**value, 'rows': [], 'updated_at': 0, 'error': 'Checking the saved provider selection.',
+                    'error_kind': 'source_changed'}
+        if any(not isinstance(row, dict) or not str(row.get('wager', '')).startswith('$')
+               for row in value.get('rows', [])):
+            return {**value, 'rows': [], 'updated_at': 0,
+                    'error': 'Saved values use an older currency format. Checking verified USD totals.',
+                    'error_kind': 'currency_migration'}
         return value
 
-    def _published_reward_settings(self):
-        _, admin = self.store.admin()
-        return validate_rewards(admin.get('empiredrop_rewards', {}))
-
-    def _draft_reward_settings(self):
-        _, admin = self.store.admin()
-        return validate_rewards(admin.get('empiredrop_rewards_draft',
-                                          admin.get('empiredrop_rewards', {})))
-
-    def _rewards(self):
-        return rewards_public(self._published_reward_settings())
-
-    def _next_check_at(self):
-        """UTC epoch seconds of the next scheduled provider check, if known.
-
-        The worker uses a monotonic clock, so translate its remaining delay
-        into wall time only for display. Never imply that a public page poll
-        performs an actual EmpireDrop provider request.
-        """
-        if not self.thread or not self.thread.is_alive():
-            return 0
-        with self.lock:
-            if self.checking:
-                return 0
-            remaining = max(0, self.next_allowed - time.monotonic())
-        return int(time.time() + remaining + 0.999)
-
-    def public_history(self):
-        """Four independent, sanitized, previously verified race snapshots."""
-        archive = self.store.live('empiredrop_history') or []
-        result = []
-        for item in archive[:4] if isinstance(archive,list) else []:
-            if not isinstance(item,dict): continue
-            meta = item.get('race_meta') or {}
-            frozen = item.get('rewards') or {}
-            try: rewards = rewards_public(frozen)
-            except ValueError: rewards = rewards_public({})
-            rows = item.get('rows') or []
-            visible = [dict(rank=x['rank'],username=mask_public_username(x['username']),wager=x['wager'])
-                       for x in rows[:EMPIRE_PLACES] if isinstance(x,dict) and all(k in x for k in ('rank','username','wager'))]
-            result.append({'name':str(meta.get('name') or meta.get('slug') or 'Previous race')[:90],
-                           'slug':str(meta.get('slug') or '')[:100],
-                           'start_time':meta.get('start_time') or 0,
-                           'end_time':meta.get('end_time') or 0,
-                           'updated_at':item.get('updated_at') or 0,
-                           'rows':list(payout_for_rows(visible,rewards)),
-                           'prizes':{'enabled':rewards['enabled'],'total':rewards['total']}})
-        return result
-
     def public(self, unused_shuffle_site=None):
-        """Allowlisted public projection: independent prizes and name masking."""
         site = self._schedule()
         saved = self._visible(site)
-        rows = saved.get('rows', [])[:EMPIRE_PLACES]
+        rows_limit = min(100, max(1, int(saved.get('provider_rows_limit') or 10)))
+        rows = saved.get('rows', [])[:rows_limit]
         error = saved.get('error', '')
-        label = ('Updates delayed · last verified results' if error and rows else
-                 'Race ended · last verified standings (not a payout confirmation)' if rows and meta_is_closed(saved) else
-                 'Source unavailable · ' + error if error else
-                 'Updated · EmpireDrop race' if saved.get('updated_at') else
-                 'Awaiting EmpireDrop race standings')
-        race_settings = self._race_settings()
-        source = race_settings['source_mode']
-        meta = saved.get('race_meta') or {}
-        # The selected slug remains authoritative for standings. The independent
-        # website schedule controls only the public countdown and presentation,
-        # so admins can use the same Eastern calendar workflow as Shuffle. The
-        # provider window remains available for comparison and one-click sync.
-        display_schedule = {k:site[k] for k in ('start_time','end_time','start_et','end_et','mode')}
-        if source == 'races' and race_settings['race_window_policy'] == 'provider':
-            valid = bool(meta.get('start_time') and meta.get('end_time'))
-            display_schedule.update(
-                mode='provider',
-                display_mode='local',
-                provider_start_time=meta['start_time'] if valid else 0,
-                provider_end_time=meta['end_time'] if valid else 0,
-                provider_start_et=fmt_et(meta['start_time']) if valid else '',
-                provider_end_et=fmt_et(meta['end_time']) if valid else '',
-            )
-        rewards = self._rewards()
-        visible = [dict(rank=r['rank'], username=mask_public_username(r['username']), wager=r['wager'],
-                        movement=r.get('movement'), new_entry=bool(r.get('new_entry')),
-                        previous_rank=r.get('previous_rank'),
-                        movement_at=int(r.get('movement_at', 0) or 0),
-                        movement_expires_at=int(r.get('movement_expires_at', 0) or 0),
-                        movement_event_id=str(r.get('movement_event_id') or ''),
-                        movement_event=public_movement_event(r)) for r in rows]
-        visible = list(payout_for_rows(visible,rewards))
-        return {'rows':visible, 'prizes':rewards,
-                'label':label[:260], 'updated_at':saved.get('updated_at',0),
-                'currency':meta.get('currency',race_settings['race_currency']) if source!='legacy' else self._settings()['currency'],
-                'referral_url':REFERRAL_URL, 'race_meta':meta, 'source_mode':source,
-                'schedule':display_schedule, 'code':CODE,
-                # This is the actual provider cadence. V25 targets a 90-second minimum but
-                # never checks faster than EmpireDrop's advertised cache TTL.
-                'refresh_interval':self.interval, 'minimum_refresh_interval':self.minimum_interval,
-                'movement_window_seconds':RANK_MOVEMENT_SECONDS,
-                'next_check_at':self._next_check_at(),
-                'attempt_at':saved.get('attempt_at',0),
-                'standings_revision':saved.get('standings_revision') or _standings_revision(rows),
-                'standings_sequence':int(saved.get('standings_sequence', 0) or (1 if rows else 0)),
-                'movement_sequence':int(saved.get('movement_sequence', 0) or 0),
-                'movement_count':int(saved.get('movement_count', 0) or 0),
-                'standings_changed_at':int(saved.get('standings_changed_at', saved.get('updated_at', 0)) or 0),
-                'history':self.public_history()}
+        phase = 'upcoming' if time.time() < site['start_time'] else 'finished' if time.time() >= site['end_time'] else 'active'
+        if phase == 'upcoming':
+            rows = []
+        label = ('Race starts soon' if phase == 'upcoming' else
+                 'Race closed · last confirmed results' if saved.get('error_kind') == 'closed' and rows else
+                 'Updates delayed · last confirmed results' if error and rows else
+                 'Updates delayed · checking the provider' if error else
+                 'Completed race · last confirmed results' if phase == 'finished' and rows else
+                 'Updated' if saved.get('updated_at') else 'Awaiting verified EmpireDrop data')
+        _, admin = self.store.admin()
+        selected = self._settings(admin)['race_slug'] or saved.get('race_slug', '')
+        return {'rows': [{'rank': row['rank'], 'username': row['username'][:2]+'******', 'wager': row['wager'],
+                          'id': hashlib.sha256((str(admin['secret_key'])+scope_id(site)+
+                                row.get('provider_id', row['username'].casefold())).encode()).hexdigest()[:16],
+                          'source_rank': row.get('source_rank', row['rank'])} for row in rows],
+                'label': label, 'updated_at': saved.get('updated_at', 0), 'changed_at': saved.get('changed_at', 0),
+                'currency': 'USD', 'source_currency': saved.get('source_currency', ''),
+                'fx_note': saved.get('fx_note', 'USD · waiting for verified data'), 'referral_url': REFERRAL_URL,
+                'source_url': source_url(selected), 'rows_limit': rows_limit,
+                'provider_race': {k: saved.get(k) for k in ('race_slug', 'provider_name', 'provider_start_et',
+                    'provider_end_et', 'cache_duration', 'provider_rows_limit', 'source_mode', 'source_currency',
+                    'fx_date', 'fx_rate')},
+                'schedule': {k: site[k] for k in ('start_time', 'end_time', 'start_et', 'end_et', 'mode')},
+                'code': CODE, 'next_check': self.next_check, 'state': phase}
 
     def private_status(self, unused_shuffle_site=None):
         site, opts = self._schedule(), self._settings()
-        snapshot = self._visible(site)
+        saved = self._visible(site)
         state = self.public()
-        state.update(rows=list(payout_for_rows(
-                         [dict(rank=r['rank'], username=r['username'], user_id=r.get('user_id',''), wager=r['wager']) for r in snapshot.get('rows',[])[:EMPIRE_PLACES]],
-                         self._rewards())),
-                     attempt_at=snapshot.get('attempt_at',0), error=snapshot.get('error',''),
-                     error_kind=snapshot.get('error_kind',''), configuration=opts,
-                     schedule={**state['schedule'], 'start_input':site['start_input'], 'end_input':site['end_input']},
-                     configured={key:{'configured':bool(self.config.credentials.get(key)),
-                                      'source':self.config.sources.get(key,'missing'),
-                                      'masked':('••••'+self.config.credentials[key][-4:] if self.config.credentials.get(key) else '')}
-                                 for key in ('empiredrop_public_key','empiredrop_private_key')},
-                     # These were missing in the previous package, even
-                     # though the Jinja template required them. A missing
-                     # race_configuration caused admin page rendering errors.
-                     race_configuration=self._race_settings(),
-                     selection_warning=(
-                         'The saved race slug returned 404. The worker recovered '
-                         'the only running wager race; save its new slug or clear '
-                         'the saved slug for future automatic selection.'
-                         if (snapshot.get('race_meta') or {}).get('selection') == 'recovered'
-                         else ''),
-                     race_history=(self.store.live('empiredrop_history') or [])[:4],
-                     private_rewards={**rewards_public(self._draft_reward_settings()),
-                         'revision': self._draft_reward_settings()['revision'],
-                         'updated_at': self._draft_reward_settings()['updated_at'],
-                         'updated_by': self._draft_reward_settings()['updated_by'],
-                         'published': self._draft_reward_settings() == self._published_reward_settings(),
-                         'published_total': self._rewards()['total'],
-                         'published_enabled': self._rewards()['enabled']},
-                     refresh_interval=self.interval,
-                     running=bool(self.thread and self.thread.is_alive()),
-                     checking=self.checking, queued_at=self.queued_at,
-                     movement_diagnostics=self.movement_diagnostics())
+        keys = self._keys()
+        state.update(rows=[{'rank': r['rank'], 'source_rank': r.get('source_rank', r['rank']),
+                            'username': r['username'], 'wager': r['wager']} for r in saved.get('rows', [])],
+                     attempt_at=saved.get('attempt_at', 0), error=saved.get('error', ''),
+                     error_kind=saved.get('error_kind', ''), http_status=saved.get('http_status'),
+                     next_action=NEXT_ACTIONS.get(saved.get('error_kind'), ''),
+                     configuration=opts, configuration_token=self.configuration_token(),
+                     observed_race=copy.deepcopy(self.observed_race or saved.get('observed_race') or {}),
+                     history=self.store.empire_history() if hasattr(self.store, 'empire_history') else [],
+                     next_period_policy=('This selected race stays published when it ends. Choose and verify the next race.'
+                         if site['mode'] == 'custom' else
+                         'Monthly dates advance automatically; a selected race must match each new period.' if opts['race_slug'] else
+                         'Discover the next running race matching the monthly template.'),
+                     schedule={**state['schedule'], 'start_input': site['start_input'], 'end_input': site['end_input'],
+                               'token': schedule_token(self.store.admin()[1])},
+                     configured={key: {'configured': bool(keys.get(key)),
+                                       'source': self.config.sources.get(key, 'missing'),
+                                       'masked': '••••'+keys[key][-4:] if keys.get(key) else ''}
+                                 for key in ('empiredrop_public_key', 'empiredrop_private_key')},
+                     running=bool(self.thread and self.thread.is_alive()), effective_interval=self.interval,
+                     checking=self.checking, queued_at=self.queued_at)
         return state
 
     def request_refresh(self):
         with self.lock:
-            # A race slug or source-mode change is new data, not a re-poll of
-            # the old cached ranking. Allow the worker to fetch the new scope
-            # immediately instead of waiting the old race's cache TTL.
-            scope_changed = self.saved.get('scope') != self._scope(self._schedule())
-            if not scope_changed and time.monotonic() - self.last_manual < 15:
+            if self.last_manual and time.monotonic()-self.last_manual < 15:
                 return False
-            if scope_changed:
-                self.next_allowed = 0.0
             self.last_manual, self.queued_at = time.monotonic(), int(time.time())
             self.wakeup.set()
             return True
 
+    def configuration_changed(self):
+        # New dates/selection need a new query, but keep an active provider retry window.
+        with self.lock:
+            self.resolved.clear()
+            self.not_before = self.retry_until if self.retry_until > time.time() else 0
+            self.next_check = self.not_before
+            self.queued_at = int(time.time())
+            self.wakeup.set()
+
     def _loop(self):
-        # Manual refreshes coalesce, and do NOT bypass the provider's cached
-        # minimum interval. This prevents repeated API calls with identical data.
         while not self.stop_event.is_set():
-            remaining = max(0.0, self.next_allowed - time.monotonic())
-            if remaining:
-                self.wakeup.wait(min(remaining, 5))
+            now = time.time()
+            self.not_before = max(self.not_before, self.retry_until)
+            if now < self.not_before:
+                self.next_check = int(self.not_before)
+                self.wakeup.wait(min(60, self.not_before-now))
                 self.wakeup.clear()
                 continue
             try:
                 self.check()
             except Exception:
-                LOG.exception('EmpireDrop local worker failure (no credential data logged).')
-            self.next_allowed = time.monotonic() + max(self.minimum_interval,self.interval)
-            # A manual wakeup will be processed when the cache interval elapses.
-            self.wakeup.wait(min(self.interval,5))
-            self.wakeup.clear()
+                # Keep worker alive without logging responses, keys, or arbitrary exception bodies.
+                LOG.error('EmpireDrop local worker error; a retry is scheduled.')
+                self.not_before = int(time.time())+90
+                self.next_check = self.not_before
+            if self.not_before <= time.time():
+                self.not_before = int(time.time())+1
 
     def start(self):
         with self.lock:
@@ -885,6 +781,8 @@ class EmpireDropBoard:
                 self.thread.start()
 
     def stop(self):
-        self.stop_event.set(); self.wakeup.set()
+        self.stop_event.set()
+        self.wakeup.set()
         if self.thread and self.thread.is_alive():
             self.thread.join(timeout=1)
+

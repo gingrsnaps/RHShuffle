@@ -1,269 +1,187 @@
-/* Uniform public provider switcher. The browser renders only the server's
- * sanitized /public-state projection; credentials never reach this file. */
+/* RedHunllef dual leaderboard: sanitized data only. Server is the source of truth. */
 (() => {
   'use strict';
-  const id = value => document.getElementById(value);
-  const shuffleTab = id('shuffleTab');
-  const empireTab = id('empireTab');
+  const id = name => document.getElementById(name);
+  const shuffleTab = id('shuffleTab'), empireTab = id('empireTab');
   if (!shuffleTab || !empireTab) return;
-
   const tabs = [shuffleTab, empireTab];
-  let latest = null;
-  let serverOffset = 0;
-  let standingsRenderVersion = '';
-  let countdownTimer = null;
-  let movementWindowSeconds = 45;
+  const description = id('raceDescription');
+  let shuffleDescription = description?.textContent || '';
+  let clockOffsetMs = 0, schedule = null;
   const isEmpire = () => empireTab.getAttribute('aria-selected') === 'true';
-  const date = unix => unix
-    ? new Intl.DateTimeFormat('en-US', {timeZone:'America/New_York', dateStyle:'medium', timeStyle:'short'}).format(new Date(unix*1000)) + ' ET'
-    : 'Schedule pending';
+  const eastern = unix => unix ? new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York', month: 'short', day: 'numeric', year: 'numeric',
+    hour: 'numeric', minute: '2-digit', timeZoneName: 'short'
+  }).format(new Date(unix * 1000)) : 'No confirmed update';
+  const setText = (name, value) => { const element = id(name); if (element && element.textContent !== String(value)) element.textContent = String(value); };
+  const parts = left => `${Math.floor(left/86400)}d ${String(Math.floor(left/3600)%24).padStart(2,'0')}h ${String(Math.floor(left/60)%60).padStart(2,'0')}m ${String(left%60).padStart(2,'0')}s`;
 
-  function selectedProvider() {
-    return isEmpire() ? 'empiredrop' : 'shuffle';
+  function renderCountdown() {
+    if (!schedule || !Number.isFinite(Number(schedule.start_time)) || !Number.isFinite(Number(schedule.end_time))) {
+      setText('empireCountdown', 'Race dates unavailable'); setText('empireClockLabel','RACE SCHEDULE'); return;
+    }
+    const now = (Date.now()+clockOffsetMs)/1000;
+    const start = Number(schedule.start_time), end = Number(schedule.end_time);
+    const phase = !start || end <= start ? 'unconfigured' : now < start ? 'upcoming' : now >= end ? 'ended' : 'active';
+    const remaining = Math.max(0, Math.ceil((phase === 'upcoming' ? start : end)-now));
+    setText('empireCountdown',phase==='unconfigured'?'Set race dates':phase==='ended'?'Race complete':parts(remaining));
+    setText('empireClockLabel',phase==='upcoming'?'STARTS IN':phase==='active'?'RACE ENDS IN':'RACE SCHEDULE');
+    setText('empireRaceBadge',phase.charAt(0).toUpperCase()+phase.slice(1));
+    if (id('empireRaceBadge')) id('empireRaceBadge').className = 'badge state-'+phase;
+    setText('empireRaceWindow',start ? eastern(start)+' → '+eastern(end) : 'Set dates in EmpireDrop administration');
   }
-
-  function writeProviderUrl(provider) {
-    try {
-      const url = new URL(location.href);
-      if (provider === 'empiredrop') url.searchParams.set('provider', 'empiredrop');
+  function setHero() {
+    // These exact header words apply to BOTH tabs, even after /public-state updates.
+    setText('raceTitle', 'RedHunllef Wager Race');
+    if (description) description.textContent = isEmpire()
+      ? 'EmpireDrop · code Red · ' + (schedule?.mode === 'custom' ? 'custom race' : 'monthly race') + ' · USD wagers.' : shuffleDescription;
+    if (id('shuffleRaceClock')) id('shuffleRaceClock').hidden = isEmpire();
+    if (id('empireRaceClock')) id('empireRaceClock').hidden = !isEmpire();
+    const status = document.querySelector('#leaderboard > .section-title .source-status');
+    if (status) status.hidden = isEmpire();
+    renderCountdown();
+  }
+  function select(tab, focus=false, updateURL=true) {
+    for (const item of tabs) {
+      const active = item === tab;
+      item.setAttribute('aria-selected',String(active)); item.tabIndex = active ? 0 : -1;
+      item.classList.toggle('active',active);
+      const panel = id(item.getAttribute('aria-controls')); if (panel) panel.hidden = !active;
+    }
+    setHero(); if (focus) tab.focus();
+    if (updateURL) {
+      const url = new URL(window.location.href);
+      if (tab === empireTab) url.searchParams.set('provider', 'empiredrop');
       else url.searchParams.delete('provider');
-      history.replaceState({provider}, '', url);
-    } catch {}
-  }
-
-  function updateProviderChrome() {
-    const empire = isEmpire();
-    if (id('shuffleRaceClock')) id('shuffleRaceClock').hidden = empire;
-    if (id('empireRaceClock')) id('empireRaceClock').hidden = !empire;
-    const provider = selectedProvider();
-    document.documentElement.dataset.publicProvider = provider;
-    document.body.dataset.publicProvider = provider;
-    document.querySelectorAll('[data-provider-brand]').forEach(card => {
-      const selected = card.dataset.providerBrand === provider;
-      card.classList.toggle('is-selected', selected);
-      card.setAttribute('aria-current', selected ? 'true' : 'false');
-    });
-    const join = id('providerJoinLink');
-    if (join) {
-      join.href = empire ? 'https://empiredrop.com/c/red' : (id('sponsorLink')?.href || '#');
-      join.textContent = empire ? 'Join on EmpireDrop ↗' : 'Join on Shuffle ↗';
+      url.hash = 'leaderboard';
+      window.history.replaceState(window.history.state, '', url);
     }
   }
-
-  function select(tab, focus=false, updateUrl=true) {
-    for (const current of tabs) {
-      const active = current === tab;
-      current.setAttribute('aria-selected', String(active));
-      current.tabIndex = active ? 0 : -1;
-      current.classList.toggle('active', active);
-      const panel = id(current.getAttribute('aria-controls'));
-      if (panel) panel.hidden = !active;
-    }
-    updateProviderChrome();
-    updateCountdowns();
-    if (updateUrl) writeProviderUrl(selectedProvider());
-    if (focus) tab.focus();
-  }
-
-  tabs.forEach((tab, index) => {
-    tab.addEventListener('click', () => select(tab));
-    tab.addEventListener('keydown', event => {
+  tabs.forEach((tab,index) => {
+    tab.addEventListener('click',()=>select(tab));
+    tab.addEventListener('keydown',event=>{
       if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
       event.preventDefault();
-      const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length-1 :
-        (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
-      select(tabs[next], true);
+      const next = event.key === 'Home'?0:event.key === 'End'?1:(index+(event.key==='ArrowRight'?1:-1)+2)%2;
+      select(tabs[next],true);
     });
   });
-
-  function renderHistory(board) {
-    const history = id('empireHistoryList');
-    if (!history) return;
-    const snapshots = Array.isArray(board.history) ? board.history.slice(0, 4) : [];
-    history.replaceChildren();
-    if (!snapshots.length) {
-      history.append(Object.assign(document.createElement('p'), {
-        className:'small muted', textContent:'No completed race snapshots saved yet.'
-      }));
-      return;
-    }
-    for (const item of snapshots) {
-      const row = document.createElement('article');
-      row.className = 'empire-history-row';
-      const name = document.createElement('strong');
-      name.textContent = item.name || 'Previous race';
-      const info = document.createElement('small');
-      info.textContent = `${date(item.updated_at)} · ${item.rows?.length || 0} saved players`;
-      row.append(name, info);
-      history.append(row);
-    }
+  function makeNode(tag, className, content) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (content !== undefined) node.textContent = content;
+    return node;
   }
-
-  const serverNowMs = () => Date.now() + serverOffset * 1000;
-  function updateMovement(anchor, row) {
-    globalThis.RedRankMovement?.render(anchor, row, {
-      nowMs: serverNowMs(),
-      windowSeconds: movementWindowSeconds,
-      newAriaLabel: "New in the Top 10",
-    });
+  function makePosition(rank) {
+    const position = makeNode(rank <= 3 ? 'article' : 'tr', rank <= 3 ? 'podium-card place-' + rank : '');
+    position.dataset.empirePosition = String(rank);
+    if (rank <= 3) {
+      const heading = makeNode('div', 'podium-top');
+      heading.append(makeNode('span', 'placement', String(rank).padStart(2, '0')),
+        makeNode('span', 'eyebrow', rank === 1 ? 'LEADING THE RACE' : rank === 2 ? 'SECOND PLACE' : 'THIRD PLACE'));
+      const name = makeNode('strong', 'podium-name', 'Open position');
+      name.dataset.empireName = String(rank);
+      const values = makeNode('div', 'podium-values'), amount = makeNode('div');
+      const wager = makeNode('strong', '', '—');
+      wager.dataset.empireWager = String(rank);
+      amount.append(makeNode('small', '', 'EMPIREDROP WAGER · USD'), wager);
+      values.append(amount); position.append(heading, name, values);
+    } else {
+      const name = makeNode('td', '', 'Open position'), wager = makeNode('td', 'number', '—');
+      name.dataset.empireRowName = String(rank); wager.dataset.empireRowWager = String(rank);
+      position.append(makeNode('td', 'rank', String(rank).padStart(2, '0')), name, wager);
+    }
+    return position;
   }
-
+  function renderCapacity(board) {
+    const raw = Number(board.rows_limit || board.provider_race?.provider_rows_limit);
+    const capacity = Number.isSafeInteger(raw) && raw > 0 ? raw : 0;
+    // Respect the verified capacity, bounded like the backend. Missing capacity
+    // adds no guessed slots; Shuffle's separate 15-place board is unchanged.
+    const limit = Math.min(100, capacity || board.rows.length);
+    const podium = id('empirePodium'), body = id('empireRows');
+    for (const container of [podium, body]) {
+      if (!container) continue;
+      for (const item of container.querySelectorAll('[data-empire-position]')) {
+        if (Number(item.dataset.empirePosition) > limit) item.remove();
+      }
+    }
+    for (const rank of [2, 1, 3]) {
+      if (rank <= limit && podium && !podium.querySelector(`[data-empire-position="${rank}"]`)) {
+        podium.append(makePosition(rank));
+      }
+    }
+    // Keep the visual 2 / 1 / 3 order if capacity increases after an empty state.
+    if (podium) {
+      for (const rank of [2, 1, 3]) {
+        const position = podium.querySelector(`[data-empire-position="${rank}"]`);
+        if (position) podium.append(position);
+      }
+      podium.hidden = !limit;
+      podium.dataset.positions = String(Math.min(3, limit));
+    }
+    for (let rank = 4; rank <= limit; rank++) {
+      if (body && !body.querySelector(`[data-empire-position="${rank}"]`)) body.append(makePosition(rank));
+    }
+    const table = id('empireTableWrap');
+    if (table) {
+      table.hidden = limit < 4;
+      table.setAttribute('aria-label', `EmpireDrop positions 4 through ${limit}`);
+    }
+    setText('empireTab', capacity ? 'EmpireDrop · Top ' + limit : 'EmpireDrop');
+    setText('empirePositions', capacity ? (capacity > limit ? `Top ${limit} of ${capacity} positions` : `${capacity} leaderboard positions`) : 'Awaiting race capacity');
+    return limit;
+  }
+  function renderSource(board) {
+    const link = id('empireSourceLink');
+    if (!link) return;
+    let url;
+    try {
+      url = new URL(board.source_url);
+      if (url.origin !== 'https://empiredrop.com' || url.username || url.password ||
+          !/^\/c\/red\/[a-z0-9][a-z0-9-]{0,127}\/?$/.test(url.pathname)) url = null;
+    } catch { url = null; }
+    link.hidden = !url;
+    if (url) { url.search = ''; url.hash = ''; link.href = url.href; }
+    else link.removeAttribute('href');
+  }
   function render(board) {
     if (!board || !Array.isArray(board.rows)) return;
-    latest = board;
-    movementWindowSeconds = Number(board.movement_window_seconds || 45);
-    if (Number.isFinite(Number(board.clock_offset_ms))) serverOffset = Number(board.clock_offset_ms)/1000;
-    else if (Number.isFinite(Number(board.server_time))) serverOffset = Number(board.server_time) - Date.now()/1000;
-    const rows = board.rows.slice(0, 10);
-    const rewards = board.prizes || {};
-    const configured = rewards.enabled === true;
-    const providerLimit = Number(board.race_meta?.ranks_limit);
-    const displayLimit = Number.isInteger(providerLimit) && providerLimit > 0 ? Math.min(10, providerLimit) : 10;
-    const renderVersion = JSON.stringify([board.standings_revision || '', board.standings_sequence || 0, board.movement_sequence || 0, rewards, providerLimit, rows.length]);
-    const standingsChanged = renderVersion !== standingsRenderVersion;
-
-    if (standingsChanged) for (let position=1; position<=10; position++) {
-      const row = rows[position-1];
-      const unreported = !row && position > displayLimit;
-      const name = document.querySelector(position <= 3
-        ? `[data-empire-name="${position}"]`
-        : `[data-empire-row-name="${position}"]`);
-      const amount = document.querySelector(position <= 3
-        ? `[data-empire-wager="${position}"]`
-        : `[data-empire-row-wager="${position}"]`);
-      const place = id('empireBoard')?.querySelector(`[data-empire-place="${position}"]`);
-      const prize = document.querySelector(position <= 3
-        ? `[data-empire-prize="${position}"]`
-        : `[data-empire-row-prize="${position}"]`);
-      if (name) name.textContent = row?.username || (unreported ? 'Unavailable' : 'Open position');
-      if (amount) amount.textContent = row?.wager || '—';
-      if (place) {
-        const number = place.querySelector('[data-place-number]');
-        if (number) number.textContent = String(row?.rank ?? position).padStart(2, '0');
-        else if (!place.querySelector('[data-rank-movement]')) place.textContent = String(row?.rank ?? position).padStart(2, '0');
-        updateMovement(place, row);
-      }
-      if (prize) {
-        const serverPrize = row?.prize;
-        const prizeRank = String(row?.rank ?? position);
-        const announced = Boolean(serverPrize && serverPrize !== '—') || configured;
-        prize.textContent = serverPrize && serverPrize !== '—'
-          ? serverPrize
-          : configured ? (rewards.formatted?.[prizeRank] || '—') : 'To be announced';
-        prize.classList.toggle('is-unannounced', !announced);
-      }
+    if (Number.isFinite(Number(board.server_time))) clockOffsetMs = Number(board.server_time)*1000-Date.now();
+    if (board.shuffle_site?.race_description) shuffleDescription = String(board.shuffle_site.race_description);
+    schedule = board.schedule || schedule;
+    const limit = renderCapacity(board);
+    const rows = new Map(board.rows.map(row=>[Number(row.rank),row]));
+    for(let rank=1;rank<=limit;rank++){
+      const record=rows.get(rank);
+      const name=document.querySelector(rank<=3?`[data-empire-name="${rank}"]`:`[data-empire-row-name="${rank}"]`);
+      const wager=document.querySelector(rank<=3?`[data-empire-wager="${rank}"]`:`[data-empire-row-wager="${rank}"]`);
+      if(name)name.textContent=record?.username||'Open position';
+      if(wager)wager.textContent=record?.wager||'—';
+      const badge=rank<=3?name?.closest('.podium-card')?.querySelector('.placement'):name?.closest('tr')?.querySelector('.rank');
+      if(badge)badge.textContent=String(record?.source_rank||rank).padStart(2,'0');
     }
-
-    if (standingsChanged) {
-      standingsRenderVersion = renderVersion;
-      if (id('empirePoolTotal')) {
-        id('empirePoolTotal').textContent = configured ? rewards.total : 'To be announced';
-        id('empirePoolTotal').classList.toggle('is-unannounced', !configured);
-      }
-      const coverage = id('empireRankingCoverage');
-      if (coverage) {
-        coverage.textContent = providerLimit > 0 && providerLimit < 10
-          ? `EmpireDrop currently exposes ${providerLimit} official positions for this race.`
-          : rows.length < 10 ? 'Open positions will appear when activity is reported.' : '';
-        coverage.hidden = !coverage.textContent;
-      }
-      const message = id('empireMessage');
-      if (message) {
-        message.textContent = rows.length ? '' : (board.updated_at ? 'Showing the most recent standings.' : 'Standings are temporarily unavailable.');
-        message.hidden = rows.length > 0;
-      }
-      renderHistory(board);
-    }
-    if (board.schedule && id('empireRaceWindow')) {
-      id('empireRaceWindow').textContent = `${board.schedule.start_et || ''} → ${board.schedule.end_et || ''}`;
-    }
-    updateProviderChrome();
-    updateCountdowns();
+    setText('empireMessage',board.label||'Awaiting EmpireDrop');
+    setText('empireChecked',board.updated_at?'Last verified: '+eastern(board.updated_at):'No verified updates yet');
+    setText('empireNext',board.next_check?'Next check: '+eastern(board.next_check):'Next check pending');
+    setText('empireRaceMode',schedule?.mode==='monthly'?'Monthly · 28th at 6 PM ET':'Custom dates · Eastern Time');
+    setText('empireDescription', 'The ' + (schedule?.mode === 'monthly' ? 'monthly' : 'custom') + ' EmpireDrop race for players using code Red. All wager totals are displayed in USD.');
+    setText('empireFxNote',board.fx_note||'Awaiting verified USD totals');
+    const cache = Number(board.provider_race?.cache_duration);
+    if (id('empireProviderCache')) id('empireProviderCache').hidden = !Number.isFinite(cache) || cache <= 0;
+    if (cache > 0) setText('empireProviderCache', `Provider cache: ${cache} seconds`);
+    renderSource(board);
+    setHero();
   }
-
-  function compactDuration(totalSeconds) {
-    let seconds = Math.max(0, Math.ceil(Number(totalSeconds) || 0));
-    const minutes = Math.floor(seconds / 60);
-    seconds %= 60;
-    return minutes ? `${minutes}m ${String(seconds).padStart(2,'0')}s` : `${seconds}s`;
-  }
-
-  function updateRefreshStatus(now) {
-    const node = id('empireRefreshStatus');
-    if (!node || !latest) return;
-    const updated = Number(latest.updated_at || 0);
-    const next = Number(latest.next_check_at || 0);
-    const interval = Number(latest.refresh_interval || latest.minimum_refresh_interval || 90);
-    const ttl = Number(latest.race_meta?.cache_duration || 0);
-    const pieces = [];
-    if (updated) pieces.push(`${String(latest.label || '').startsWith('Updates delayed') ? 'Last confirmed' : 'Updated'} ${compactDuration(now-updated)} ago`);
-    else pieces.push('Waiting for first verified update');
-    if (next > now) pieces.push(`Next provider check in ${compactDuration(next-now)}`);
-    else pieces.push(`Provider cadence ${compactDuration(interval)}`);
-    if (ttl > Number(latest.minimum_refresh_interval || 90)) pieces.push(`Provider cache ${compactDuration(ttl)}`);
-    node.textContent = pieces.join(' · ');
-  }
-
-  function countdownState(start, end, now) {
-    if (!Number.isFinite(start) || !Number.isFinite(end) || !start || !end || end <= start)
-      return {state:'unconfigured', label:'RACE SCHEDULE', text:'Set the race dates'};
-    if (now >= end) return {state:'ended', label:'RACE SCHEDULE', text:'Race complete'};
-    const upcoming = now < start;
-    let seconds = Math.max(0, Math.ceil((upcoming ? start : end) - now));
-    const days = Math.floor(seconds/86400); seconds %= 86400;
-    const hours = Math.floor(seconds/3600); seconds %= 3600;
-    const minutes = Math.floor(seconds/60); seconds %= 60;
-    return {
-      state: upcoming ? 'upcoming' : 'active',
-      label: upcoming ? 'STARTS IN' : 'RACE ENDS IN',
-      text:`${days}d ${String(hours).padStart(2,'0')}h ${String(minutes).padStart(2,'0')}m ${String(seconds).padStart(2,'0')}s`
-    };
-  }
-
-  function updateCountdowns() {
-    if (!latest || !id('empireCountdown')) return;
-    const now = serverNowMs()/1000;
-    const schedule = latest.schedule || {};
-    updateRefreshStatus(now);
-    const value = countdownState(Number(schedule.start_time), Number(schedule.end_time), now);
-    id('empireCountdown').textContent = value.text;
-    if (id('empireClockLabel')) id('empireClockLabel').textContent = value.label;
-    if (id('empireRaceBadge')) {
-      id('empireRaceBadge').textContent = value.state.charAt(0).toUpperCase()+value.state.slice(1);
-      id('empireRaceBadge').className = 'badge state-'+value.state;
-    }
-  }
-
-  document.addEventListener('empiredrop:update', event => render(event.detail));
-  function startCountdownTimer() {
-    clearTimeout(countdownTimer);
-    if (document.hidden) return;
-    const tick = () => {
-      if (document.hidden) return;
-      updateCountdowns();
-      globalThis.RedRankMovement?.expireAll(id('empireBoard'), serverNowMs());
-      const phase = ((serverNowMs()%1000)+1000)%1000;
-      countdownTimer = setTimeout(tick, Math.max(100, 1025-phase));
-    };
-    tick();
-  }
-  document.addEventListener('visibilitychange', startCountdownTimer);
-  globalThis.addEventListener?.('focus', startCountdownTimer);
-  globalThis.addEventListener?.('pageshow', startCountdownTimer);
-  globalThis.addEventListener?.('pagehide', () => clearTimeout(countdownTimer), {once:true});
-  startCountdownTimer();
-
+  document.addEventListener('empiredrop:update',event=>render(event.detail));
   try {
-    const bootstrap = JSON.parse(document.body.dataset.bootstrap || '{}');
-    render({...bootstrap.empiredrop, server_time:bootstrap.server_time});
-  } catch {}
-
-  let requested = '';
-  try { requested = new URL(location.href).searchParams.get('provider') || ''; } catch {}
-  select(requested === 'empiredrop' ? empireTab : shuffleTab, false, false);
-  globalThis.addEventListener?.('popstate', () => {
-    let provider = '';
-    try { provider = new URL(location.href).searchParams.get('provider') || ''; } catch {}
-    select(provider === 'empiredrop' ? empireTab : shuffleTab, false, false);
-  });
+    const boot=JSON.parse(document.body.dataset.bootstrap||'{}');
+    const data={...boot.empiredrop,shuffle_site:boot.site,server_time:boot.server_time};
+    render(data);
+  } catch { /* Server-rendered error state stays visible if bootstrap fails. */ }
+  window.setInterval(()=>{if(!document.hidden) renderCountdown();},1000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)renderCountdown();});
+  const initialTab = () => new URL(window.location.href).searchParams.get('provider') === 'empiredrop' ? empireTab : shuffleTab;
+  select(initialTab(), false, false);
+  window.addEventListener('popstate', () => select(initialTab(), false, false));
 })();

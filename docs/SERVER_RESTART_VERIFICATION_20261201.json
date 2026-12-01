@@ -1,0 +1,275 @@
+{
+  "command": [
+    "python",
+    "wager_backend.py"
+  ],
+  "server": "Waitress production entrypoint",
+  "provider_mode": "synthetic fixture; outbound requests and sockets blocked",
+  "started_utc": "2026-12-01T10:02:37.147678+00:00",
+  "ok": true,
+  "checks": [
+    {
+      "check": "first-start actual production entrypoint serves health",
+      "passed": true
+    },
+    {
+      "check": "GET / returns 200",
+      "passed": true
+    },
+    {
+      "check": "Both provider panels render",
+      "passed": true
+    },
+    {
+      "check": "Brand and race title use exact requested heading",
+      "passed": true
+    },
+    {
+      "check": "Boss navigation stays removed",
+      "passed": true
+    },
+    {
+      "check": "Real server identifies app",
+      "passed": true
+    },
+    {
+      "check": "GET /readyz returns 200",
+      "passed": true
+    },
+    {
+      "check": "Readiness succeeds",
+      "passed": true
+    },
+    {
+      "check": "Retired route /boss returns 404",
+      "passed": true
+    },
+    {
+      "check": "Retired route /api/boss returns 404",
+      "passed": true
+    },
+    {
+      "check": "Retired route /admin/boss returns 404",
+      "passed": true
+    },
+    {
+      "check": "Retired route /admin/boss/status returns 404",
+      "passed": true
+    },
+    {
+      "check": "Retired route /play returns 404",
+      "passed": true
+    },
+    {
+      "check": "Retired route /gaming returns 404",
+      "passed": true
+    },
+    {
+      "check": "Unsigned admin status denied",
+      "passed": true
+    },
+    {
+      "check": "Real workers populate both public provider feeds",
+      "passed": true
+    },
+    {
+      "check": "Shuffle remains USD with 90-second site refresh",
+      "passed": true
+    },
+    {
+      "check": "EmpireDrop is native USD, eight rows and ten places",
+      "passed": true
+    },
+    {
+      "check": "EmpireDrop inclusive end normalized to exact cutoff",
+      "passed": true
+    },
+    {
+      "check": "GET /admin/login returns 200",
+      "passed": true
+    },
+    {
+      "check": "Real password login succeeds",
+      "passed": true
+    },
+    {
+      "check": "GET /admin?tab=empiredrop returns 200",
+      "passed": true
+    },
+    {
+      "check": "GET /admin?tab=overview returns 200",
+      "passed": true
+    },
+    {
+      "check": "GET /admin?tab=shuffle returns 200",
+      "passed": true
+    },
+    {
+      "check": "GET /admin?tab=empiredrop returns 200",
+      "passed": true
+    },
+    {
+      "check": "GET /admin?tab=race returns 200",
+      "passed": true
+    },
+    {
+      "check": "GET /admin?tab=players returns 200",
+      "passed": true
+    },
+    {
+      "check": "GET /admin?tab=settings returns 200",
+      "passed": true
+    },
+    {
+      "check": "GET /admin/empiredrop/status returns 200",
+      "passed": true
+    },
+    {
+      "check": "Admin reports running provider and 300-second cache",
+      "passed": true
+    },
+    {
+      "check": "Actual server validates source and schedule draft",
+      "passed": true
+    },
+    {
+      "check": "Preview retains eight real fixture rows",
+      "passed": true
+    },
+    {
+      "check": "GET /admin/empiredrop/status returns 200",
+      "passed": true
+    },
+    {
+      "check": "Preview does not change published selection",
+      "passed": true
+    },
+    {
+      "check": "Actual server atomically publishes reviewed selection",
+      "passed": true
+    },
+    {
+      "check": "GET /public-state returns 200",
+      "passed": true
+    },
+    {
+      "check": "Published source visible immediately",
+      "passed": true
+    },
+    {
+      "check": "Shuffle standings unaffected by EmpireDrop publish",
+      "passed": true
+    },
+    {
+      "check": "GET /admin/health-report returns 200",
+      "passed": true
+    },
+    {
+      "check": "No server errors during first-start checks",
+      "passed": true
+    },
+    {
+      "check": "All state remains under isolated key",
+      "passed": true
+    },
+    {
+      "check": "first-start graceful SIGTERM exit",
+      "passed": true
+    },
+    {
+      "check": "restart actual production entrypoint serves health",
+      "passed": true
+    },
+    {
+      "check": "GET /readyz returns 200",
+      "passed": true
+    },
+    {
+      "check": "Restart readiness succeeds",
+      "passed": true
+    },
+    {
+      "check": "Real workers populate both public provider feeds",
+      "passed": true
+    },
+    {
+      "check": "Published selection survives process restart",
+      "passed": true
+    },
+    {
+      "check": "Custom provider dates survive restart",
+      "passed": true
+    },
+    {
+      "check": "GET /admin/login returns 200",
+      "passed": true
+    },
+    {
+      "check": "Real password login succeeds",
+      "passed": true
+    },
+    {
+      "check": "GET /admin?tab=empiredrop returns 200",
+      "passed": true
+    },
+    {
+      "check": "GET /admin/empiredrop/status returns 200",
+      "passed": true
+    },
+    {
+      "check": "Admin selection is durable",
+      "passed": true
+    },
+    {
+      "check": "Custom mode remains custom after restart",
+      "passed": true
+    },
+    {
+      "check": "GET /admin/health-report returns 200",
+      "passed": true
+    },
+    {
+      "check": "No server errors after restart",
+      "passed": true
+    },
+    {
+      "check": "Saved password hash unchanged across restart",
+      "passed": true
+    },
+    {
+      "check": "Saved calendar unchanged across restart",
+      "passed": true
+    },
+    {
+      "check": "restart graceful SIGTERM exit",
+      "passed": true
+    },
+    {
+      "check": "No outbound HTTP or socket attempted",
+      "passed": true
+    },
+    {
+      "check": "Project private and data files unchanged",
+      "passed": true
+    }
+  ],
+  "check_count": 61,
+  "fixture_calls": {
+    "shuffle": 6,
+    "kick": 2,
+    "empiredrop": 3
+  },
+  "outgoing_network_attempts": 0,
+  "restarts": 1,
+  "process_launches": 2,
+  "saved_calendar": {
+    "mode": "custom",
+    "start_time": 1796068800,
+    "end_time": 1798675200
+  },
+  "provider_rows": {
+    "shuffle": 2,
+    "empiredrop": 8
+  },
+  "limitation": "Provider responses were synthetic. Browser interactions and real upstream transport were not tested here."
+}

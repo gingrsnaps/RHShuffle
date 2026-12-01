@@ -1,0 +1,88 @@
+{
+  "report": "EmpireDrop read-only race and schedule verification",
+  "observed_at_utc": "2026-12-01T09:28:05.327975+00:00",
+  "public_race_url": "https://empiredrop.com/c/red/2000-code-red-leaderboard-7582tql1zt",
+  "provider_api_url": "https://api.empiredrop.com/api/v1/affiliate-partner/races/2000-code-red-leaderboard-7582tql1zt",
+  "developer_reference": "https://developers.empiredrop.com/",
+  "live_response": {
+    "request": "race_detail",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 2359,
+    "top_level_fields": [
+      "race",
+      "is_locked",
+      "ranking",
+      "prizes",
+      "winners",
+      "fairness"
+    ],
+    "race": {
+      "slug": "2000-code-red-leaderboard-7582tql1zt",
+      "name": "$2000 code red leaderboard",
+      "type": "WAGER",
+      "engine": "RANKING",
+      "start_date": "2026-11-30T20:00:00.000000Z",
+      "end_date": "2026-12-30T23:59:59.000000Z",
+      "currency": "USD",
+      "cache_duration": 300,
+      "ranks_limit": 10,
+      "is_active": true
+    },
+    "ranking_count": 8,
+    "ranking_units": [
+      "USD"
+    ],
+    "ranking_fields": [
+      "rank",
+      "total",
+      "total_value",
+      "unit",
+      "user",
+      "shared_data"
+    ],
+    "nonzero_totals": 8
+  },
+  "schedule": {
+    "start_eastern": "2026-11-30T15:00:00-05:00",
+    "provider_final_second_eastern": "2026-12-30T18:59:59-05:00",
+    "recommended_countdown_cutoff_eastern": "2026-12-30T19:00:00-05:00",
+    "start_timestamp": 1796068800,
+    "provider_end_timestamp": 1798675199,
+    "countdown_end_timestamp": 1798675200,
+    "duration_hours": 724.0
+  },
+  "release_review": {
+    "release": "2026.11.29-final-clean",
+    "source_archive_sha256": "15284dc9080e49263861e1358c6c2011eb58444d270a4902aae63a0ffb0468cc",
+    "comparison": {
+      "release_default_window_matches": false,
+      "verified_source_window_matches": true,
+      "default_start_eastern": "2026-11-28T18:00:00-05:00",
+      "default_end_eastern": "2026-12-28T18:00:00-05:00",
+      "start_difference_hours": 45.0,
+      "closing_boundary_difference_hours": 49.0
+    },
+    "method": "Executed the release\u2019s unchanged _epoch and _dates_match methods against observed provider metadata; no workers or application writes."
+  },
+  "recommended_admin_values": {
+    "race_slug": "2000-code-red-leaderboard-7582tql1zt",
+    "mode": "custom",
+    "start_et": "2026-11-30T15:00",
+    "end_et": "2026-12-30T19:00",
+    "ranking_currency": "USD",
+    "leaderboard_limit": 10
+  },
+  "cadence": {
+    "website_poll_seconds": 90,
+    "countdown_tick_seconds": 1,
+    "rank_arrow_seconds": 45,
+    "provider_cache_seconds": 300
+  },
+  "limitations": [
+    "The observed ranking count is a point-in-time result and can change.",
+    "The comparison uses the last delivered release default, not a read of the currently deployed admin settings.",
+    "The live application and hosting environment were not changed or tested."
+  ],
+  "changes_made": "None to application code, saved schedules, credentials, or deployed state."
+}

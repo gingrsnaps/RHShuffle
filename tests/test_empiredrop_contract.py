@@ -1,236 +1,226 @@
-"""No Flask, no live provider access: reproducible EmpireDrop isolation tests."""
+"""Behavioral checks for the supported EmpireDrop partner response contract."""
 import copy
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal
-from pathlib import Path
-import tempfile
-import unittest
-import os
 import json
+import unittest
 from unittest.mock import patch
-import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from empiredrop import (CODE, EmpireDropBoard, current_week, parse_rows, schedule,
-                        scope_id, validate_settings)
+import requests
+
+from empiredrop import API_ROOT, DEFAULTS, EmpireDropBoard, schedule, schedule_token, validate_settings
 from integrations import ProviderError
-from race_support import EASTERN
+from test_empiredrop_regressions import NOW, RevisionStore, FixtureConfig, HTTPResponse, iso
 
 
-class MockResponse:
-    def __init__(self, payload, status=200):
-        self.payload, self.status_code = payload, status
-    def __enter__(self): return self
-    def __exit__(self, *_): return False
-    def iter_content(self, size):
-        import json
-        yield json.dumps(self.payload).encode('utf-8')
+class PartnerContractTests(unittest.TestCase):
+    def setUp(self):
+        clock = patch('empiredrop.time.time', return_value=NOW)
+        clock.start()
+        self.addCleanup(clock.stop)
+        self.store, self.config = RevisionStore(), FixtureConfig()
+        self.config.empiredrop['race_slug'] = 'monthly-wagers'
+        self.board = EmpireDropBoard(self.config, self.store)
+        self.site = schedule(self.store.value)
+        self.race = dict(slug='monthly-wagers', name='Monthly wagers', type='WAGER', engine='RANKING',
+                         currency='USD', start_date=iso(self.site['start_time']),
+                         end_date=iso(self.site['end_time']-1), is_active=True,
+                         cache_duration=90, ranks_limit=15)
+        self.entry = dict(rank=1, total=12345, unit='USD',
+                          user={'hash_id': 'synthetic-player', 'name': 'Al******'})
 
+    def payload(self, entries=None, **race_changes):
+        return dict(race={**self.race, **race_changes},
+                    ranking=[self.entry] if entries is None else entries)
 
-class FakeStore:
-    def __init__(self):
-        self.doc = {'site_settings':{'start_time':1,'end_time':2,'campaign_code_filter':'ShuffleCampaign'},
-                    'empiredrop_races':{'source_mode':'legacy'}}
-        self.live_values = {'shuffle':{'key':'unchanged','rows':[{'username':'ShuffleExample'}]}}
-    def admin(self): return 1, copy.deepcopy(self.doc)
-    def live(self, service): return copy.deepcopy(self.live_values.get(service))
-    def publish(self, service, value): self.live_values[service] = copy.deepcopy(value)
+    def test_deposit_and_raffle_are_not_wagers(self):
+        for change in ({'type': 'DEPOSIT'}, {'engine': 'RAFFLE'}):
+            with self.subTest(change=change), self.assertRaises(ProviderError) as error:
+                self.board._parse_detail(self.payload(**change), self.site)
+            self.assertEqual(error.exception.kind, 'race_type')
 
+    def test_invalid_amount_or_unit_rejects_entire_response(self):
+        for changes in ({'total': '123'}, {'total': -1}, {'total': True}, {'total': 1.5},
+                        {'total': 10**21}, {'unit': 'TICKETS'}, {'unit': 'EUR'},
+                        {'rank': 0}, {'rank': True}):
+            with self.subTest(changes=changes), self.assertRaises(ProviderError):
+                self.board._parse_detail(self.payload([{**self.entry, **changes}]), self.site)
 
-class FakeConfig:
-    def __init__(self):
-        self.empiredrop = {**validate_settings({}), 'api_url':'https://api.empiredrop.com/v1/example',
-                           'verified_contract':True}
-        self.credentials = {'empiredrop_public_key':'pk_test-example','empiredrop_private_key':'sk_test-example'}
-        self.sources = {'empiredrop_public_key':'test', 'empiredrop_private_key':'test'}
+    def test_invalid_identity_rejects_entire_response(self):
+        for user in ({'hash_id': '', 'name': 'A'}, {'hash_id': 'a', 'name': ''},
+                     {'hash_id': 15, 'name': 'A'}, {'name': 'A'}, None):
+            with self.subTest(user=user), self.assertRaises(ProviderError):
+                self.board._parse_detail(self.payload([{**self.entry, 'user': user}]), self.site)
 
-
-class EmpireDropContractTests(unittest.TestCase):
-    def test_weekly_eastern_calendar_and_dst_boundaries(self):
-        for day, hours in [('2026-03-10T18:00',167), ('2026-11-03T18:00',169)]:
-            end = int(datetime.fromisoformat(day).replace(tzinfo=EASTERN).timestamp())
-            start, calculated_end = current_week(end-60)
-            self.assertEqual(calculated_end,end)
-            self.assertEqual((end-start)//3600,hours)
-        store = FakeStore()
-        value = schedule(store.doc, now=1793275200)
-        self.assertNotEqual(value['start_time'],store.doc['site_settings']['start_time'])
-        store.doc['empiredrop_race']={'mode':'custom','start_time':123456,'end_time':234567}
-        self.assertEqual(schedule(store.doc)['start_time'],123456)
-
-    def test_referral_red_filters_others_and_does_not_inherit_shuffles_weighting(self):
-        payload=[{'username':'Alice','totalWagered':'50.23','referralCode':'RED'},
-                 {'username':'Other','totalWagered':'1000000','referralCode':'other'}]
-        self.assertEqual(parse_rows(payload),[{'rank':1,'username':'Alice','wager':'€50.23'}])
+    def test_duplicate_identity_is_not_counted_twice(self):
         with self.assertRaises(ProviderError):
-            parse_rows([{'username':'Not scoped','totalWagered':100}])
+            self.board._parse_detail(self.payload([self.entry, self.entry]), self.site)
 
-    def test_aggregated_duplicates_do_not_double_count(self):
-        rows=[{'username':'Alice','userId':'123','totalWagered':100,'referralCode':'red'},
-              {'username':'Alice','userId':'123','totalWagered':100,'referralCode':'red'},
-              {'username':'Alice','userId':'123','totalWagered':200,'referralCode':'red'}]
-        self.assertEqual(parse_rows(rows,settings={'user_id_field':'userId'})[0]['wager'],'€200.00')
+    def test_tied_rank_keeps_each_player_in_its_own_slot(self):
+        second = {**self.entry, 'user': {'hash_id': 'player-two', 'name': 'Bo******'}}
+        with patch.object(self.board, '_request', return_value=self.payload([self.entry, second])):
+            rows, meta = self.board.fetch_details(self.site)
+        self.assertEqual([r['source_rank'] for r in rows], [1, 1])
+        self.assertEqual([r['rank'] for r in rows], [1, 2])
+        self.assertEqual([r['wager'] for r in rows], ['$123.45', '$123.45'])
 
-    def test_transaction_mode_requires_unique_ids(self):
-        sample=[{'username':'A','transaction':'a','totalWagered':100,'referralCode':'red'},
-                {'username':'A','transaction':'a','totalWagered':100,'referralCode':'red'},
-                {'username':'A','transaction':'b','totalWagered':80,'referralCode':'red'}]
-        self.assertEqual(parse_rows(sample,settings={'record_mode':'transactions','transaction_id_field':'transaction'})[0]['wager'],'€180.00')
-        with self.assertRaises(ValueError):validate_settings({'record_mode':'transactions'})
-        with self.assertRaises(ProviderError):parse_rows([{'username':'A','referralCode':'red','totalWagered':1}],settings={'record_mode':'transactions','transaction_id_field':'transaction'})
+    def test_unexpected_slug_is_rejected(self):
+        with patch.object(self.board, '_request', return_value=self.payload(slug='another-race')):
+            with self.assertRaises(ProviderError) as error:
+                self.board.fetch_details(self.site)
+        self.assertEqual(error.exception.kind, 'format')
 
-    def test_bad_amount_and_unknown_deposits_rejected(self):
-        for bad in ('NaN',-1,float('inf'), True):
-            with self.assertRaises(ProviderError):parse_rows([{'username':'A','referralCode':'red','totalWagered':bad}])
-        with self.assertRaises(ProviderError):parse_rows([{'username':'A','referralCode':'red','deposit':1000}])
+    def test_malformed_success_response_preserves_previous_results(self):
+        with patch.object(self.board, '_request', return_value=self.payload()):
+            self.board.check()
+        previous = copy.deepcopy(self.board.saved)
+        for bad in ({}, {'race': self.race, 'ranking': None}, {'race': None, 'ranking': []}):
+            with self.subTest(bad=bad), patch.object(self.board, '_request', return_value=bad):
+                self.board.check()
+            self.assertEqual(self.board.saved['rows'], previous['rows'])
+            self.assertEqual(self.board.saved['updated_at'], previous['updated_at'])
 
-    def test_cannot_use_non_empiredrop_hosts_or_redirect_headers(self):
-        for url in ('http://api.empiredrop.com/v1', 'https://api.empiredrop.com.evil.test/secret',
-                    'https://empiredrop.com:8080/v1', 'https://empiredrop.com/?api_key=abc'):
-            with self.assertRaises(ValueError): validate_settings({'api_url':url})
-        with self.assertRaises(ValueError): validate_settings({'public_header':'Authorization'})
+    def test_closed_race_keeps_last_confirmed_standings(self):
+        with patch.object(self.board, '_request', return_value=self.payload()):
+            self.board.check()
+        previous = copy.deepcopy(self.board.saved)
+        with patch.object(self.board, '_request', return_value=self.payload([], is_active=False)):
+            self.board.check()
+        self.assertEqual(self.board.saved['rows'], previous['rows'])
+        self.assertEqual(self.board.saved['updated_at'], previous['updated_at'])
+        self.assertEqual(self.board.saved['error_kind'], 'closed')
+        self.assertIn('Race closed', self.board.public()['label'])
 
-    def test_keys_never_leave_without_confirmed_contract(self):
-        c, db = FakeConfig(), FakeStore()
-        c.empiredrop['verified_contract']=False
-        board=EmpireDropBoard(c,db)
-        with patch('empiredrop.requests.get',side_effect=AssertionError('unexpected network request')):
-            with self.assertRaises(ProviderError): board.fetch(schedule(db.doc))
+    def test_unchanged_success_advances_confirmed_time_only(self):
+        with patch.object(self.board, '_request', return_value=self.payload()):
+            self.board.check()
+            with patch('empiredrop.time.time', return_value=NOW+90):
+                self.board.check()
+        self.assertEqual(self.board.saved['updated_at'], NOW+90)
+        self.assertEqual(self.board.saved['changed_at'], NOW)
+        self.assertEqual(self.board.saved['error'], '')
 
-    def test_connection_and_scoped_rows_with_no_secret_exposure(self):
-        c, db=FakeConfig(),FakeStore()
-        board=EmpireDropBoard(c,db)
-        start,end=current_week()
-        params=[]
-        def request(url,**kw):
-            self.assertTrue(url.startswith('https://api.empiredrop.com/'))
-            self.assertFalse(kw['allow_redirects'])
-            params.append(kw)
-            return MockResponse({'data':[{'username':'PublicName', 'referralCode':'red', 'totalWagered':123.45}]})
-        with patch('empiredrop.requests.get',side_effect=request):
-            board.check()
-        self.assertEqual(len(params),1)
-        self.assertEqual(db.live('shuffle'),{'key':'unchanged','rows':[{'username':'ShuffleExample'}]})
-        public=board.public()
-        self.assertEqual(public['rows'][0]['username'],'Pu******')
-        self.assertNotIn(c.credentials['empiredrop_private_key'],str(public))
-        private=board.private_status()
-        self.assertEqual(private['rows'][0]['username'],'PublicName')
-        self.assertNotIn(c.credentials['empiredrop_private_key'],str(private))
+    def test_valid_empty_active_ranking_is_not_an_outage(self):
+        with patch.object(self.board, '_request', return_value=self.payload([])):
+            self.board.check()
+        self.assertEqual(self.board.saved['rows'], [])
+        self.assertEqual(self.board.saved['updated_at'], NOW)
+        self.assertEqual(self.board.saved['error'], '')
 
-    def test_pagination_no_partial_board_and_safe_cursor(self):
-        c,db=FakeConfig(),FakeStore()
-        board=EmpireDropBoard(c,db)
-        def part(url,**kwargs): return MockResponse({'data':[{'username':'A','referralCode':'red','totalWagered':1}], 'nextCursor':'more'})
-        with patch('empiredrop.requests.get',side_effect=part):
-            with self.assertRaises(ProviderError):board.fetch(schedule(db.doc))
-        c.empiredrop['pagination_mode']='cursor'
-        pages=[]
-        def paged(url,**kwargs):
-            pages.append(kwargs['params'].get('cursor'))
-            if len(pages)==1:
-                return MockResponse({'data':[{'username':'A','referralCode':'red','totalWagered':10}], 'nextCursor':'next'})
-            return MockResponse({'data':[{'username':'B','referralCode':'red','totalWagered':20}]})
-        with patch('empiredrop.requests.get',side_effect=paged): rows=board.fetch(schedule(db.doc))
-        self.assertEqual(pages,[None,'next'])
-        self.assertEqual([x['username'] for x in rows],['B','A'])
+    def test_empty_eur_race_does_not_need_an_exchange_lookup(self):
+        with patch.object(self.board, '_usd_rate', side_effect=AssertionError('No amount to convert')):
+            rows, metadata = self.board._as_usd([], {'currency': 'EUR'})
+        self.assertEqual(rows, [])
+        self.assertEqual(metadata['currency'], 'USD')
 
-    def test_failure_preserves_last_good_results_and_never_edits_shuffle(self):
-        c,db=FakeConfig(),FakeStore()
-        board=EmpireDropBoard(c,db)
-        with patch.object(board,'fetch',return_value=[{'rank':1,'username':'Saved','wager':'€12.00'}]):board.check()
-        before=db.live('empiredrop')
-        with patch.object(board,'fetch',side_effect=ProviderError('rate limited',kind='rate_limit')):board.check()
-        self.assertEqual(db.live('empiredrop')['rows'],before['rows'])
-        self.assertIn('delayed',board.public()['label'])
-        self.assertEqual(db.live('shuffle')['rows'][0]['username'],'ShuffleExample')
+    def test_cache_interval_is_never_faster_than_90_seconds(self):
+        for cache, expected in ((0, 90), (60, 90), (300, 300), (7200, 7200)):
+            with self.subTest(cache=cache), patch.object(self.board, '_request',
+                                                       return_value=self.payload(cache_duration=cache)):
+                self.board.check()
+            self.assertEqual(self.board.interval, expected)
+            self.assertEqual(self.board.next_check, NOW+expected)
 
-    def test_provider_errors_have_distinct_safe_categories(self):
-        config, store = FakeConfig(), FakeStore()
-        board = EmpireDropBoard(config, store)
-        for status, kind in [(401,'access'),(403,'access'),(429,'rate_limit'),(302,'http'),(500,'http')]:
-            with self.subTest(status=status), patch('empiredrop.requests.get',return_value=MockResponse({},status)):
-                with self.assertRaises(ProviderError) as raised:board.fetch(schedule(store.doc))
-                self.assertEqual(raised.exception.kind,kind)
+    def test_future_race_does_not_call_provider(self):
+        self.store.value['empiredrop_race'] = {
+            'mode': 'custom', 'start_time': NOW+3600, 'end_time': NOW+86400}
+        with patch.object(self.board, '_request', side_effect=AssertionError('Race has not started')):
+            self.board.check()
+        self.assertEqual(self.board.public()['state'], 'upcoming')
+        self.assertEqual(self.board.public()['rows'], [])
 
-    def test_nested_response_paths_and_millisecond_requests(self):
-        c, db = FakeConfig(), FakeStore()
-        c.empiredrop.update(rows_path='payload.players', name_field='player.display',
-                           code_field='meta.code', wager_field='metrics.volume',
-                           user_id_field='player.id', timestamp_format='unix_ms',
-                           next_cursor_path='paging.next')
-        board = EmpireDropBoard(c,db)
-        calls=[]
-        def request(url, **kw):
-            calls.append(kw)
-            return MockResponse({'payload':{'players':[{'player':{'id':7,'display':'Nested'},
-                       'metrics':{'volume':'12.25'}, 'meta':{'code':'red'}}]},
-                       'paging':{'next':None}})
-        with patch('empiredrop.requests.get',side_effect=request):
-            result = board.fetch(schedule(db.doc))
-        self.assertEqual(result[0]['username'],'Nested')
-        self.assertEqual(result[0]['wager'],'€12.25')
-        self.assertIsInstance(calls[0]['params']['startTime'],int)
-        self.assertGreater(calls[0]['params']['startTime'],10**12)
+    def test_credentials_change_cannot_publish_an_inflight_old_response(self):
+        def reply(url):
+            self.config.credentials['empiredrop_private_key'] = 'another-test-key'
+            return self.payload()
+        with patch.object(self.board, '_request', side_effect=reply):
+            self.board.check()
+        self.assertFalse(self.store.writes)
+        self.assertFalse(self.board.checking)
 
-    def test_post_json_bearer_auth_with_iso_dates(self):
-        c, db = FakeConfig(), FakeStore()
-        c.empiredrop.update(auth_mode='bearer_private',http_method='POST',
-                           request_location='json',timestamp_format='iso8601_utc')
-        board=EmpireDropBoard(c,db)
-        called=[]
-        def post(url, **kw):
-            called.append(kw)
-            return MockResponse([{'username':'Poster','referralCode':'red','totalWagered':5}])
-        with patch('empiredrop.requests.post',side_effect=post):
-            result=board.fetch(schedule(db.doc))
-        self.assertEqual(result[0]['username'],'Poster')
-        self.assertTrue(called[0]['headers']['Authorization'].startswith('Bearer '))
-        self.assertTrue(called[0]['json']['startTime'].endswith('Z'))
-        self.assertNotIn('params',called[0])
+    def test_official_headers_are_not_configurable(self):
+        migrated = validate_settings({'public_header': 'Authorization', 'private_header': '',
+                                     'api_url': 'https://untrusted.invalid/old-adapter',
+                                     'currency': 'EUR', 'wager_divisor': 'NaN', 'wager_field': 'old.field'})
+        self.assertEqual(migrated, DEFAULTS)
+        self.assertEqual(migrated['api_url'], API_ROOT)
+        self.assertEqual(migrated['race_slug'], '')
 
-    def test_wrong_or_unverified_configuration_never_contacts_provider(self):
-        for bad in ({'auth_mode':'unknown'},{'http_method':'DELETE'},
-                    {'http_method':'GET','request_location':'json'},
-                    {'rows_path':'results.__class__[0]'},
-                    {'timestamp_format':'local'}):
-            with self.subTest(bad=bad), self.assertRaises(ValueError):
-                validate_settings(bad)
-        c, db = FakeConfig(), FakeStore()
-        c.empiredrop.update(verified_contract=False,auth_mode='bearer_private')
-        with patch('empiredrop.requests.post',side_effect=AssertionError('network')), \
-             patch('empiredrop.requests.get',side_effect=AssertionError('network')):
+    def test_saved_explicit_slug_survives_obsolete_option_cleanup(self):
+        result = validate_settings({'race_slug': 'monthly-wagers', 'start_param': 'obsolete.invalid',
+                                    'record_mode': 'transactions', 'verified_contract': False})
+        self.assertEqual(result, {**DEFAULTS, 'race_slug': 'monthly-wagers'})
+
+    def test_invalid_slug_and_unknown_settings_fail_cleanly(self):
+        for settings in ({'race_slug': '../x'}, {'race_slug': 'https://example.test'},
+                         {'secret_key': 'not-allowed'}, []):
+            with self.subTest(settings=settings), self.assertRaises(ValueError):
+                validate_settings(settings)
+
+    def test_monthly_edit_token_survives_natural_rollover(self):
+        before = schedule_token(self.store.value, NOW)
+        after = schedule_token(self.store.value, self.site['end_time']+1)
+        self.assertEqual(before, after)
+        self.store.value['empiredrop_race'] = {
+            'mode': 'custom', 'start_time': self.site['start_time'], 'end_time': self.site['end_time']}
+        self.assertNotEqual(before, schedule_token(self.store.value))
+
+    def test_requests_never_accept_another_host_or_deprecated_route(self):
+        for url in ('https://evil.invalid/races', API_ROOT+'/../old',
+                    'https://api.empiredrop.com/api/v1/race/affiliates/test', API_ROOT+'?secret=x'):
+            with self.subTest(url=url), patch('empiredrop.requests.get') as get:
+                with self.assertRaises(ProviderError):
+                    self.board._request(url)
+                get.assert_not_called()
+
+    def test_http_errors_and_redirects_have_safe_categories(self):
+        for code, kind in ((301, 'http'), (401, 'access'), (403, 'access'), (404, 'not_found'), (503, 'http')):
+            with self.subTest(code=code), patch('empiredrop.requests.get', return_value=HTTPResponse(status=code)):
+                with self.assertRaises(ProviderError) as error:
+                    self.board._request(API_ROOT)
+            self.assertEqual(error.exception.kind, kind)
+            self.assertEqual(error.exception.status, code)
+
+    def test_timeout_is_distinct_from_connection_failure(self):
+        with patch('empiredrop.requests.get', side_effect=requests.ReadTimeout('synthetic')):
+            with self.assertRaises(ProviderError) as error:
+                self.board._request(API_ROOT)
+        self.assertEqual(error.exception.kind, 'timeout')
+
+    def test_invalid_json_is_not_empty_ranking_success(self):
+        response = HTTPResponse()
+        response.iter_content = lambda size: iter([b'<html>unavailable</html>'])
+        with patch('empiredrop.requests.get', return_value=response):
+            with self.assertRaises(ProviderError) as error:
+                self.board._request(API_ROOT)
+        self.assertEqual(error.exception.kind, 'format')
+
+    def test_large_response_is_bounded(self):
+        response = HTTPResponse()
+        response.iter_content = lambda size: iter([b'x'*(4*1024*1024+1)])
+        with patch('empiredrop.requests.get', return_value=response):
             with self.assertRaises(ProviderError):
-                EmpireDropBoard(c,db).fetch(schedule(db.doc))
+                self.board._request(API_ROOT)
 
-    def test_private_settings_key_replace_is_atomic_and_persistent(self):
-        from config import Config
-        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {}, clear=True):
-            path = Path(folder)/'private'/'settings.json'
-            path.parent.mkdir()
-            path.write_text(json.dumps({'site_name':'Test','empiredrop_public_key':'pk_prod_initialinitialinitial111',
-                                        'empiredrop_private_key':'sk_prod_initialinitialinitial111'}))
-            c=Config(folder)
-            original=c.credentials['empiredrop_private_key']
-            self.assertFalse(c.replace_empiredrop_keys())
-            self.assertTrue(c.replace_empiredrop_keys(public='pk_prod_newpublickeyvalue9999999'))
-            saved=json.loads(path.read_text())
-            self.assertEqual(saved['empiredrop_private_key'], original)
-            self.assertEqual(c.credentials['empiredrop_public_key'], 'pk_prod_newpublickeyvalue9999999')
-            restarted=Config(folder)
-            self.assertEqual(restarted.credentials['empiredrop_public_key'],c.credentials['empiredrop_public_key'])
-            self.assertEqual(restarted.credentials['empiredrop_private_key'],original)
-            with self.assertRaises(ValueError):c.replace_empiredrop_keys(private='not-a-key')
-            self.assertEqual(json.loads(path.read_text()),saved)
+    def test_fx_response_is_cached_with_a_valid_reference_date(self):
+        payload = dict(base='EUR', quote='USD', rate=1.10, date='2026-11-27')
+        with patch('empiredrop.requests.get', return_value=HTTPResponse(payload)) as get:
+            first = self.board._usd_rate()
+            second = self.board._usd_rate()
+        self.assertEqual(first[0], Decimal('1.1'))
+        self.assertEqual(first, second)
+        self.assertEqual(get.call_count, 1)
+        self.assertNotIn('X-Private-Key', get.call_args.kwargs['headers'])
 
-    def test_env_credential_overrides_are_not_replaced_by_admin(self):
-        from config import Config
-        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {'EMPIREDROP_PRIVATE_KEY':'sk_prod_environmentenvironment12345'}, clear=True):
-            c=Config(folder)
-            with self.assertRaises(ValueError):
-                c.replace_empiredrop_keys(private='sk_prod_newprivatekeyvalue1234')
-            self.assertFalse((Path(folder)/'private'/'settings.json').exists())
+    def test_fx_rejects_wrong_pair_and_non_finite_rate(self):
+        for changes in ({'base': 'GBP'}, {'quote': 'EUR'}, {'rate': 'NaN'}, {'rate': 'Infinity'}, {'rate': 0}):
+            payload = dict(base='EUR', quote='USD', rate=1.10, date='2026-11-27')
+            payload.update(changes)
+            with self.subTest(changes=changes), patch('empiredrop.requests.get', return_value=HTTPResponse(payload)):
+                with self.assertRaises(ProviderError):
+                    self.board._usd_rate()
 
 
+if __name__ == '__main__':
+    unittest.main()
 
-if __name__ == '__main__':unittest.main()

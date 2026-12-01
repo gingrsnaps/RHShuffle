@@ -122,7 +122,6 @@
         ].forEach((content, index) => {
           const td = document.createElement("td");
           td.className = ["rank", "", "number", "number accent"][index];
-          td.dataset.label = ["Place", "Player", "Weighted wager", "Recorded prize"][index];
           td.textContent = content;
           tr.append(td);
         });
@@ -170,13 +169,13 @@
     } catch {
       text(
         "historyNetwork",
-        "Could not check for updates. Saved results remain visible; retrying in 60 seconds. Reload if you recently installed an update.",
+        "Could not check for updates. Saved results remain visible; retrying in 90 seconds. Reload if you recently installed an update.",
       );
       id("historyNetwork").hidden = false;
     } finally {
       clearTimeout(timeout);
       busy = false;
-      if (!document.hidden) timer = setTimeout(poll, 60000);
+      if (!document.hidden) timer = setTimeout(poll, 90000);
     }
   }
   document.addEventListener("visibilitychange", () => {

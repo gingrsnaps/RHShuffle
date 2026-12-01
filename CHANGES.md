@@ -1,46 +1,67 @@
-## V25
+# Changes — 2026.12.01-verified-race-publish
 
-- Added a dedicated conditional `/public-standings` feed for no-refresh leaderboard updates every 5 seconds without increasing provider API traffic.
-- Added independent standings and movement sequences so a genuine placement event cannot be skipped by ordinary render/revision optimizations.
-- Added explicit server movement events containing event ID, previous/current rank, direction, places moved, changed time, and exact 45-second expiration.
-- Shuffle and EmpireDrop now update open pages atomically in-place; rank swaps cannot temporarily duplicate a player.
-- Larger dedicated `NEW` / `↑N` / `↓N` placement badges and mobile rank space make movement visible instead of squeezed into the old rank column.
-- Changed names and wager/prize values receive a short non-repeating visual highlight; wager-only changes never create a placement arrow.
-- Background/focus/pageshow recovery immediately polls the saved standings and removes movement events that already expired.
-- Admin provider summaries expose standings sequence, movement sequence/count, and the last 20 process-local placement events for diagnostics.
-- Added live-chain regression coverage for open-page updates, shared movement rendering, masked-name identity safety, failure baselines, and 5-second local synchronization.
+## EmpireDrop data and dates
 
-## V24
+- Select the current Red race, `2000-code-red-leaderboard-7582tql1zt`, using the supported affiliate-partner detail API.
+- Set untouched default installations to its verified current window: November 30, 2026, 3 PM Eastern through the December 30, 2026, 7 PM Eastern exclusive cutoff. The API's last included second is December 30 at 6:59:59 PM Eastern.
+- Retain the monthly 28th-at-6-PM template for future matching provider races. Do not relabel this race's totals with the old November 28–December 28 calendar.
+- Migrate known obsolete defaults once, record the prior configuration, and create a recovery copy. Preserve deliberate administrator source/date choices and explicit deployment selections.
+- Keep current detail and discovery response schemas distinct. Read integer minor-unit totals and their actual units; native USD requires no FX request.
+- Use provider ranking capacity instead of a fixed fifteen-place EmpireDrop board. The verified current race has ten positions; the captured response had eight participants.
+- Keep the supported maximum capacity consistent across parsing, persistence, recovery, and presentation.
 
-- Shuffle provider checks now run on an anchored 90-second healthy cadence; Kick remains 60 seconds.
-- EmpireDrop uses a 90-second minimum and respects a longer provider `race.cache_duration`.
-- Placement ↑/↓ and NEW indicators now persist for 45 server-timed seconds.
-- Shuffle and EmpireDrop now share one placement-indicator renderer and exact server expiration timestamps.
-- Public provider-status lines show last-confirmed age and next provider check while browser state sync remains 15 seconds.
-- Added V24 cadence/movement regression coverage and preserved atomic last-known-good publication.
+## One verified publication
 
-## V21
+- Accept an official race link or slug in the same draft as its calendar.
+- Validate the submitted draft, including fields that have not yet been saved.
+- Show website/provider dates together when they differ. Adopting provider dates changes the draft and requires validation before publication.
+- Atomically publish the reviewed source, dates, and initial confirmed USD snapshot. A failed or conflicting request leaves the saved race intact.
+- Scope each five-minute validation ticket to its administrator, source credentials, and published configuration. Reject expired, replayed, stale, or conflicting publication attempts.
+- Reuse the provider response during its advertised cache period when repeating the same inspection. Publishing a verified ticket does not fetch the same data again.
+- Retire old separate source/date write routes with a clear stale-editor response instead of allowing an unverified partial change.
 
-- Updated Shuffle window to Nov 17–24, 2026 at 6 PM Eastern.
-- Updated EmpireDrop website window to Oct 27–Nov 28, 2026 at 6 PM Eastern.
-- Updated bundled state, first-run seed, and Shuffle defaults together.
-- Added post-save schedule read-back verification for Shuffle and EmpireDrop.
-- Preserved V20 mobile layout, provider integrations, payouts, Gaming, and Admin behavior.
+## Readable administration
 
-## V22
+- Organize EmpireDrop into Published race, Race link & schedule, and Standings & history.
+- Put connection details and credentials in secondary sections.
+- Show successful response time, next provider check, actual provider cache, USD provenance, and what happens after the period ends.
+- Preserve unsaved work after validation errors, rejected requests, and concurrent changes. Freeze submitted fields while an operation is running.
+- Update the published summary, edit token, and standings inline after publication.
+- Keep a separate unfinished race draft when credentials are saved.
+- Refresh Shuffle and Overview summary cards from the current saved-status feed.
+- Resolve “Use current Tuesday week” on the server when clicked, so a page left open across rollover cannot reset to a stale week.
+- Keep custom “Start now” secondary and explain its recurrence behavior. Preserve partial-day duration when preparing a subsequent custom period.
 
-- Added atomic, versioned Shuffle Top 15 snapshots with explicit 1–15 public rendering.
-- Added brief rank-movement indicators, backend-driven next-check timing, and clearer source funnel metrics.
-- Manual refresh joins an in-flight provider check; verified historical weeks freeze until explicitly rechecked.
-- Public ETags now follow actual public content rather than moving provider timestamps.
+## Public display
 
-## V23
+- Keep both titles exactly **RedHunllef Wager Race**.
+- Support a direct EmpireDrop link using `?provider=empiredrop#leaderboard`.
+- Display only the provider's actual ranking capacity, including unfilled places.
+- Keep the countdown active for the published dates; describe custom periods accurately.
+- Show connection notices above either provider panel.
+- Separate the official race destination from the generic referral link.
+- Explain the difference between 90-second website polling and the current 300-second provider cache.
+- Preserve the existing crimson/charcoal style and improve table, form, and card readability on desktop and mobile.
 
-- Placement movement indicators now use a server event timestamp and remain visible for 30 seconds without restarting on repeated polls.
-- EmpireDrop receives the same server-side movement metadata and display behavior as Shuffle.
-- Public state checks run every 15 seconds with conditional ETags while external provider pulls keep their existing worker cadence.
-- Public responses include a runtime id and monotonic snapshot sequence; older same-runtime responses are ignored by the browser.
-- Countdown clocks synchronize to fractional server time and recalculate from absolute race timestamps instead of decrementing counters.
-- Desktop countdown CSS can no longer truncate valid seconds into an ellipsis; numeric typography is fixed-width/tabular.
-- Visibility, focus and back-forward-cache recovery immediately resynchronize clocks and state.
-- Strong public ETags now represent the complete non-clock public payload, including freshness information.
+## Durable saves and recovery
+
+- Archive confirmed EmpireDrop snapshots before a source/period change, rollover, or first failed check for a new period.
+- Archive a completed confirmed period during startup after an offline cutoff, before the next provider request.
+- Retain up to 24 distinct period/source snapshots with dates, last-confirmed rows, source currency, and conversion provenance.
+- Include current and historical EmpireDrop data in full recovery. Preserve malformed historical material inert rather than publishing it as verified standings.
+- Preserve the explicit Shuffle weekly/custom recurrence flag in settings backups and restore it correctly.
+- Keep existing state authoritative over seeds. Keep settings revision checks, atomic JSON replacement, and stale in-flight response rejection.
+
+## Preserved behavior
+
+- Shuffle remains Tuesday 6 PM Eastern through the following Tuesday 6 PM Eastern, including the November 24–December 1 reference week.
+- Public polling and Shuffle's baseline remain 90 seconds. Countdown ticks remain one second; placement arrows remain 45 seconds; EmpireDrop admin status reads remain 15 seconds.
+- Provider cache and retry deadlines continue to govern upstream calls.
+- USD presentation, existing credential/account arrangements, original logo, single Python launch, and JSON storage remain in place.
+- Boss and arcade routes, workers, templates, and assets remain removed. Inactive recovery records remain preserved.
+
+## Delivery
+
+The Update ZIP includes all immutable application files and excludes private configuration and runtime state. The Full Project ZIP adds the unchanged configuration/account seed for a new installation. The Code Blocks ZIP contains every text source plus a combined document; binary logo assets are in the project ZIPs.
+
+See VALIDATION.md for executed checks and the distinction between provider-response verification, synthetic tests, and direct live connectivity.

@@ -1,232 +1,96 @@
-# RedHunllef V25 file structure
+# Complete project file map
 
-```text
-.gitignore
-BUILD_MANIFEST.json
-CHANGES.md
-DEPLOYMENT_EMPIREDROP_RACES.md
-DEPLOYMENT_OPTIMIZED.md
-DEPLOY_DIGITALOCEAN.md
-EMPIREDROP_CHANGELOG_2026-11-10.md
-FILE_STRUCTURE.md
-FULL_CODE_BLOCKS.md
-MANIFEST.json
-Procfile
-README.md
-RELEASE_METADATA.json
-START_HERE.md
-UPDATE.md
-admin_navigation.py
-app.yaml
-baccarat.py
-blackjack.py
-config.py
-data/state.json
-docs/ADMIN_GAMING.png
-docs/ADMIN_RELIABILITY_V13.md
-docs/BACCARAT_MOBILE.png
-docs/BLACKJACK_DESKTOP.png
-docs/COINFLIP_MOBILE.png
-docs/EMPIREDROP_DEVELOPER_PORTAL_SETUP.md
-docs/EMPIREDROP_INTEGRATION.md
-docs/EMPIREDROP_VALIDATION.md
-docs/GAMING_DESKTOP.png
-docs/GAMING_MOBILE.png
-docs/HEALTH_DESKTOP.png
-docs/HEALTH_MOBILE.png
-docs/HISTORY_MOBILE(1).png
-docs/HISTORY_MOBILE.png
-docs/LIMBO_MOBILE.png
-docs/PERFORMANCE.md
-docs/PLINKO_DESKTOP.png
-docs/POKER_DESKTOP.png
-docs/POKER_MOBILE.png
-docs/PREVIEW_DESKTOP.png
-docs/PREVIEW_MOBILE.png
-docs/REDPOINTS.md
-docs/SHUFFLE_400_ADMIN_TIMEZONE_FIX_2026-11-10.md
-docs/V12_ADMIN_RELIABILITY_AND_FEATURE_REMOVAL.md
-docs/V12_VALIDATION_REPORT.md
-docs/V14_PUBLIC_RACES_AND_GAMING.md
-docs/V15_DESIGN_CALENDAR_GAMING.md
-docs/V16_UNIFORMITY_AND_RELIABILITY.md
-docs/V17_TIMER_CARD_REFINEMENT.md
-docs/V18_EMPIREDROP_PRIZE_PUBLISH_FIX.md
-docs/V19_SHUFFLE_FIRST_MOBILE.md
-docs/V20_COMPACT_MOBILE_LISTS.md
-docs/V21_RACE_WINDOWS.md
-docs/V22_SHUFFLE_TOP15_REFRESH.md
-docs/V23_CROSS_PLATFORM_LIVE.md
-docs/V24_PROVIDER_CADENCE.md
-docs/V25_LIVE_STANDINGS.md
-docs/VALIDATION.md
-docs/empiredrop_partner_openapi_2.0.1.yaml
-docs/redlogo(3).png
-empiredrop.py
-empiredrop_deploy_keys.py
-empiredrop_features.py
-empiredrop_races.py
-fairness.py
-gaming.py
-holdem.py
-integrations.py
-movement.py
-operations_log.py
-poker.py
-presentation.py
-private/admin_store.seed.json
-private/settings.json
-provider_admin.py
-race.py
-race_support.py
-release_check.py
-requirements-dev.txt
-requirements-spaces.txt
-requirements.txt
-runtime.py
-runtime.txt
-shuffle_deploy_key.py
-spaces_state.py
-static/admin-calendar.js
-static/admin-empiredrop.js
-static/admin-feedback.js
-static/admin-gaming.js
-static/admin-health.js
-static/admin-logs.js
-static/admin-providers.js
-static/admin-workspace.css
-static/admin-workspace.js
-static/app.js
-static/empiredrop.css
-static/empiredrop.js
-static/experience.css
-static/experience.js
-static/fairness.js
-static/gaming.css
-static/gaming.js
-static/history.css
-static/history.js
-static/holdem-fairness.js
-static/holdem-ui.js
-static/holdem.css
-static/live-standings.js
-static/plinko.js
-static/public-control.css
-static/public-control.js
-static/rank-movement.js
-static/receipt-verifier.js
-static/redlogo.ico
-static/redlogo.png
-static/style.css
-static/v11-system.css
-static/v20-system.css
-storage.py
-store_schema.py
-telemetry.py
-templates/admin.html
-templates/admin_activity.html
-templates/admin_attention.html
-templates/admin_empiredrop.html
-templates/admin_gaming.html
-templates/admin_health.html
-templates/admin_overview.html
-templates/admin_players.html
-templates/admin_provider_summary.html
-templates/admin_race.html
-templates/admin_settings.html
-templates/admin_shuffle.html
-templates/base.html
-templates/change_review.html
-templates/error.html
-templates/gaming.html
-templates/gaming_fairness.html
-templates/history.html
-templates/holdem_table.html
-templates/icons.html
-templates/index.html
-templates/login.html
-templates/macros.html
-templates/recovery_panel.html
-tests/assert_visual_pixels.py
-tests/fairness_v2_vectors.json
-tests/fairness_v3_vectors.json
-tests/fairness_v4_vectors.json
-tests/fairness_vectors.json
-tests/fixtures/empiredrop_race_success.json
-tests/fixtures/v16_countdown_uniformity.html
-tests/gaming_motion.cjs
-tests/generate_fairness_vectors.py
-tests/generate_v4_vectors.py
-tests/holdem_vectors.py
-tests/package.json
-tests/serve_admin_gaming_fixture.py
-tests/serve_game_fixture.py
-tests/serve_gaming_motion_fixture.py
-tests/test_admin_controls.py
-tests/test_admin_gaming_frontend.cjs
-tests/test_admin_reliability_v13.py
-tests/test_admin_uniform.py
-tests/test_app.py
-tests/test_baccarat.py
-tests/test_blackjack.py
-tests/test_clarity_update.py
-tests/test_deployment_optimization.py
-tests/test_do_package.py
-tests/test_empiredrop.py
-tests/test_empiredrop_contract.py
-tests/test_empiredrop_frontend.cjs
-tests/test_empiredrop_public_ssr.py
-tests/test_empiredrop_qol.py
-tests/test_empiredrop_races.py
-tests/test_empiredrop_slug_recovery.py
-tests/test_extra_games.py
-tests/test_fairness_frontend.cjs
-tests/test_gaming_ip.py
-tests/test_health_release.py
-tests/test_history_frontend.cjs
-tests/test_holdem.py
-tests/test_navigation_v12.py
-tests/test_public_menu_v10.cjs
-tests/test_redpoints.py
-tests/test_shuffle_admin_browser.cjs
-tests/test_shuffle_admin_hotfix.py
-tests/test_v11_flask_navigation.py
-tests/test_v14_public_experience.py
-tests/test_v15_modernization.py
-tests/test_v16_asset_budget.py
-tests/test_v16_reliability.py
-tests/test_v17_timer_card.py
-tests/test_v18_empiredrop_publish.py
-tests/test_v19_mobile.py
-tests/test_v20_mobile_lists.py
-tests/test_v21_schedule_windows.py
-tests/test_v22_shuffle_top15.py
-tests/test_v23_cross_platform.py
-tests/test_v24_provider_cadence.py
-tests/test_v24_rank_movement_frontend.cjs
-tests/test_v25_live_standings.py
-tests/test_v25_live_standings_frontend.cjs
-tests/test_weekly_history.py
-tools/admin_acceptance_v13.py
-tools/deployment_diagnostics.py
-tools/live_smoke_v12.py
-tools/live_smoke_v13.py
-tools/live_smoke_v14.py
-tools/live_smoke_v19.py
-tools/verify_redpoints.py
-tools/visual_acceptance_v16.py
-tools/visual_acceptance_v20.py
-wager_backend.py
-weekly_history.py
-```
+Release **2026.12.01-verified-race-publish**.
 
-## V25 live-standings files
+Both project archives use the `redhunllef/` root. The Full Project archive adds only the two existing private seed/configuration files. The Update archive excludes all mutable data and private configuration.
 
-- `movement.py` — shared server movement-event construction and safe public/admin projections.
-- `static/live-standings.js` — 5-second conditional local standings synchronization with atomic in-place rendering.
-- `static/rank-movement.js` — shared `NEW`, `↑N`, and `↓N` renderer with exact server expiration.
-- `docs/V25_LIVE_STANDINGS.md` — timing contract, ordering, recovery, and diagnostics.
-- `tests/test_v25_live_standings.py` — backend sequence/movement/feed contracts.
-- `tests/test_v25_live_standings_frontend.cjs` — open-page no-refresh update path.
+| File | Purpose | Package |
+|---|---|---|
+| `BUILD_MANIFEST.json` | Immutable file SHA-256 manifest | Full + Update |
+| `CHANGES.md` | Release documentation | Full + Update |
+| `FILE_STRUCTURE.md` | Release documentation | Full + Update |
+| `Procfile` | Host launch command | Full + Update |
+| `README.md` | Release documentation | Full + Update |
+| `START_HERE.md` | Release documentation | Full + Update |
+| `SUGGESTIONS.md` | Release documentation | Full + Update |
+| `UPDATE.md` | Release documentation | Full + Update |
+| `VALIDATION.md` | Release documentation | Full + Update |
+| `app.yaml` | Existing hosting specification | Full + Update |
+| `config.py` | Runtime configuration | Full + Update |
+| `docs/EMPIREDROP_API_CONTRACT.md` | Contract, schedule, or verification evidence | Full + Update |
+| `docs/EMPIREDROP_APPLICATION_VERIFICATION_20261201.json` | Contract, schedule, or verification evidence | Full + Update |
+| `docs/EMPIREDROP_SCHEDULE_FIX.md` | Contract, schedule, or verification evidence | Full + Update |
+| `docs/EMPIREDROP_TRANSPORT_VERIFICATION_20261201.json` | Contract, schedule, or verification evidence | Full + Update |
+| `docs/EMPIREDROP_VERIFIED_RACE_20261201.json` | Contract, schedule, or verification evidence | Full + Update |
+| `docs/SERVER_RESTART_VERIFICATION_20261201.json` | Contract, schedule, or verification evidence | Full + Update |
+| `docs/empiredrop-openapi.yaml` | Contract, schedule, or verification evidence | Full + Update |
+| `empiredrop.py` | Independent EmpireDrop adapter and schedule | Full + Update |
+| `integrations.py` | Shuffle and Kick adapters | Full + Update |
+| `presentation.py` | Public and admin projections | Full + Update |
+| `private/admin_store.seed.json` | Unchanged existing account/configuration seed | Full only |
+| `private/settings.json` | Unchanged existing account/configuration seed | Full only |
+| `race.py` | Shuffle race processing | Full + Update |
+| `race_support.py` | Shared values and Eastern-time helpers | Full + Update |
+| `release_check.py` | Strict release verification | Full + Update |
+| `requirements.txt` | Production dependencies | Full + Update |
+| `runtime.py` | Independent worker coordination | Full + Update |
+| `runtime.txt` | Existing host Python version setting | Full + Update |
+| `static/admin-empiredrop.js` | Browser asset | Full + Update |
+| `static/admin-feedback.js` | Browser asset | Full + Update |
+| `static/admin-health.js` | Browser asset | Full + Update |
+| `static/admin-modern.css` | Browser asset | Full + Update |
+| `static/app.js` | Browser asset | Full + Update |
+| `static/dual-modern.css` | Browser asset | Full + Update |
+| `static/empiredrop.css` | Browser asset | Full + Update |
+| `static/empiredrop.js` | Browser asset | Full + Update |
+| `static/experience.js` | Browser asset | Full + Update |
+| `static/history.css` | Browser asset | Full + Update |
+| `static/history.js` | Browser asset | Full + Update |
+| `static/rank-motion.js` | Browser asset | Full + Update |
+| `static/redlogo.ico` | Browser asset | Full + Update |
+| `static/redlogo.png` | Browser asset | Full + Update |
+| `static/style.css` | Browser asset | Full + Update |
+| `storage.py` | Atomic JSON persistence and recovery | Full + Update |
+| `store_schema.py` | Migration and store validation | Full + Update |
+| `telemetry.py` | Independent health and timing | Full + Update |
+| `templates/admin.html` | Server-rendered interface | Full + Update |
+| `templates/admin_attention.html` | Server-rendered interface | Full + Update |
+| `templates/admin_empiredrop.html` | Server-rendered interface | Full + Update |
+| `templates/admin_health.html` | Server-rendered interface | Full + Update |
+| `templates/admin_overview.html` | Server-rendered interface | Full + Update |
+| `templates/admin_players.html` | Server-rendered interface | Full + Update |
+| `templates/admin_race.html` | Server-rendered interface | Full + Update |
+| `templates/admin_settings.html` | Server-rendered interface | Full + Update |
+| `templates/admin_shuffle.html` | Server-rendered interface | Full + Update |
+| `templates/base.html` | Server-rendered interface | Full + Update |
+| `templates/change_review.html` | Server-rendered interface | Full + Update |
+| `templates/error.html` | Server-rendered interface | Full + Update |
+| `templates/history.html` | Server-rendered interface | Full + Update |
+| `templates/icons.html` | Server-rendered interface | Full + Update |
+| `templates/index.html` | Server-rendered interface | Full + Update |
+| `templates/login.html` | Server-rendered interface | Full + Update |
+| `templates/macros.html` | Server-rendered interface | Full + Update |
+| `templates/recovery_panel.html` | Server-rendered interface | Full + Update |
+| `tests/fixtures/legacy_seed.json` | Regression test or synthetic fixture | Full + Update |
+| `tests/serve_ui_fixture.py` | Regression test or synthetic fixture | Full + Update |
+| `tests/test_calendar_cycles.py` | Regression test or synthetic fixture | Full + Update |
+| `tests/test_empire_persistence.py` | Regression test or synthetic fixture | Full + Update |
+| `tests/test_empire_publish.py` | Regression test or synthetic fixture | Full + Update |
+| `tests/test_empiredrop_contract.py` | Regression test or synthetic fixture | Full + Update |
+| `tests/test_empiredrop_regressions.py` | Regression test or synthetic fixture | Full + Update |
+| `tests/test_frontend.cjs` | Regression test or synthetic fixture | Full + Update |
+| `tests/test_http.py` | Regression test or synthetic fixture | Full + Update |
+| `tests/test_provider_cadence.py` | Regression test or synthetic fixture | Full + Update |
+| `tests/test_shuffle_stability.py` | Regression test or synthetic fixture | Full + Update |
+| `tests/test_templates.py` | Regression test or synthetic fixture | Full + Update |
+| `tests/test_ui_browser.cjs` | Regression test or synthetic fixture | Full + Update |
+| `wager_backend.py` | Web app, protected admin routes, and Python entrypoint | Full + Update |
+| `weekly_history.py` | Shuffle weekly history | Full + Update |
 
-The project still launches only with `python wager_backend.py`; JSON persistence remains the default and no database service is required.
+## Created at runtime
+
+`data/state.json`, recovery snapshots, and lock files belong to the running installation. They are not distributed in either archive. Keep those files and the current private configuration when updating.
+
+## Code Blocks package
+
+The companion archive contains one `.code.md` per UTF-8 text file, `ALL_CODE_BLOCKS.md`, and an index. The binary logo files are preserved in the project archives and listed with hashes in `BINARY_ASSETS.md`.

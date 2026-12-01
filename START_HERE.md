@@ -1,13 +1,21 @@
-# Start here — V25
+# Start here — verified EmpireDrop race release
 
-1. Keep this repository and generated private ZIP private.
-2. Install dependencies with `python -m pip install -r requirements.txt`.
-3. Deploy with an empty custom build command and `python wager_backend.py`.
-4. Use one App Platform web instance and `RH_SPACES_ENABLE=0` unless Spaces is intentionally configured.
-5. Verify Shuffle shows Nov 17–24, 2026 at 6 PM Eastern.
-6. Verify EmpireDrop website schedule shows Oct 27–Nov 28, 2026 at 6 PM Eastern.
-7. Leave the public page open through a provider refresh: placements, wager values, live-sync age, and movement badges should update without reloading the page.
+**Release: 2026.12.01-verified-race-publish**
 
-## V25 validation
+For an existing installation, use **RedHunllef_EmpireDrop_Verified_Race_Update.zip**. Export a private recovery checkpoint and extract the update into a clean application folder. Stop the old process, then copy its current data/, private/, settings.json, and integrations.json into the new folder. Retain the previous folder for rollback and keep the same deployment environment settings. Using a clean folder prevents retired files from older releases being carried forward.
 
-Shuffle provider acquisition remains 90 seconds; EmpireDrop uses a 90-second minimum while respecting a longer official cache TTL. The browser checks the lightweight `/public-standings` snapshot every 5 seconds and the broader `/public-state` every 15 seconds. Placement events are server-timed for 45 seconds and are not restarted by polls, reloads, tab changes, or wager-only changes.
+For a new installation, use **RedHunllef_EmpireDrop_Verified_Race_Full_Project.zip**. Bring a current private/recovery.seed.json if restoring existing progress. Runtime state is not bundled.
+
+~~~bash
+python -m pip install -r requirements.txt
+python wager_backend.py --check
+python wager_backend.py
+~~~
+
+The new race is https://empiredrop.com/c/red/2000-code-red-leaderboard-7582tql1zt. Its current window is **Nov 30, 2026, 3 PM Eastern → Dec 30, 2026, 7 PM Eastern**, with native USD ranking and ten positions.
+
+Untouched old automatic/monthly defaults adopt that race once. Deliberate custom settings remain intact. To adopt the new race from an existing custom configuration, open Admin → EmpireDrop → Choose another race or reset the draft → **Use current Red race**, then **Validate race & dates → Publish verified race**.
+
+A monthly reset prepares a draft; it does not silently replace this current custom race. Shuffle stays Tuesday 6 PM Eastern and retains its own independent settings.
+
+Read README.md for behavior, UPDATE.md for recovery, CHANGES.md for the implemented fixes, and VALIDATION.md for the executed checks.

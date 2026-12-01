@@ -20,6 +20,10 @@
       ![
         "/admin/action",
         "/admin/history/refresh",
+        "/admin/empiredrop/schedule",
+        "/admin/empiredrop/config",
+        "/admin/empiredrop/keys",
+        "/admin/empiredrop/refresh",
       ].includes(endpoint) ||
       form.hasAttribute("data-refresh")
     )
@@ -45,9 +49,11 @@
         form.append(feedback);
       }
       feedback.className = "form-feedback notice";
-      feedback.textContent = label + ": saving…";
+      feedback.textContent = label + ": waiting for confirmation…";
       busy = true;
-      const controls = [...form.querySelectorAll('button[type="submit"]')];
+      // Freeze the submitted snapshot. A successful response must not discard
+      // changes typed while the request was in flight.
+      const controls = [...form.querySelectorAll('input:not([type="hidden"]),select,textarea,button')];
       const prior = controls.map((node) => node.disabled);
       controls.forEach((node) => {
         node.disabled = true;
@@ -69,22 +75,39 @@
         const result = await response.json();
         if (!response.ok || !result.ok)
           throw Error(
-            (result.error || "The server did not confirm this change.") +
+            (result.error || result.message || "The server did not confirm this change.") +
               (result.request_id ? ` Reference: ${result.request_id}.` : ""),
           );
         const next = new URL(result.redirect, location.origin);
         if (
           next.origin !== location.origin ||
-          !next.pathname.startsWith("/admin")
+          !["/admin", "/admin/login"].includes(next.pathname)
         )
           throw Error(
             "Save confirmed, but the return link is invalid. Reload to verify the saved value.",
           );
         feedback.className = "form-feedback notice success";
         feedback.textContent = result.message;
+        controls.forEach((node, index) => { node.disabled = prior[index]; });
+        if (endpoint === "/admin/empiredrop/keys") {
+          for (const field of form.querySelectorAll('input[type="password"]')) field.value = '';
+        }
         document.dispatchEvent(
           new CustomEvent("admin:saved", { detail: { form } }),
         );
+        if (endpoint === "/admin/empiredrop/refresh") {
+          // A refresh must not navigate away from an unfinished schedule draft.
+          document.dispatchEvent(new CustomEvent("empiredrop:refresh-requested"));
+          return;
+        }
+        if (form.hasAttribute('data-preserve-page') || globalThis.RedAdminDrafts?.hasOtherDrafts(form)) {
+          // Keep other sections' edits in place. Their conflict tokens still
+          // protect against overwriting changed settings.
+          feedback.textContent = result.message + (globalThis.RedAdminDrafts?.hasOtherDrafts(form)
+            ? ' Your other draft changes are kept on this page.' : '');
+          document.dispatchEvent(new CustomEvent('empiredrop:refresh-requested'));
+          return;
+        }
         if (next.pathname === location.pathname && next.search === location.search) {
           // A fragment-only navigation does not request a new document. Reload
           // after a confirmed save so receipts and edit revisions are current.
