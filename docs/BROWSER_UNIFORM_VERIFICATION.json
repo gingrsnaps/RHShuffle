@@ -1,0 +1,130 @@
+{
+  "release": "2026.12.01-uniform-interface",
+  "method": "Managed local preview, Chromium UI inspection and interaction through CUA; responsive CSS viewports in same-origin preview frames.",
+  "environment": "Synthetic providers, synthetic account/session and temporary JSON store. The preview harness is outside the shipped application.",
+  "viewport_widths_css_px": [
+    320,
+    375,
+    768,
+    1363
+  ],
+  "checks": [
+    {
+      "key": "public_card_parity",
+      "result": "passed",
+      "observation": "Both providers use the same summary dimensions, four countdown units, prize scale and podium structure."
+    },
+    {
+      "key": "public_provider_selection",
+      "result": "passed",
+      "observation": "Tab selection and direct EmpireDrop links show the correct provider; the Leaderboard navigation link retains the selection."
+    },
+    {
+      "key": "mobile_dates",
+      "result": "passed",
+      "observation": "Both race date ranges compute to 14px at 375px width."
+    },
+    {
+      "key": "mobile_sponsor_parity",
+      "result": "passed",
+      "observation": "Both sponsor cards measured the same height at 375px width."
+    },
+    {
+      "key": "responsive_overflow",
+      "result": "passed",
+      "observation": "Public and admin views reviewed at 320px and 375px; public tablet reviewed at 768px; no page-wide horizontal overflow in measured views."
+    },
+    {
+      "key": "mobile_tables",
+      "result": "passed",
+      "observation": "Public table task text is 14px. The visible Empire admin table fits a 229px content area at a 320px viewport, including its 52px Place column."
+    },
+    {
+      "key": "overview_parity",
+      "result": "passed",
+      "observation": "Desktop Overview provider cards have matching measured dimensions and show both pools, dates, participants and confirmation times."
+    },
+    {
+      "key": "admin_sections",
+      "result": "passed",
+      "observation": "All six admin sections render; observed route headings, usable controls and no page-wide overflow on narrow layouts."
+    },
+    {
+      "key": "admin_section_links",
+      "result": "passed",
+      "observation": "Connection and reward jumps reveal native disclosures; sections use measured sticky-header offsets."
+    },
+    {
+      "key": "empire_search",
+      "result": "passed",
+      "observation": "Searching fixture-player-3 shows one of eight records. Clearing the search restores all eight."
+    },
+    {
+      "key": "empire_copy",
+      "result": "passed",
+      "observation": "Copy ID places the exact synthetic fixture-player-3 string on the clipboard and reports ID copied."
+    },
+    {
+      "key": "partial_rewards",
+      "result": "passed",
+      "observation": "One of ten reward fields is rejected; the draft and its entered amount remain visible."
+    },
+    {
+      "key": "balanced_rewards",
+      "result": "passed",
+      "observation": "Ten synthetic amounts totaling $2,000 validate with a zero remaining amount and enable publication."
+    },
+    {
+      "key": "atomic_publication",
+      "result": "passed",
+      "observation": "Publishing the synthetic reviewed allocation reports all changes saved and updates the published response time."
+    },
+    {
+      "key": "schedule_edit_scope",
+      "result": "passed",
+      "observation": "Changing the selected source and dates disables publication and clears carried-over draft pool/rewards."
+    },
+    {
+      "key": "schedule_validation",
+      "result": "passed",
+      "observation": "A second synthetic race with December 1\u201331 dates validates against matching provider dates, while the original published dates stay visible."
+    },
+    {
+      "key": "published_reset",
+      "result": "passed",
+      "observation": "Load published settings restores the original November 30\u2013December 30 window, current source, $2,000 pool and saved synthetic rewards."
+    },
+    {
+      "key": "shuffle_week_shortcuts",
+      "result": "passed",
+      "observation": "Prepare next race produces December 1\u20138 at 6 PM Eastern. Use current Tuesday week restores November 24\u2013December 1 at 6 PM."
+    },
+    {
+      "key": "save_label",
+      "result": "passed",
+      "observation": "Shuffle setup displays Review & save settings, without a literal HTML entity."
+    },
+    {
+      "key": "copy_name_label",
+      "result": "passed",
+      "observation": "Shuffle player copy controls display Copy name."
+    },
+    {
+      "key": "supporting_pages",
+      "result": "passed",
+      "observation": "Mobile history and sign-in were visually reviewed with shared header, panels, typography and controls."
+    },
+    {
+      "key": "application_console",
+      "result": "passed",
+      "observation": "No application-origin errors were found in the captured browser console log; unrelated extension metadata messages were excluded."
+    }
+  ],
+  "limitations": [
+    "No live Shuffle or EmpireDrop request or production deployment was performed for this interface release.",
+    "Responsive frames exercise real CSS viewport behavior; this is not a physical iOS/Android or Safari device test.",
+    "Provider workers are intentionally stopped in this UI fixture; Kick warnings and worker-not-running text are fixture conditions.",
+    "Synthetic prize allocations used for validation/publication checks are not shipped as production defaults.",
+    "The earlier recorded user-ID and Waitress receipts remain historical evidence and are not new browser or production checks."
+  ]
+}

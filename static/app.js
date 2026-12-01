@@ -179,6 +179,7 @@
   let site = {},
     offset = 0,
     sourceAt = 0,
+    clockWindowKey = "",
     jobs = {},
     busy = false,
     timer,
@@ -201,49 +202,24 @@
   function clock() {
     if (document.hidden) return;
     const now = (Date.now() + offset) / 1000;
-    const state =
-      !site.start_time || site.end_time <= site.start_time
-        ? "unconfigured"
-        : now < site.start_time
-          ? "upcoming"
-          : now >= site.end_time
-            ? "ended"
-            : "active";
+    const view = globalThis.RedRaceClock.calculate(site, now);
+    const state = view.phase;
     const badge = id("raceBadge");
     text(badge, state.charAt(0).toUpperCase() + state.slice(1));
-    if (badge) badge.className = "badge state-" + state;
-    const left = Math.max(
-      0,
-      Math.ceil((state === "upcoming" ? site.start_time : site.end_time) - now),
-    );
-    text(
-      id("countdown"),
-      state === "unconfigured"
-        ? "Set the race dates"
-        : state === "ended"
-          ? "Race complete"
-          : `${Math.floor(left / 86400)}d ${String(Math.floor(left / 3600) % 24).padStart(2, "0")}h ${String(Math.floor(left / 60) % 60).padStart(2, "0")}m ${String(left % 60).padStart(2, "0")}s`,
-    );
-    text(
-      id("clockLabel"),
-      state === "upcoming"
-        ? "STARTS IN"
-        : state === "active"
-          ? "RACE ENDS IN"
-          : "RACE SCHEDULE",
-    );
-    text(
-      id("raceWindow"),
-      site.start_time
+    if (badge && badge.className !== "badge state-" + state) badge.className = "badge state-" + state;
+    const countdown = id("countdown");
+    if (countdown?.hasAttribute("data-race-clock")) globalThis.RedRaceClock.render(countdown, site, now);
+    else text(countdown, view.text);
+    text(id("clockLabel"), view.label);
+    const periodKey = String(site.start_time) + ':' + String(site.end_time);
+    if (periodKey !== clockWindowKey) {
+      text(id("raceWindow"), site.start_time
         ? date(site.start_time) + " → " + date(site.end_time)
-        : "Choose the race dates in Race settings.",
-    );
+        : "Choose the race dates in Race settings.");
+      clockWindowKey = periodKey;
+    }
     if (id("endedNotice")) id("endedNotice").hidden = state !== "ended";
-    if (sourceAt)
-      text(
-        id("sourceTime"),
-        "Updated " + Math.max(0, Math.floor(now - sourceAt)) + "s ago",
-      );
+    if (!isAdmin) document.dispatchEvent(new CustomEvent('race:tick', {detail: {now}}));
     for (const [name, job] of Object.entries(jobs)) {
       const remaining = Math.max(0, Math.ceil(job.next_check - now));
       text(
@@ -438,7 +414,7 @@
       copy.type = "button";
       copy.className = "copy-button";
       copy.dataset.copy = r.username;
-      copy.textContent = "⧉";
+      copy.textContent = "Copy name";
       copy.setAttribute("aria-label", "Copy " + r.username);
       name.append(copy);
       if (!red && r.source === "override") {
@@ -499,6 +475,7 @@
       'shuffle-success': shuffle.last_success ? date(shuffle.last_success) : 'No confirmed update yet',
       'shuffle-attempt': 'Last attempt: ' + (shuffle.attempt_at ? date(shuffle.attempt_at) : 'Not attempted'),
       'shuffle-count': value.count ?? 0,
+      'shuffle-pool': value.site?.total_prize || 'Not announced',
       'shuffle-window': [value.site?.start_et, value.site?.end_et].filter(Boolean).join(' → '),
       'shuffle-error': shuffle.error || '',
       'storage-state': value.health?.ready ? 'Available' : 'Needs attention',
@@ -509,7 +486,7 @@
       'empire-status': empire.label || 'Awaiting a confirmed update',
       'empire-pool': empire.prize_pool?.announced && empire.prize_pool.currency === 'USD' ? empire.prize_pool.formatted : 'Not announced',
       'empire-count': Array.isArray(empire.rows) ? empire.rows.length : 0,
-      'empire-capacity': 'players · up to ' + (empire.rows_limit || empire.provider_race?.provider_rows_limit || 10) + ' positions',
+      'empire-capacity': 'Up to ' + (empire.rows_limit || empire.provider_race?.provider_rows_limit || 10) + ' leaderboard positions',
       'empire-window': [period.start_et, period.end_et].filter(Boolean).join(' → '),
       'empire-success': empire.updated_at ? date(empire.updated_at) : 'No confirmed update yet',
     });
@@ -531,8 +508,8 @@
     text(id("poolTotal"), site.total_prize);
     text(id("playerCount"), value.count);
     text(id("dataState"), value.freshness.label);
-    text(id("sourceTime"), date(sourceAt));
-    notice("leaderboardMessage", value.leaderboard_message || "");
+    text(id("sourceTime"), sourceAt ? "Last verified: " + date(sourceAt) : "No verified update yet");
+    notice("leaderboardMessage", !isAdmin && value.freshness.warning ? "" : value.leaderboard_message || "");
     notice(
       "sourceWarning",
       [value.freshness.warning, isAdmin ? value.freshness.error : ""]
@@ -547,8 +524,9 @@
       a.hidden = !href;
       if (href && /^https?:\/\//.test(href)) a.href = href;
     });
-    if (id("sponsorLink") && /^https?:\/\//.test(site.sponsor_url))
-      id("sponsorLink").href = site.sponsor_url;
+    for (const name of ["sponsorLink", "shuffleJoinLink"]) {
+      if (id(name) && /^https?:\/\//.test(site.sponsor_url)) id(name).href = site.sponsor_url;
+    }
     if (isAdmin) {
       jobs = value.jobs || {};
       updateProviderSummaries(value);
@@ -659,7 +637,7 @@
           node.querySelector("[data-name]"),
           row?.username || "Open position",
         );
-        text(node.querySelector("[data-wager]"), row?.wager || "$0.00");
+        text(node.querySelector("[data-wager]"), row?.wager || "—");
         text(node.querySelector("[data-prize]"), currency(site.prizes[n]));
       });
       document.dispatchEvent(new CustomEvent('shuffle:update',{detail:{rows:value.rows||[],server_time:value.server_time}}));

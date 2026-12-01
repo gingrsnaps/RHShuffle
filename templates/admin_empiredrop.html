@@ -18,7 +18,7 @@
 
 <section class="panel form-panel empire-editor" aria-labelledby="empireEditorTitle" id="empireDatesTitle">
   <div class="section-title"><div><p class="eyebrow">DRAFT · REVIEW BEFORE PUBLISHING</p><h2 id="empireEditorTitle">Edit race &amp; prize pool</h2></div><span class="tag">Eastern Time · USD</span></div>
-  <p class="muted">Review the race link, dates, and announced USD pool together before publishing.</p>
+  <p class="section-description">Edit the draft, validate it against EmpireDrop, then publish the verified race and rewards together.</p>
   {% if superadmin %}
   <form method="post" action="/admin/empiredrop/preview" class="stack" data-dirty id="empireDraftForm">
     <input type="hidden" name="csrf" value="{{ csrf() }}"><input type="hidden" name="settings_token" value="{{ empire_admin.configuration_token }}">
@@ -49,15 +49,17 @@
       <details class="nested empire-preview-players" id="empirePreviewPlayers"><summary>Preview players &amp; user IDs <span id="empirePreviewPlayersCount" class="muted"></span></summary><div class="table-scroll" tabindex="0" role="region" aria-label="Preview EmpireDrop standings and user IDs"><table class="empire-admin-table"><thead><tr><th>Place</th><th>Player</th><th class="number">Wager total (USD)</th></tr></thead><tbody id="empirePreviewRows"></tbody></table></div></details>
       <p id="empirePreviewMessage" class="small"></p><button type="button" class="button" id="empireUseProviderDates" hidden>Use provider dates in this draft</button>
     </div>
-    <div class="form-actions empire-publish-actions"><button class="button" type="submit" id="testEmpireConnection">Validate race &amp; dates</button><button class="button primary" type="button" id="empirePublish" disabled>Publish verified race</button></div>
+    <div class="form-actions empire-publish-actions"><button class="button" type="submit" id="testEmpireConnection">Validate draft</button><button class="button primary" type="button" id="empirePublish" disabled>Publish verified race</button></div>
   </form>
   <noscript><p class="notice warning">Enable JavaScript to validate and publish an EmpireDrop race. Published settings and results remain visible.</p></noscript>
   {% else %}<p class="small muted">The Superadmin can validate and publish a new race.</p>{% endif %}
 </section>
 
-<section class="panel form-panel empire-results" aria-labelledby="empireResultsTitle">
+<section class="panel form-panel empire-results" aria-labelledby="empireResultsTitle" id="empireStandings">
   <div class="section-title"><div><p class="eyebrow">CONFIRMED DATA</p><h2 id="empireResultsTitle">Standings &amp; history</h2></div><span class="tag" id="empireRowsCapacity">Up to {{ empire_limit }} positions · USD</span></div>
+  <div class="empire-player-search js-only"><div class="field"><label for="empirePlayerSearch">Find a player or user ID</label><input type="search" id="empirePlayerSearch" placeholder="Name or EmpireDrop ID" autocomplete="off"></div><p class="small muted" id="empirePlayerSearchStatus" role="status" aria-live="polite">{{ empire_admin.rows|length }} confirmed players</p></div>
   <div class="table-scroll" tabindex="0" role="region" aria-label="Published EmpireDrop standings"><table class="empire-admin-table"><thead><tr><th>Place</th><th>Player</th><th class="number">Wager total (USD)</th></tr></thead><tbody id="empireAdminRows">{% for row in empire_admin.rows %}<tr><td>{{ '%02d'|format(row.source_rank or row.rank) }}</td><td class="empire-player-cell"><span class="empire-player-name">{{ row.username }}</span>{% if row.provider_id %}<div class="empire-player-id"><span class="empire-id-label">EmpireDrop ID</span><code data-empire-provider-id>{{ row.provider_id }}</code><button type="button" class="empire-copy-id" data-copy-empire-id aria-label="Copy EmpireDrop ID for {{ row.username }}">Copy ID</button><span class="empire-copy-feedback" data-copy-feedback role="status" aria-live="polite" aria-atomic="true"></span></div>{% else %}<span class="empire-id-missing">ID not available</span>{% endif %}</td><td class="number">{{ row.wager }}</td></tr>{% else %}<tr><td colspan="3" class="empty">No confirmed wagers for this period yet. Review the connection status above.</td></tr>{% endfor %}</tbody></table></div>
+  <p class="small muted empire-search-empty" id="empirePlayerSearchEmpty" role="status" hidden>No matching player in the published standings. Try another name or ID.</p>
   <details class="nested empire-history" id="empireHistory"><summary>Completed periods <span class="muted" id="empireHistoryCount"></span></summary><div id="empireHistoryList"><p class="small muted">No completed periods have been archived yet.</p></div></details>
   <details class="nested" id="empireConnectionDetails"><summary>Connection &amp; next race</summary>
     <p id="empireNextPeriodPolicy" class="small muted">{{ empire_admin.next_period_policy or 'A selected race keeps its exact dates. Validate the next race before publishing it.' }}</p>

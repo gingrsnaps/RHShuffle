@@ -1,4 +1,29 @@
-# Changes — 2026.12.01-admin-user-ids
+# Changes — 2026.12.01-uniform-interface
+
+## Uniform public and admin design
+
+- Use shared countdown and podium templates for both public providers.
+- Match countdown sizing, prize-pool prominence, date text, capacity labels, toolbar, compact status, podium spacing, and native table columns.
+- Remove the extra EmpireDrop-only heading and normal-success banner that pushed its board lower on the page.
+- Use the same shared typography, panels, controls, spacing, header and footer on public races, history, sign-in, and administration.
+- Keep mobile dates and task text readable, equalize sponsor cards, and wrap narrow table content without page-wide horizontal scrolling.
+- Give all six admin routes clear task names and native jumps to relevant sections.
+- Align the Overview provider cards, with published dates, pool, participants, last successful response and task actions.
+- Add local EmpireDrop name/user-ID search with truthful result counts, without mutating records or drafts.
+- Make Shuffle Copy name controls explicit and fix the double-escaped Review & save settings label.
+- Correct duplicate sticky-header anchor offsets and measure wrapped navigation so anchored sections stay visible.
+- Keep the currently selected provider when using the public Leaderboard navigation link.
+
+## Browser efficiency and stability
+
+- Share one one-second countdown tick rather than running a second EmpireDrop timer.
+- Keep the server-aligned countdown offset consistent on normal ticks, provider-tab switches, and visibility changes.
+- Cache clock element references and avoid rewriting unchanged digits, ARIA labels, status classes, and formatted dates.
+- Display unconfirmed wagers as an em dash; confirmed zero wagers still show $0.00.
+- Preserve the existing 90-second public feed, conditional ETag responses, provider scheduling, last confirmed snapshots, draft conflicts and atomic publication.
+- Add behavioral clock and local-search checks. Backend provider/storage modules are unchanged from the preceding user-ID release.
+
+## Included from earlier releases
 
 ## Added EmpireDrop user IDs
 

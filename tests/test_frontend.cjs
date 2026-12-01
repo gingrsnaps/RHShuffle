@@ -56,19 +56,22 @@ test('EmpireDrop uses a monthly admin schedule and publishes its saved dates',()
  assert.match(html,/empireSavedMode/);
  assert.match(publicPage,/empireRaceWindow/);
  assert.match(controller,/text\('empireSavedWindow', windowText\(schedule\)\)/);
- assert.match(publicController,/schedule\?\.mode==='monthly'/);
+ assert.match(publicController,/Number\(schedule\?\.start_time\)/);
+ assert.match(publicController,/Number\(schedule\?\.end_time\)/);
  assert.doesNotMatch(html,/Auto-repeat Tuesday 6 PM Eastern/);
 });
 
 test('EmpireDrop renders a real second-by-second clock and both provider headers match',()=>{
  const html=read('templates/index.html');
  const source=read('static/empiredrop.js');
- assert.match(html,/id="empireCountdown"/);
+ assert.match(html,/countdown\('empireCountdown'/);
  assert.match(html,/id="empireClockLabel"/);
  assert.match(html,/id="raceTitle">RedHunllef Wager Race/);
- assert.match(source,/function renderCountdown\(\)/);
- assert.match(source,/window\.setInterval/);
- assert.match(source,/1000/);
+ assert.match(source,/function renderCountdown\(/);
+ assert.match(source,/RedRaceClock\.render/);
+ assert.match(source,/addEventListener\('race:tick'/);
+ assert.doesNotMatch(source,/setInterval\(/);
+ assert.match(read('static/app.js'),/setInterval\(clock, 1000\)/);
  assert.match(source,/setText\('raceTitle', 'RedHunllef Wager Race'\)/);
 });
 test('admin exposes current race, monthly template, and verified publication',()=>{
@@ -119,7 +122,10 @@ test('public Empire pool is rendered from its announcement with one official pay
 
 // Execute the actual controller against a minimal DOM. Browser coverage checks
 // its real layout; these cases isolate announcement changes from provider rows.
-function empirePoolController(pool) {
+function empirePoolController(pool, options = {}) {
+ let browserNow = options.browserNow ?? 1796069000000;
+ class BrowserDate extends Date { static now() { return browserNow; } }
+ let intervals = 0;
  const events=new Map(),nodes=new Map();
  function node(name) {
   if(!nodes.has(name)) {
@@ -139,12 +145,18 @@ function empirePoolController(pool) {
   getElementById:node,querySelector:selector=>selector.startsWith('[data-empire-')?node(selector):null,
   addEventListener:(type,fn)=>events.set(type,fn)};
  const window={location:{href:'https://example.test/?provider=empiredrop'},
-  history:{state:null,replaceState(_state,_title,url){window.location.href=String(url);}},setInterval(){},addEventListener(){}};
- vm.runInNewContext(read('static/empiredrop.js'),{document,window,URL,Intl,Date,console});
+  history:{state:null,replaceState(_state,_title,url){window.location.href=String(url);}},setInterval(){intervals++;},addEventListener(){}};
+ const context=vm.createContext({document,window,URL,Intl,Date:BrowserDate,console});
+ vm.runInContext(read('static/race-clock.js'),context);
+ vm.runInContext(read('static/empiredrop.js'),context);
  return {text:()=>node('empirePrizeAmount').textContent,announced:()=>node('empirePrizeSummary').dataset.announced,
   emit:value=>events.get('empiredrop:update')({detail:{...base,...value}}),click:name=>node(name).click(),
   prize:rank=>node(rank<=3?`[data-empire-prize="${rank}"]`:`[data-empire-row-prize="${rank}"]`).textContent,
-  rewardsNote:()=>node('empireRewardsNote').textContent};
+  rewardsNote:()=>node('empireRewardsNote').textContent,
+  part:key=>node('empireCountdown:[data-clock-part="'+key+'"]').textContent,
+  tick:now=>events.get('race:tick')({detail:{now}}),
+  advance:milliseconds=>{browserNow+=milliseconds;events.get('visibilitychange')();},
+  intervals:()=>intervals};
 }
 
 test('public Empire pool follows live announcements and survives provider-tab switches',()=>{
@@ -201,4 +213,113 @@ test('Empire place rewards refresh and clear with their race configuration',()=>
  assert.match(page.rewardsNote(),/have not been set/);
  page.emit({rows,rows_limit:10,prize_pool:undefined});
  assert.equal(page.prize(1),'—');
+});
+
+
+function sharedClock() {
+ const context=vm.createContext({});
+ vm.runInContext(read('static/race-clock.js'),context);
+ return context.RedRaceClock;
+}
+
+test('shared countdown handles every race phase and invalid dates',()=>{
+ const clock=sharedClock(),period={start_time:1000,end_time:5000};
+ assert.equal(clock.calculate(period,900).phase,'upcoming');
+ assert.equal(clock.calculate(period,900).remaining,100);
+ assert.equal(clock.calculate(period,1000).phase,'active');
+ assert.equal(clock.calculate(period,5000).phase,'ended');
+ assert.equal(clock.calculate(period,6000).text,'Race complete');
+ for(const invalid of [{},null,{start_time:0,end_time:2000},{start_time:1000,end_time:999},
+                       {start_time:'wrong',end_time:2000},{start_time:1000,end_time:Infinity}]) {
+  const state=clock.calculate(invalid,1500);
+  assert.equal(state.phase,'unconfigured');
+  assert.equal(state.text,'Race dates unavailable');
+  assert.equal(state.remaining,0);
+ }
+ assert.equal(clock.calculate(period,NaN).phase,'unconfigured');
+});
+
+test('countdown seconds remain explicit through minute, day, and end boundaries',()=>{
+ const clock=sharedClock(),period={start_time:1,end_time:200000};
+ let value=clock.calculate(period,period.end_time-86400);
+ assert.equal(value.parts.days,'01');assert.equal(value.parts.hours,'00');
+ assert.equal(value.parts.minutes,'00');assert.equal(value.parts.seconds,'00');
+ value=clock.calculate(period,period.end_time-60);
+ assert.equal(value.parts.minutes,'01');assert.equal(value.parts.seconds,'00');
+ value=clock.calculate(period,period.end_time-59);
+ assert.equal(value.parts.minutes,'00');assert.equal(value.parts.seconds,'59');
+ value=clock.calculate(period,period.end_time-.1);
+ assert.equal(value.parts.seconds,'01');
+ value=clock.calculate(period,period.end_time);
+ assert.equal(value.parts.seconds,'00');assert.equal(value.phase,'ended');
+});
+
+test('shared countdown preserves long periods and absolute DST boundaries',()=>{
+ const clock=sharedClock();
+ assert.equal(clock.calculate({start_time:1,end_time:123*86400+1},1).parts.days,'123');
+ const start=Date.parse('2026-03-03T23:00:00Z')/1000;
+ const end=Date.parse('2026-03-10T22:00:00Z')/1000;
+ const spring=clock.calculate({start_time:start,end_time:end},start);
+ assert.equal(spring.remaining,167*3600);
+ assert.equal(spring.parts.days,'06');assert.equal(spring.parts.hours,'23');
+});
+
+test('Empire clock uses server alignment despite a wrong browser clock',()=>{
+ const early=empirePoolController(undefined,{browserNow:Date.parse('2020-01-01T00:00:00Z')});
+ const late=empirePoolController(undefined,{browserNow:Date.parse('2040-01-01T00:00:00Z')});
+ for(const field of ['days','hours','minutes','seconds']) assert.equal(early.part(field),late.part(field));
+ early.tick(1798675140);assert.equal(early.part('minutes'),'01');assert.equal(early.part('seconds'),'00');
+ early.tick(1798675141);assert.equal(early.part('minutes'),'00');assert.equal(early.part('seconds'),'59');
+ const priorSeconds=Number(late.part('seconds'));
+ late.advance(1000);
+ assert.equal(late.part('seconds'),String((priorSeconds+59)%60).padStart(2,'0'));
+});
+
+test('provider switches reuse the shared tick without adding timer loops',()=>{
+ const page=empirePoolController(undefined);
+ for(let i=0;i<10;i++){page.click('shuffleTab');page.click('empireTab');}
+ assert.equal(page.intervals(),0);
+ page.tick(1798675140);
+ assert.equal(page.part('minutes'),'01');assert.equal(page.part('seconds'),'00');
+});
+
+
+test('shared countdown keeps zero digits visible and avoids unchanged text writes',()=>{
+ const clock=sharedClock(),fields=new Map(),attributes=new Map();let writes=0,queries=0;
+ function field(selector){
+  if(!fields.has(selector)){
+   let value='';fields.set(selector,{hidden:false,get textContent(){return value;},set textContent(next){writes++;value=String(next);}});
+  }
+  return fields.get(selector);
+ }
+ const element={querySelector:selector=>{queries++;return field(selector);},
+  getAttribute:key=>attributes.get(key),setAttribute:(key,value)=>{writes++;attributes.set(key,value);}};
+ const period={start_time:1,end_time:100000};
+ clock.render(element,period,99940);
+ assert.equal(field('[data-clock-part="minutes"]').textContent,'01');
+ assert.equal(field('[data-clock-part="seconds"]').textContent,'00');
+ assert.equal(field('[data-clock-grid]').hidden,false);
+ assert.equal(field('[data-clock-state]').hidden,true);
+ const before=writes;
+ clock.render(element,period,99940);
+ assert.equal(writes,before,'Identical clock state writes no text or label again');
+ assert.equal(queries,6,'The renderer caches its six field references');
+ clock.render(element,period,100000);
+ assert.equal(field('[data-clock-grid]').hidden,true);
+ assert.equal(field('[data-clock-state]').hidden,false);
+ assert.equal(field('[data-clock-state]').textContent,'Race complete');
+ clock.render(element,{start_time:100100,end_time:100200},100000);
+ assert.equal(field('[data-clock-grid]').hidden,false);
+ assert.match(attributes.get('aria-label'),/^Race starts in /);
+});
+
+test('Empire tab and visibility repaints retain the shared latency-adjusted clock',()=>{
+ const page=empirePoolController(undefined,{browserNow:Date.parse('2020-01-01T00:00:00Z')});
+ // Model the main feed's midpoint correction after a five-second response.
+ page.tick(1796069002.5);
+ assert.equal(page.part('seconds'),'38');
+ page.click('shuffleTab');page.click('empireTab');
+ assert.equal(page.part('seconds'),'38','Tab switching must not return to the unadjusted feed timestamp');
+ page.advance(1000);
+ assert.equal(page.part('seconds'),'37','Visibility repaint advances from the same shared alignment');
 });

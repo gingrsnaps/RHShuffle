@@ -1,0 +1,27 @@
+{% macro countdown(identifier, period, now, provider) -%}
+{% set start = period.start_time|default(0, true)|float %}
+{% set end = period.end_time|default(0, true)|float %}
+{% set phase = 'unconfigured' if not start or end <= start else 'upcoming' if now < start else 'ended' if now >= end else 'active' %}
+{% set remaining = ([0, ((start if phase == 'upcoming' else end) - now)|round(0, 'ceil')|int]|max) %}
+<div id="{{ identifier }}" class="clock race-countdown" data-race-clock role="timer" aria-live="off" aria-label="{{ provider }} race countdown">
+  <div class="clock-digits" data-clock-grid {% if phase not in ['upcoming', 'active'] %}hidden{% endif %} aria-hidden="true">
+    {% for part, label, value in [('days', 'Days', remaining // 86400), ('hours', 'Hours', (remaining // 3600) % 24), ('minutes', 'Min', (remaining // 60) % 60), ('seconds', 'Sec', remaining % 60)] %}
+    <span class="clock-unit"><strong data-clock-part="{{ part }}">{{ '%02d'|format(value) }}</strong><span>{{ label }}</span></span>
+    {% endfor %}
+  </div>
+  <span class="clock-state" data-clock-state {% if phase in ['upcoming', 'active'] %}hidden{% endif %}>{{ 'Race complete' if phase == 'ended' else 'Race dates unavailable' }}</span>
+</div>
+{%- endmacro %}
+
+{% macro podium_card(provider, position, row, reward, wager_label) -%}
+{% set empire = provider == 'empiredrop' %}
+{% set source_rank = (row.source_rank or row.rank) if empire and row else position %}
+<article class="podium-card place-{{ position }}" {% if empire %}data-empire-position="{{ position }}"{% else %}data-rank="{{ position }}"{% endif %}>
+  <div class="podium-top"><span class="placement">{{ '%02d'|format(source_rank) }}</span><span class="eyebrow">{{ 'Leading the race' if position == 1 else 'Second place' if position == 2 else 'Third place' }}</span></div>
+  <strong class="podium-name" {% if empire %}data-empire-name="{{ position }}"{% else %}data-name{% endif %}>{{ row.username if row else 'Open position' }}</strong>
+  <div class="podium-values">
+    <div><small>{{ wager_label }} · USD</small><strong {% if empire %}data-empire-wager="{{ position }}"{% else %}data-wager{% endif %}>{{ row.wager if row else '—' }}</strong></div>
+    <div><small>Place reward · USD</small><strong class="accent" {% if empire %}data-empire-prize="{{ position }}"{% else %}data-prize{% endif %}>{{ reward }}</strong></div>
+  </div>
+</article>
+{%- endmacro %}

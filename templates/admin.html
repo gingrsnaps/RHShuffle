@@ -7,15 +7,31 @@
 {% block content %}
 {% set navigation = {
   'overview': ('Overview', 'Both races'),
-  'shuffle': ('Shuffle', 'Connection & results'),
-  'empiredrop': ('EmpireDrop', 'Schedule & connection'),
-  'race': ('Shuffle schedule', 'Dates & USD prizes'),
-  'players': ('Shuffle players', 'Search & adjustments'),
-  'settings': ('Settings', 'Accounts & recovery')
+  'shuffle': ('Shuffle status', 'Connection & results'),
+  'empiredrop': ('EmpireDrop', 'Dates, rewards & IDs'),
+  'race': ('Shuffle setup', 'Schedule & prizes'),
+  'players': ('Shuffle players', 'Standings & adjustments'),
+  'settings': ('Settings', 'Access & recovery')
+} %}
+{% set descriptions = {
+  'overview': 'Published races, connection status, and your next action.',
+  'shuffle': 'Check the provider and open the current race controls.',
+  'empiredrop': 'Manage the race, USD rewards, and protected player IDs.',
+  'race': 'Review the calendar, placement prizes, and public links.',
+  'players': 'Find players, export standings, and manage adjustments.',
+  'settings': 'Manage access, saved data, and connection details.'
+} %}
+{% set jump_links = {
+  'overview': [('overviewRaces','Both races'),('overviewSettings','Race defaults'),('diagnostics','Diagnostics')],
+  'shuffle': [('shuffleConnection','Connection'),('shuffleScheduleGuide','Weekly schedule'),('diagnostics','Diagnostics')],
+  'empiredrop': [('empireDatesTitle','Schedule'),('empireRewardsEditor','Rewards'),('empireStandings','Players & IDs'),('empireConnectionDetails','Connection')],
+  'race': [('shuffleSchedule','Schedule'),('prizes','Prizes'),('shuffleChannels','Public links'),('raceSave','Review & save')],
+  'players': [('shuffleParticipants','Players'),('override','Adjustments'),('codeRed','Code Red')],
+  'settings': [('accountSecurity','Your password'),('adminAccounts','Accounts'),('raceBackups','Race backups'),('recovery','Recovery'),('configurationDetails','Connections'),('accessControls','Access logs')]
 } %}
 <main id="main" class="shell admin-main">
   <div class="admin-heading">
-    <div><p class="eyebrow">REDHUNLLEF ADMIN</p><h1>{{ navigation[tab][0] }}</h1></div>
+    <div><p class="eyebrow">REDHUNLLEF ADMIN</p><h1>{{ navigation[tab][0] }}</h1><p class="admin-page-description">{{ descriptions[tab] }}</p></div>
     <p class="muted admin-session">{{ user }} <span class="tag">{{ 'Superadmin' if superadmin else 'Admin' }}</span></p>
   </div>
   <nav class="tabs" aria-label="Administration">
@@ -28,6 +44,7 @@
 {% if errors %}<div class="notice warning" role="alert"><strong>Review before saving.</strong><ul>{% for key,message in errors.items() %}<li>{{ message }}</li>{% endfor %}</ul></div>{% endif %}
 {% if tab in ['overview','race','players'] %}<p id="leaderboardMessage" class="notice" role="status" {% if not data.leaderboard_message %}hidden{% endif %}>{{ data.leaderboard_message }}</p>{% endif %}
 {% include 'admin_attention.html' %}
+<nav class="admin-jumps" aria-label="On this page"><span>Jump to</span>{% for target,label in jump_links[tab] %}{% if superadmin or target not in ['adminAccounts','recovery'] %}<a href="#{{ target }}" data-admin-jump>{{ label }}</a>{% endif %}{% endfor %}</nav>
 {% if tab in ['overview','race','players'] %}<div id="endedNotice" class="notice ended-notice" {% if data.site.race_state!='ended' %}hidden{% endif %}><div><strong>This saved race has ended.</strong><span>New wagers outside its dates do not count toward these results.</span></div><a class="button small" href="{{ url_for('login',tab='race') }}">Prepare next race →</a></div>{% endif %}
 {% include 'admin_' ~ tab ~ '.html' %}
 <details class="panel admin-diagnostics" id="diagnostics" {% if admin_receipt and admin_receipt.target=='historyConnection' %}open{% endif %}>

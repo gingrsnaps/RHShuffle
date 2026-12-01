@@ -132,6 +132,8 @@
     id('empireAdminRows')?.replaceChildren(); id('empireHistoryList')?.replaceChildren();
     id('empirePreviewRows')?.replaceChildren();
     id('empirePublished')?.removeAttribute('data-state');
+    if (id('empirePlayerSearch')) { id('empirePlayerSearch').value = ''; id('empirePlayerSearch').disabled = true; }
+    text('empirePlayerSearchStatus', 'Sign in to view players.'); show('empirePlayerSearchEmpty', false);
     id('empireRacePicker')?.replaceChildren();
     for (const name of ['empireOfficialSlug', 'empireOfficialWindow', 'empireObservedRace', 'empireRacesResult']) text(name, '');
     for (const name of ['empireValidation', 'empireRacePickerWrap']) show(name, false);
@@ -211,6 +213,20 @@
     return fragment;
   }
   const tableSignatures = new WeakMap();
+  function filterPublishedPlayers() {
+    const query = (id('empirePlayerSearch')?.value || '').trim().toLowerCase();
+    const rows = [...(id('empireAdminRows')?.children || [])].filter(row => row.querySelector('.empire-player-name'));
+    let visible = 0;
+    for (const row of rows) {
+      const name = row.querySelector('.empire-player-name')?.textContent || '';
+      const providerId = row.querySelector('[data-empire-provider-id]')?.textContent || '';
+      row.hidden = !!query && !name.toLowerCase().includes(query) && !providerId.toLowerCase().includes(query);
+      if (!row.hidden) visible++;
+    }
+    text('empirePlayerSearchStatus', query ? `${visible} of ${rows.length} players shown` : `${rows.length} confirmed players`);
+    show('empirePlayerSearchEmpty', !!query && rows.length > 0 && visible === 0);
+  }
+  id('empirePlayerSearch')?.addEventListener('input', filterPublishedPlayers);
   function renderTableRows(container, rows, emptyMessage) {
     if (!container) return;
     const next = JSON.stringify([rows.map(row => [row.source_rank || row.rank,
@@ -219,6 +235,7 @@
     if (tableSignatures.get(container) === next) return;
     container.replaceChildren(tableRows(rows, emptyMessage));
     tableSignatures.set(container, next);
+    if (container.id === 'empireAdminRows') filterPublishedPlayers();
   }
   function renderHistory(history) {
     const entries = Array.isArray(history) ? history : [];

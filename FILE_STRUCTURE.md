@@ -1,6 +1,6 @@
 # Complete project file map
 
-Release **2026.12.01-admin-user-ids**.
+Release **2026.12.01-uniform-interface**.
 
 Both project archives use the `redhunllef/` root. The Full Project archive adds only the two existing private seed/configuration files. The Update archive excludes all mutable data and private configuration.
 
@@ -19,12 +19,15 @@ Both project archives use the `redhunllef/` root. The Full Project archive adds 
 | `config.py` | Runtime configuration | Full + Update |
 | `docs/ADMIN_USER_IDS.md` | Contract, schedule, or verification evidence | Full + Update |
 | `docs/BROWSER_PRIZE_VERIFICATION.json` | Contract, schedule, or verification evidence | Full + Update |
+| `docs/BROWSER_UNIFORM_VERIFICATION.json` | Contract, schedule, or verification evidence | Full + Update |
 | `docs/BROWSER_USER_IDS_VERIFICATION.json` | Contract, schedule, or verification evidence | Full + Update |
 | `docs/EMPIREDROP_API_CONTRACT.md` | Contract, schedule, or verification evidence | Full + Update |
 | `docs/EMPIREDROP_APPLICATION_VERIFICATION_20261201.json` | Contract, schedule, or verification evidence | Full + Update |
 | `docs/EMPIREDROP_SCHEDULE_FIX.md` | Contract, schedule, or verification evidence | Full + Update |
 | `docs/EMPIREDROP_TRANSPORT_VERIFICATION_20261201.json` | Contract, schedule, or verification evidence | Full + Update |
 | `docs/EMPIREDROP_VERIFIED_RACE_20261201.json` | Contract, schedule, or verification evidence | Full + Update |
+| `docs/HTTP_UNIFORM_BENCHMARK.json` | Contract, schedule, or verification evidence | Full + Update |
+| `docs/INTERFACE_OVERHAUL.md` | Contract, schedule, or verification evidence | Full + Update |
 | `docs/PRIZES_AND_ADMIN.md` | Contract, schedule, or verification evidence | Full + Update |
 | `docs/SERVER_RESTART_VERIFICATION_20261201.json` | Contract, schedule, or verification evidence | Full + Update |
 | `docs/WAITRESS_PRIZE_RESTART_VERIFICATION.json` | Contract, schedule, or verification evidence | Full + Update |
@@ -46,12 +49,14 @@ Both project archives use the `redhunllef/` root. The Full Project archive adds 
 | `static/admin-health.js` | Browser asset | Full + Update |
 | `static/admin-modern.css` | Browser asset | Full + Update |
 | `static/app.js` | Browser asset | Full + Update |
+| `static/design-system.css` | Browser asset | Full + Update |
 | `static/dual-modern.css` | Browser asset | Full + Update |
 | `static/empiredrop.css` | Browser asset | Full + Update |
 | `static/empiredrop.js` | Browser asset | Full + Update |
 | `static/experience.js` | Browser asset | Full + Update |
 | `static/history.css` | Browser asset | Full + Update |
 | `static/history.js` | Browser asset | Full + Update |
+| `static/race-clock.js` | Browser asset | Full + Update |
 | `static/rank-motion.js` | Browser asset | Full + Update |
 | `static/redlogo.ico` | Browser asset | Full + Update |
 | `static/redlogo.png` | Browser asset | Full + Update |
@@ -76,9 +81,12 @@ Both project archives use the `redhunllef/` root. The Full Project archive adds 
 | `templates/index.html` | Server-rendered interface | Full + Update |
 | `templates/login.html` | Server-rendered interface | Full + Update |
 | `templates/macros.html` | Server-rendered interface | Full + Update |
+| `templates/public_components.html` | Server-rendered interface | Full + Update |
 | `templates/recovery_panel.html` | Server-rendered interface | Full + Update |
+| `tests/benchmark_http.py` | Regression test or synthetic fixture | Full + Update |
 | `tests/fixtures/legacy_seed.json` | Regression test or synthetic fixture | Full + Update |
 | `tests/serve_ui_fixture.py` | Regression test or synthetic fixture | Full + Update |
+| `tests/test_admin_uniform.cjs` | Regression test or synthetic fixture | Full + Update |
 | `tests/test_admin_user_ids.cjs` | Regression test or synthetic fixture | Full + Update |
 | `tests/test_calendar_cycles.py` | Regression test or synthetic fixture | Full + Update |
 | `tests/test_empire_persistence.py` | Regression test or synthetic fixture | Full + Update |

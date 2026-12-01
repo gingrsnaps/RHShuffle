@@ -1,6 +1,14 @@
 # RedHunllef Wager Race
 
-Release **2026.12.01-admin-user-ids**. A single Python application with JSON storage, independent Shuffle and EmpireDrop leaderboards, and a verified race editor.
+Release **2026.12.01-uniform-interface**. A single Python application with JSON storage, independent Shuffle and EmpireDrop leaderboards, and a verified race editor.
+
+## Uniform interface overhaul
+
+Shuffle and EmpireDrop now share the same race-summary card, four-part countdown, prominent USD prize pool, provider toolbar, compact connection status, podium, and leaderboard table. Both pages use one shared countdown renderer and one local one-second tick. Provider-specific wagers, schedules, rewards, and IDs stay independent.
+
+The public page, history, sign-in, and six admin sections share colors, typography, panel spacing, controls, and responsive widths. Admin now has clearer section names and direct links to each task, comparable provider summaries, readable forms, and local EmpireDrop player/name-ID search. Connection warnings show the actual available diagnostic information.
+
+This release is an interface and browser-efficiency update. It adds no production dependencies, changes no provider fetch cadence, and requires no data, prize, or date reset. See docs/INTERFACE_OVERHAUL.md for the component and workflow details.
 
 ## EmpireDrop user IDs in admin
 
@@ -26,7 +34,7 @@ The current period is a selected custom race. The monthly 28th at 6 PM Eastern t
 
 ## Updating an existing site
 
-Use **RedHunllef_EmpireDrop_Prizes_Admin_Update.zip**. It contains every immutable application file, but no live data or private configuration.
+Use **RedHunllef_Uniform_UI_Overhaul_Update.zip**. It contains every immutable application file, but no live data or private configuration.
 
 1. Download a private recovery checkpoint in Admin → Settings and retain a rollback copy.
 2. Extract the update into a clean application folder. Stop the old process, copy its current data/, private/, root settings.json, and integrations.json into the new folder, and keep the same deployment environment settings. Retain the previous folder as a rollback copy. A clean folder also prevents retired files from older releases being carried forward.
@@ -40,7 +48,7 @@ python wager_backend.py
 
 Untouched old automatic/monthly defaults migrate once to the verified current race. Deliberate custom schedules, explicit source selections, and prior schedule/source edits are preserved. If such a choice is retained, open EmpireDrop, choose **Use current Red race**, validate, and publish. That is one combined source-and-calendar publication, not separate saves.
 
-**RedHunllef_EmpireDrop_Prizes_Admin_Full_Project.zip** also contains the existing private configuration and account seed for a new installation. It contains no runtime data/state.json. For a new instance with existing progress, place a current recovery export at private/recovery.seed.json before first startup. Existing live state always takes precedence over seeds.
+**RedHunllef_Uniform_UI_Overhaul_Full_Project.zip** also contains the existing private configuration and account seed for a new installation. It contains no runtime data/state.json. For a new instance with existing progress, place a current recovery export at private/recovery.seed.json before first startup. Existing live state always takes precedence over seeds.
 
 ## EmpireDrop prize pool and placement rewards
 
@@ -51,7 +59,7 @@ Admin → EmpireDrop includes **ten editable USD placement rewards**, alongside 
 1. Enter the announced USD pool.
 2. Enter rewards for places 1–10. Use `0` for an unpaid place. Leave all ten fields blank if a USD allocation has not been announced.
 3. Review the live allocated total and remaining amount. **Use rewards total as pool** explicitly makes the pool equal the allocation when that is your intent.
-4. Select **Validate race & dates**, review the source, calendar, pool, and rewards, then **Publish verified race**.
+4. Select **Validate draft**, review the source, calendar, pool, and rewards, then **Publish verified race**.
 
 A configured ten-place schedule must add up exactly to the announced pool. Amounts use integer cents; negative, excessive-precision, incomplete, or unbalanced allocations cannot publish. Invalid money fields are rejected before an upstream request. Editing a prize invalidates the previous review. Publication uses the reviewed values, and the source, dates, rewards, and standings save together.
 
@@ -66,7 +74,7 @@ Changing the draft source or dates clears a carried-over pool and rewards. The c
 EmpireDrop administration uses a wider desktop layout with the editor beside a compact published-race summary and standings. Mobile uses a single readable column. The summary shows the pool, participants, dates, and connection state; advanced controls remain secondary.
 
 - Paste an official https://empiredrop.com/c/red/ race link or a bare slug. A blank link means automatic selection of a race matching the draft dates.
-- **Validate race & dates** checks the values currently in the editor. It does not change the published race.
+- **Validate draft** checks the values currently in the editor. It does not change the published race.
 - A valid source with different dates shows both windows and offers **Use provider dates in this draft**. Copying dates still requires validation.
 - **Publish verified race** atomically saves the source, calendar, USD prize announcement and placement rewards, and validated wager snapshot. The public board can use the verified results immediately.
 - A validation is scoped to the current administrator, connection, and published EmpireDrop settings. It expires after five minutes. Changes or conflicts require validation again.
@@ -128,7 +136,7 @@ See VALIDATION.md for executed checks and live-test limits.
 
 ~~~bash
 python -m unittest discover -s tests -p 'test_*.py' -v
-node --test tests/test_frontend.cjs
+node --test tests/test_frontend.cjs tests/test_admin_uniform.cjs
 ~~~
 
 The optional browser suite uses tests/serve_ui_fixture.py and tests/test_ui_browser.cjs with Playwright/Chromium as development tools. They are not production dependencies. Synthetic fixtures never include real provider credentials or modify production state.

@@ -1,0 +1,58 @@
+{
+  "release": "2026.12.01-uniform-interface",
+  "method": "Flask test client; 5 warmups and 100 measured requests per route; synthetic rows; no outbound HTTP",
+  "limitation": "Local request processing only. This is not a production latency, concurrency, or provider availability test.",
+  "provider_http_calls_during_measurement": 0,
+  "conditional_public_status": 304,
+  "results": {
+    "/": {
+      "samples": 100,
+      "p50_ms": 1.855,
+      "p95_ms": 2.015,
+      "max_ms": 2.435,
+      "response_bytes": 25654
+    },
+    "/?provider=empiredrop": {
+      "samples": 100,
+      "p50_ms": 1.846,
+      "p95_ms": 1.991,
+      "max_ms": 2.251,
+      "response_bytes": 25687
+    },
+    "/public-state": {
+      "samples": 100,
+      "p50_ms": 1.121,
+      "p95_ms": 1.216,
+      "max_ms": 1.499,
+      "response_bytes": 4305
+    },
+    "/history": {
+      "samples": 100,
+      "p50_ms": 1.574,
+      "p95_ms": 2.414,
+      "max_ms": 3.542,
+      "response_bytes": 5798
+    },
+    "/admin?tab=overview": {
+      "samples": 100,
+      "p50_ms": 3.19,
+      "p95_ms": 4.605,
+      "max_ms": 5.77,
+      "response_bytes": 19198
+    },
+    "/admin?tab=empiredrop": {
+      "samples": 100,
+      "p50_ms": 3.404,
+      "p95_ms": 4.043,
+      "max_ms": 6.136,
+      "response_bytes": 40360
+    },
+    "/admin/empiredrop/status": {
+      "samples": 100,
+      "p50_ms": 0.823,
+      "p95_ms": 1.055,
+      "max_ms": 1.287,
+      "response_bytes": 3408
+    }
+  }
+}

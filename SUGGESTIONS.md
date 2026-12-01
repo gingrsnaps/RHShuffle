@@ -1,30 +1,27 @@
-# Improvements applied and useful next steps
+# Applied improvements and next steps
 
-## Applied in this package
+## Implemented in this release
 
-| Improvement | Result |
+| Area | Result |
 |---|---|
-| Restore the advertised pool | Current EmpireDrop race shows $2,000.00 USD immediately |
-| Edit the top ten rewards | Ten explicit USD inputs, including zero for unpaid places |
-| Make allocation errors obvious | Live allocated/remaining totals and exact-cent validation |
-| Publish a coherent race | Source, dates, pool, rewards, and confirmed standings save together |
-| Keep old and new races separate | Prize records match the exact source and period |
-| Improve public parity | Prize amounts on the podium and places 4–10, using provider positions |
-| Explain ties and unpaid places | Shared-place wording; zero and unannounced remain distinct |
-| Reduce admin scrolling | Wider canvas, compact header, editor beside published summary on desktop |
-| Keep important information visible | Prominent prize pool, participant count, dates, and connection status |
-| Protect unfinished edits | Rejected requests retain the draft; edited fields invalidate prior reviews |
-| Keep history accurate | Archived periods retain their own pool and reward terms |
-| Fix mixed public state | One settings snapshot supplies source, dates, rows, and prizes |
-| Avoid wasteful requests | Invalid monetary drafts fail before calling the provider |
-| Preserve the requested behavior | Independent Shuffle, 90-second public polling, existing countdown/arrows, removed boss |
+| Public parity | Shared countdown, prize summary, podium and leaderboard structure |
+| Typography and spacing | Consistent design tokens across races, history, sign-in and admin |
+| Mobile readability | Readable dates and amounts, wrapped tables, unclipped admin controls |
+| Admin navigation | Clear task names and direct links into dates, rewards, players and connection details |
+| Provider overview | Comparable pools, participants, published periods and response times |
+| Empire identities | Full private IDs, copy controls and local name/ID search |
+| Draft editing | Existing validation/publication safeguards retained and reviewed |
+| Clock efficiency | One tick, shared server-time alignment, cached element references and changed-value-only rendering |
+| Scroll behavior | Anchors account for actual wrapped header height |
+| Current data behavior | Existing USD, schedules, rewards, provider cadence and recovery retained |
 
-## Further suggestions
+## Useful future additions
 
-1. **Named reward templates.** Once you have confirmed the USD allocation you want, saving it as a reusable named draft would make future monthly setup quicker. Applying a template should still require review for the selected race and dates.
-2. **A next-race preparation panel.** Keep a future source, dates, and rewards as a separate unpublished draft, then validate it before the current race closes. Discovery lists only running provider races, so an explicit future link may be necessary.
-3. **A downloadable final-results worksheet.** Combine provider place, the announced place reward, and a manual settlement-status column. Tied places and final provider confirmation should remain visible before marking payouts complete.
-4. **A deployment CI gate.** Run the included Python/Node checks and the browser fixture before a future release replaces the hosted version. No repository connection or deployment workflow was changed by this package.
-5. **A routine recovery checkpoint.** Export after publishing reward changes and retain the export outside the running instance. Current and historical prize terms are now part of recovery, so this protects the allocation as well as standings and accounts.
+1. **Named reward templates.** Save a confirmed USD allocation as a reusable draft preset. Applying it should still require review for the selected race and dates.
+2. **Next-race staging.** Keep one future source, date window and reward allocation separately from the published race. This would make month-end preparation quicker without replacing current results early.
+3. **An admin settlement worksheet.** Export rank, full provider ID, wager, configured reward and a manual paid-status column. Preserve tied ranks and label whether the results are last confirmed or final.
+4. **A concise change history.** Show who published each source/date/prize edit, its before/after values and the saved revision. This would reduce time spent reconstructing accidental edits.
+5. **A release gate in the repository.** Run the existing regression suites and a responsive browser fixture before deploying later versions. This package adds no repository or hosting workflow automatically.
+6. **A recovery checkpoint after publication.** Keep the existing export habit close to the successful publication action, with a reminder or explicit download action. No automatic external transfer is enabled.
 
-These are follow-up ideas, not additional enabled modes or external services in this release. The current package implements the requested pool, reward editing, admin improvements, and associated stability fixes.
+These are optional follow-up features. The delivered release implements the requested visual overhaul, admin improvements, player IDs and existing date/reward functionality.

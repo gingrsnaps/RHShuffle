@@ -9,36 +9,26 @@
   let shuffleDescription = description?.textContent || '';
   let clockOffsetMs = 0, schedule = null;
   const isEmpire = () => empireTab.getAttribute('aria-selected') === 'true';
-  const eastern = unix => unix ? new Intl.DateTimeFormat('en-US', {
+  const easternFormatter = new Intl.DateTimeFormat('en-US', {
     timeZone: 'America/New_York', month: 'short', day: 'numeric', year: 'numeric',
     hour: 'numeric', minute: '2-digit', timeZoneName: 'short'
-  }).format(new Date(unix * 1000)) : 'No confirmed update';
+  });
+  const eastern = unix => unix ? easternFormatter.format(new Date(unix * 1000)) : 'No verified update yet';
   const setText = (name, value) => { const element = id(name); if (element && element.textContent !== String(value)) element.textContent = String(value); };
-  const parts = left => `${Math.floor(left/86400)}d ${String(Math.floor(left/3600)%24).padStart(2,'0')}h ${String(Math.floor(left/60)%60).padStart(2,'0')}m ${String(left%60).padStart(2,'0')}s`;
-
-  function renderCountdown() {
-    if (!schedule || !Number.isFinite(Number(schedule.start_time)) || !Number.isFinite(Number(schedule.end_time))) {
-      setText('empireCountdown', 'Race dates unavailable'); setText('empireClockLabel','RACE SCHEDULE'); return;
-    }
-    const now = (Date.now()+clockOffsetMs)/1000;
-    const start = Number(schedule.start_time), end = Number(schedule.end_time);
-    const phase = !start || end <= start ? 'unconfigured' : now < start ? 'upcoming' : now >= end ? 'ended' : 'active';
-    const remaining = Math.max(0, Math.ceil((phase === 'upcoming' ? start : end)-now));
-    setText('empireCountdown',phase==='unconfigured'?'Set race dates':phase==='ended'?'Race complete':parts(remaining));
-    setText('empireClockLabel',phase==='upcoming'?'STARTS IN':phase==='active'?'RACE ENDS IN':'RACE SCHEDULE');
-    setText('empireRaceBadge',phase.charAt(0).toUpperCase()+phase.slice(1));
-    if (id('empireRaceBadge')) id('empireRaceBadge').className = 'badge state-'+phase;
-    setText('empireRaceWindow',start ? eastern(start)+' → '+eastern(end) : 'Set dates in EmpireDrop administration');
+  function renderCountdown(nowSeconds = (Date.now()+clockOffsetMs)/1000) {
+    const view = globalThis.RedRaceClock.render(id('empireCountdown'), schedule, nowSeconds);
+    setText('empireClockLabel', view.label);
+    setText('empireRaceBadge', view.phase.charAt(0).toUpperCase()+view.phase.slice(1));
+    const badge = id('empireRaceBadge');
+    if (badge && badge.className !== 'badge state-'+view.phase) badge.className = 'badge state-'+view.phase;
   }
   function setHero() {
     // These exact header words apply to BOTH tabs, even after /public-state updates.
     setText('raceTitle', 'RedHunllef Wager Race');
     if (description) description.textContent = isEmpire()
-      ? 'EmpireDrop · code Red · ' + (schedule?.mode === 'custom' ? 'custom race' : 'monthly race') + ' · USD wagers.' : shuffleDescription;
+      ? 'Follow the EmpireDrop race, track your place, and see the rewards in USD.' : shuffleDescription;
     if (id('shuffleRaceClock')) id('shuffleRaceClock').hidden = isEmpire();
     if (id('empireRaceClock')) id('empireRaceClock').hidden = !isEmpire();
-    const status = document.querySelector('#leaderboard > .section-title .source-status');
-    if (status) status.hidden = isEmpire();
     renderCountdown();
   }
   function select(tab, focus=false, updateURL=true) {
@@ -78,16 +68,16 @@
     if (rank <= 3) {
       const heading = makeNode('div', 'podium-top');
       heading.append(makeNode('span', 'placement', String(rank).padStart(2, '0')),
-        makeNode('span', 'eyebrow', rank === 1 ? 'LEADING THE RACE' : rank === 2 ? 'SECOND PLACE' : 'THIRD PLACE'));
+        makeNode('span', 'eyebrow', rank === 1 ? 'Leading the race' : rank === 2 ? 'Second place' : 'Third place'));
       const name = makeNode('strong', 'podium-name', 'Open position');
       name.dataset.empireName = String(rank);
       const values = makeNode('div', 'podium-values'), amount = makeNode('div');
       const wager = makeNode('strong', '', '—');
       wager.dataset.empireWager = String(rank);
-      amount.append(makeNode('small', '', 'EMPIREDROP WAGER · USD'), wager);
+      amount.append(makeNode('small', '', 'Wager total · USD'), wager);
       const reward = makeNode('div'), prize = makeNode('strong', 'accent', '—');
       prize.dataset.empirePrize = String(rank);
-      reward.append(makeNode('small', '', 'PLACE REWARD · USD'), prize);
+      reward.append(makeNode('small', '', 'Place reward · USD'), prize);
       values.append(amount, reward); position.append(heading, name, values);
     } else {
       const name = makeNode('td', '', 'Open position'), wager = makeNode('td', 'number', '—');
@@ -161,7 +151,7 @@
   function render(board) {
     if (!board || !Array.isArray(board.rows)) return;
     if (Number.isFinite(Number(board.server_time))) clockOffsetMs = Number(board.server_time)*1000-Date.now();
-    if (board.shuffle_site?.race_description) shuffleDescription = String(board.shuffle_site.race_description);
+    if (typeof board.shuffle_site?.race_description === 'string') shuffleDescription = board.shuffle_site.race_description;
     schedule = board.schedule || schedule;
     const limit = renderCapacity(board);
     const rows = new Map(board.rows.map(row=>[Number(row.rank),row]));
@@ -181,11 +171,17 @@
       const badge=rank<=3?name?.closest('.podium-card')?.querySelector('.placement'):name?.closest('tr')?.querySelector('.rank');
       if(badge)badge.textContent=String(record?.source_rank||rank).padStart(2,'0');
     }
-    setText('empireMessage',board.label||'Awaiting EmpireDrop');
-    setText('empireChecked',board.updated_at?'Last verified: '+eastern(board.updated_at):'No verified updates yet');
+    const statusLabel = board.label === 'Updated' ? 'Up to date' : board.label || 'Awaiting verified EmpireDrop data';
+    setText('empireMessage', statusLabel);
+    const warning = id('empireWarning');
+    if (warning) { warning.hidden = !statusLabel.startsWith('Updates delayed'); setText('empireWarning', statusLabel); }
+    setText('empireChecked',board.updated_at?'Last verified: '+eastern(board.updated_at):'No verified update yet');
     setText('empireNext',board.next_check?'Next check: '+eastern(board.next_check):'Next check pending');
-    setText('empireRaceMode',schedule?.mode==='monthly'?'Monthly · 28th at 6 PM ET':'Custom dates · Eastern Time');
-    setText('empireDescription', 'The ' + (schedule?.mode === 'monthly' ? 'monthly' : 'custom') + ' EmpireDrop race for players using code Red. All wager totals are displayed in USD.');
+    setText('empireRaceMode', 'Eastern Time · USD');
+    const start = Number(schedule?.start_time), end = Number(schedule?.end_time);
+    setText('empireRaceWindow', Number.isFinite(start) && Number.isFinite(end) && start > 0 && end > start
+      ? eastern(start) + ' → ' + eastern(end) : 'Choose the race dates in EmpireDrop administration.');
+    setText('empireDescription', 'EmpireDrop wager totals for players using code Red, within the published race dates. All amounts are shown in USD.');
     setText('empireRewardsNote', Object.keys(rewards).length
       ? 'Players tied at the same provider place share that place’s reward.'
       : 'Placement rewards have not been set.');
@@ -203,7 +199,12 @@
     const data={...boot.empiredrop,shuffle_site:boot.site,server_time:boot.server_time};
     render(data);
   } catch { /* Server-rendered error state stays visible if bootstrap fails. */ }
-  window.setInterval(()=>{if(!document.hidden) renderCountdown();},1000);
+  // app.js owns the shared one-second tick; changing tabs creates no extra timers.
+  document.addEventListener('race:tick', event => {
+    if (document.hidden) return;
+    clockOffsetMs = event.detail.now * 1000 - Date.now();
+    renderCountdown(event.detail.now);
+  });
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)renderCountdown();});
   const initialTab = () => new URL(window.location.href).searchParams.get('provider') === 'empiredrop' ? empireTab : shuffleTab;
   select(initialTab(), false, false);

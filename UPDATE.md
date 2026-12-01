@@ -1,4 +1,4 @@
-# Update and recovery — 2026.12.01-admin-user-ids
+# Update and recovery — 2026.12.01-uniform-interface
 
 ## Existing installation
 
@@ -22,7 +22,7 @@ DigitalOcean documents the normal App Platform local filesystem as ephemeral: ht
 
 ## Check the installed release
 
-- /healthz returns 2026.12.01-admin-user-ids.
+- /healthz returns 2026.12.01-uniform-interface.
 - /readyz confirms readable and writable saved state.
 - EmpireDrop shows the intended race, Nov 30 3 PM → Dec 30 7 PM Eastern, unless a deliberate prior custom configuration was preserved.
 - Successful provider confirmation populates USD standings up to the actual race capacity. A queued refresh alone is not confirmation.
@@ -48,3 +48,11 @@ After updating, confirm the release, current dates, public $2,000 pool, and admi
 This release exposes the provider IDs that were already retained in current and historical snapshots. There is no new storage format, credential setup, or required date/prize reset. Existing saved IDs display immediately; an older current snapshot missing IDs needs a later successful provider response to fill them. Historical IDs remain exactly as recorded. Full private recovery already includes these fields and continues to preserve them.
 
 The complete project and update include the prior $2,000 pool, top-ten reward editor, schedule fixes, and admin layout. The public page keeps its masked names and opaque row IDs.
+
+## Interface overhaul update
+
+This version changes templates, shared styles, and browser controllers. There is no new state migration or provider reconfiguration requirement. Your saved calendars, prize allocations, provider IDs, account configuration and recovery data are retained.
+
+All CSS and JavaScript use the existing content-based asset versioning. Restart the application after replacing the files; a normal page reload then requests the new asset version. The browser UI still checks saved results every 90 seconds.
+
+Check both provider tabs after upgrading: their countdown, prize pool and leaderboard layout should match. In admin, use the section links, test the EmpireDrop player/ID search, and confirm your saved dates and rewards. This local package does not modify the hosted deployment.
