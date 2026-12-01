@@ -128,8 +128,10 @@
     };
   }
   function clearPrivateStatus() {
-    expired = true; validation = null;
+    expired = true; validation = preview = null; published = {};
     id('empireAdminRows')?.replaceChildren(); id('empireHistoryList')?.replaceChildren();
+    id('empirePreviewRows')?.replaceChildren();
+    id('empirePublished')?.removeAttribute('data-state');
     id('empireRacePicker')?.replaceChildren();
     for (const name of ['empireOfficialSlug', 'empireOfficialWindow', 'empireObservedRace', 'empireRacesResult']) text(name, '');
     for (const name of ['empireValidation', 'empireRacePickerWrap']) show(name, false);
@@ -158,14 +160,48 @@
   const post = (url, value, timeoutMs) => request(url, {method: 'POST',
     headers: {'Content-Type': 'application/json', 'X-CSRF-Token': csrf}, body: JSON.stringify(value)}, timeoutMs);
 
+  function playerCell(row) {
+    const cell = document.createElement('td'); cell.className = 'empire-player-cell';
+    const name = document.createElement('span'); name.className = 'empire-player-name';
+    name.textContent = String(row.username ?? ''); cell.append(name);
+    const providerId = typeof row.provider_id === 'string' && row.provider_id.trim() ? row.provider_id : '';
+    if (!providerId) {
+      const missing = document.createElement('span'); missing.className = 'empire-id-missing';
+      missing.textContent = 'ID not available'; cell.append(missing); return cell;
+    }
+    const identity = document.createElement('div'); identity.className = 'empire-player-id';
+    const label = document.createElement('span'); label.className = 'empire-id-label'; label.textContent = 'EmpireDrop ID';
+    const code = document.createElement('code'); code.dataset.empireProviderId = ''; code.textContent = providerId;
+    const button = document.createElement('button'); button.type = 'button'; button.className = 'empire-copy-id';
+    button.dataset.copyEmpireId = ''; button.textContent = 'Copy ID';
+    button.setAttribute('aria-label', 'Copy EmpireDrop ID for ' + String(row.username ?? 'this player'));
+    const status = document.createElement('span'); status.className = 'empire-copy-feedback'; status.dataset.copyFeedback = '';
+    status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite'); status.setAttribute('aria-atomic', 'true');
+    identity.append(label, code, button, status); cell.append(identity); return cell;
+  }
+  document.addEventListener('click', async event => {
+    const button = event.target.closest?.('[data-copy-empire-id]');
+    if (!button || expired || button.disabled) return;
+    const identity = button.closest('.empire-player-id');
+    const providerId = identity?.querySelector('[data-empire-provider-id]')?.textContent;
+    const status = identity?.querySelector('[data-copy-feedback]');
+    if (!providerId || !status) return;
+    button.disabled = true; status.textContent = 'Copying ID…';
+    try {
+      if (!navigator.clipboard?.writeText) throw Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(providerId);
+      if (!expired) status.textContent = 'ID copied.';
+    } catch {
+      if (!expired) status.textContent = 'Copy unavailable. Select the ID above to copy it manually.';
+    } finally { button.disabled = expired; }
+  });
   function tableRows(rows, emptyMessage) {
     const fragment = document.createDocumentFragment();
     for (const row of rows) {
       const tr = document.createElement('tr');
-      for (const [index, value] of [String(row.source_rank || row.rank).padStart(2, '0'), row.username, row.wager].entries()) {
-        const td = document.createElement('td'); td.textContent = String(value ?? '');
-        if (index === 2) td.className = 'number'; tr.append(td);
-      }
+      const rank = document.createElement('td'); rank.textContent = String(row.source_rank || row.rank).padStart(2, '0');
+      const wager = document.createElement('td'); wager.className = 'number'; wager.textContent = String(row.wager ?? '');
+      tr.append(rank, playerCell(row), wager);
       fragment.append(tr);
     }
     if (!rows.length) {
@@ -173,6 +209,16 @@
       td.colSpan = 3; td.className = 'empty'; td.textContent = emptyMessage; tr.append(td); fragment.append(tr);
     }
     return fragment;
+  }
+  const tableSignatures = new WeakMap();
+  function renderTableRows(container, rows, emptyMessage) {
+    if (!container) return;
+    const next = JSON.stringify([rows.map(row => [row.source_rank || row.rank,
+      row.username ?? '', row.provider_id ?? '', row.wager ?? '']), emptyMessage]);
+    // Preserve keyboard focus and manual ID selections during unchanged polls.
+    if (tableSignatures.get(container) === next) return;
+    container.replaceChildren(tableRows(rows, emptyMessage));
+    tableSignatures.set(container, next);
   }
   function renderHistory(history) {
     const entries = Array.isArray(history) ? history : [];
@@ -245,8 +291,8 @@
     const limit = Number(data.rows_limit || provider.provider_rows_limit) || 10;
     text('empirePublishedCapacity', `${limit} leaderboard positions`);
     text('empireRowsCapacity', `Up to ${limit} positions · USD`);
-    id('empireAdminRows')?.replaceChildren(tableRows((Array.isArray(data.rows) ? data.rows : []).slice(0, limit),
-      'No confirmed wagers for this period yet. Review the connection status above.'));
+    renderTableRows(id('empireAdminRows'), (Array.isArray(data.rows) ? data.rows : []).slice(0, limit),
+      'No confirmed wagers for this period yet. Review the connection status above.');
     renderHistory(data.history);
     for (const node of document.querySelectorAll('[data-credential]')) {
       const item = data.configured?.[node.dataset.credential];
@@ -295,6 +341,9 @@
     text('empirePreviewCount', Number.isInteger(value.qualified_players) ? String(value.qualified_players) : 'Not confirmed');
     text('empirePreviewLimit', provider.provider_rows_limit ? `${provider.provider_rows_limit} positions` : 'Not specified');
     text('empirePreviewCache', provider.cache_duration ? `${provider.cache_duration} seconds` : 'Not specified');
+    const previewRows = Array.isArray(value.rows) ? value.rows : [];
+    text('empirePreviewPlayersCount', previewRows.length ? `(${previewRows.length})` : '');
+    renderTableRows(id('empirePreviewRows'), previewRows, 'No confirmed players in this preview.');
     const configuredRewards = announcedPool(value.prize_pool) && value.prize_pool.rewards_configured;
     show('empirePreviewRewards', configuredRewards);
     id('empirePreviewRewardsList')?.replaceChildren(...(configuredRewards ? Array.from({length:10}, (_, index) => {

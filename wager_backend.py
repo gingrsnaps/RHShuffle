@@ -438,7 +438,8 @@ def create_app(root=None, testing=False):
                          'Race found. Its dates differ from the draft. Use the provider dates or select a matching race.'),
                 provider_race=inspection['provider_race'], schedule=period, prize_pool=prize_public(prizes),
                 qualified_players=inspection['qualified_players'], rows_limit=inspection['metadata']['provider_rows_limit'],
-                rows=[{k:r[k] for k in ('rank', 'source_rank', 'username', 'wager')} for r in inspection['rows']],
+                rows=[{k:r[k] for k in ('rank', 'source_rank', 'username', 'provider_id', 'wager')}
+                      for r in inspection['rows']],
                 comparison=inspection['comparison'], checked_at=inspection['checked_at'])
         except (ValueError, Conflict, ProviderError) as exc:
             code = 'conflict' if isinstance(exc, Conflict) else getattr(exc, 'kind', 'validation')

@@ -1,10 +1,10 @@
 # Start here — verified EmpireDrop race release
 
-**Release: 2026.12.01-prizes-admin-polish**
+**Release: 2026.12.01-admin-user-ids**
 
-For an existing installation, use **RedHunllef_EmpireDrop_Prizes_Admin_Update.zip**. Export a private recovery checkpoint and extract the update into a clean application folder. Stop the old process, then copy its current data/, private/, settings.json, and integrations.json into the new folder. Retain the previous folder for rollback and keep the same deployment environment settings. Using a clean folder prevents retired files from older releases being carried forward.
+For an existing installation, use **RedHunllef_EmpireDrop_User_IDs_Update.zip**. Export a private recovery checkpoint and extract the update into a clean application folder. Stop the old process, then copy its current data/, private/, settings.json, and integrations.json into the new folder. Retain the previous folder for rollback and keep the same deployment environment settings. Using a clean folder prevents retired files from older releases being carried forward.
 
-For a new installation, use **RedHunllef_EmpireDrop_Prizes_Admin_Full_Project.zip**. Bring a current private/recovery.seed.json if restoring existing progress. Runtime state is not bundled.
+For a new installation, use **RedHunllef_EmpireDrop_User_IDs_Full_Project.zip**. Bring a current private/recovery.seed.json if restoring existing progress. Runtime state is not bundled.
 
 ~~~bash
 python -m pip install -r requirements.txt
@@ -19,6 +19,10 @@ Untouched old automatic/monthly defaults adopt that race once. Deliberate custom
 A monthly reset prepares a draft; it does not silently replace this current custom race. Shuffle stays Tuesday 6 PM Eastern and retains its own independent settings.
 
 Read README.md for behavior, UPDATE.md for recovery, CHANGES.md for the implemented fixes, and VALIDATION.md for the executed checks.
+
+## User IDs
+
+Open **Admin → EmpireDrop**. Published standings show the full EmpireDrop user ID beneath each player's name, with **Copy ID**. After validating a draft, expand **Preview players & user IDs** to review the same identifiers before publishing. Saved race history includes IDs that were present when the results were recorded. A missing legacy ID is labeled **ID not available**. This display update requires no reset or new configuration.
 
 ## Prize correction
 

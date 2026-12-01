@@ -268,7 +268,8 @@ class EmpireHistoryTests(EmpirePersistenceFixture):
         summary = store.empire_history()[0]
         self.assertEqual(summary['status'], 'last_confirmed')
         self.assertEqual(summary['provider_start_et'], schedule(admin)['start_et'])
-        self.assertEqual(set(summary['rows'][0]), {'rank', 'source_rank', 'username', 'wager'})
+        self.assertEqual(set(summary['rows'][0]), {'rank', 'source_rank', 'username', 'provider_id', 'wager'})
+        self.assertEqual(summary['rows'][0]['provider_id'], 'synthetic-id')
         self.assertNotIn('source_signature', json.dumps(summary))
         self.assertNotIn('unexpected_private_metadata', json.dumps(summary))
         self.assertIn('unexpected_private_metadata', store.empire_history(raw=True)[0]['snapshot'])

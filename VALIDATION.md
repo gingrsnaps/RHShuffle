@@ -1,17 +1,27 @@
-# Validation — 2026.12.01-prizes-admin-polish
+# Validation — 2026.12.01-admin-user-ids
 
 ## Executed results
 
 | Check | Result |
 |---|---|
-| Python suite | 180 tests and 151 additional subtest cases passed; zero skipped |
+| Python suite | 193 tests and 160 additional subtest cases passed; zero skipped |
 | Node frontend tests | 17 passed |
-| Full Chromium workflow | 158 assertions passed |
-| Targeted archive-currency browser checks | 6 additional assertions passed |
-| Actual Waitress launch/restart smoke | 78 checks passed across two process launches |
+| Focused Chromium user-ID workflow | 40 assertions passed; zero browser runtime errors |
+| Actual Waitress launch/restart smoke | 91 checks passed across two process launches |
 | Runtime | Python 3.13.5 and Waitress 3.0.2, with all production dependencies installed |
 
-The four template tests and their 18 template subtests are included in the Python count. Desktop browser checks used 1440×1050 and 1920×1080; mobile checks used 375×812 and 390×812. There were no browser runtime errors or page-width overflows. Screenshots were inspected internally; synthetic QA images are not bundled as production content.
+The four template tests and their 18 template subtests are included in the Python count. Browser checks use the actual isolated Flask fixture, with desktop and mobile viewports. Screenshots are inspected internally; synthetic QA images are not bundled as production content.
+
+## User ID checks
+
+- Protected current status, validation preview, publication responses, and history expose the exact saved provider `user.hash_id` as `provider_id`.
+- Two identically masked names retain distinct IDs. Leading zeros and mixed case survive storage, restart, history, and full recovery.
+- A display-name change keeps the same provider identity and public opaque identifier.
+- Missing legacy IDs remain valid, without fabricated identifiers. Stale ID-less recovery material cannot overwrite a newer confirmed snapshot.
+- Failed provider checks retain last confirmed IDs and wagers. Malformed non-string recovered IDs cannot overwrite saved results.
+- Public HTML and JSON retain masked names and separate opaque identifiers, without raw provider IDs or private history. Logged-out requests cannot read protected identity endpoints.
+- Browser checks cover full IDs, accessible copy controls, clipboard success/failure feedback, 160-character mobile wrapping, markup treated as text, session-expiry cleanup, and preservation of keyboard focus/manual ID selection during unchanged polls.
+- The previous source, dates, prize pool, top-ten reward editor, and refresh cadence remain covered by the complete regression suite.
 
 ## Prize and scope checks
 
@@ -31,15 +41,15 @@ The four template tests and their 18 template subtests are included in the Pytho
 
 ## Browser and server evidence
 
-The actual browser suite exercised the Flask application and temporary JSON storage. It entered and published a synthetic ten-place reward schedule, observed the update on an already-open public tab, rebuilt a runtime from the saved store, and confirmed the same reward values. It also checked scope-change clearing, current-race reset, explicit zero, pool-only mode, invalid allocation handling, draft retention, input freezing, published summaries, links, history, countdowns, titles, and responsive layouts.
+The focused browser workflow uses the actual Flask application and temporary JSON storage. It checks ID rendering in server HTML and client updates, expands the validation player preview, publishes a reviewed fixture race, checks archived IDs, copies IDs, and verifies mobile readability. All accounts and provider responses are synthetic. The safe current-release receipt is docs/BROWSER_USER_IDS_VERIFICATION.json.
 
-The real `python wager_backend.py` entrypoint ran under Waitress twice. Its real worker loops used synthetic responses while outbound HTTP/socket access was blocked. Authenticated preview/publish, all admin routes, public output, readiness, recovery export, graceful shutdown, and restart passed all 78 assertions. Project private/data fingerprints remained unchanged. The test's reward allocation was temporary QA data and is not a bundled default.
+The real `python wager_backend.py` entrypoint ran under Waitress twice. Its real worker loops used synthetic responses while outbound HTTP/socket access was blocked. Authenticated current status, preview, publish, history, full recovery export, graceful shutdown, and restart preserved the exact provider IDs. Public responses omitted raw IDs throughout. All 91 assertions passed with zero server errors. Project private/data fingerprints remained unchanged. See docs/WAITRESS_USER_IDS_RESTART_VERIFICATION.json.
 
-Safe receipts are included as docs/BROWSER_PRIZE_VERIFICATION.json and docs/WAITRESS_PRIZE_RESTART_VERIFICATION.json.
+The prior prize/admin release's 158-assertion browser workflow, six archive-currency checks, and 78-check Waitress receipt remain in docs/BROWSER_PRIZE_VERIFICATION.json and docs/WAITRESS_PRIZE_RESTART_VERIFICATION.json as explicitly dated baseline evidence. They are not counted again as fresh user-ID browser checks.
 
 ## Provider and package limits
 
-This correction does not make new production API calls, choose a real per-place payout split, push to GitHub, or deploy the hosted site. It uses the previously verified current race, the supplied official OpenAPI contract, and the user's confirmed $2,000 announcement. The earlier dated API/transport records remain in docs/ as evidence of that earlier observation; they are not a new release's live connectivity claim.
+This user-ID update does not make new production API calls, choose a real per-place payout split, push to GitHub, or deploy the hosted site. It uses the previously verified current race, the supplied official OpenAPI contract, and the user's confirmed $2,000 announcement. The earlier dated API/transport records remain in docs/ as evidence of that earlier observation; they are not a new release's live connectivity claim.
 
 The production prize default is the current $2,000 pool only. Individual USD rewards remain unannounced until the administrator configures and publishes them. This avoids inventing an exact USD split from provider amounts denominated in its default currency.
 
@@ -54,4 +64,4 @@ python -m unittest discover -s tests -p 'test_*.py' -v
 node --test tests/test_frontend.cjs
 ~~~
 
-pytest can be installed separately as a development runner. Browser validation uses tests/serve_ui_fixture.py and tests/test_ui_browser.cjs with development-only Playwright/Chromium. No new production dependencies were added.
+pytest can be installed separately as a development runner. Browser validation uses tests/serve_ui_fixture.py with tests/test_admin_user_ids.cjs for this focused change, and tests/test_ui_browser.cjs for the full prize workflow, using development-only Playwright/Chromium. No new production dependencies were added.

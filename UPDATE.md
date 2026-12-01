@@ -1,4 +1,4 @@
-# Update and recovery — 2026.12.01-prizes-admin-polish
+# Update and recovery — 2026.12.01-admin-user-ids
 
 ## Existing installation
 
@@ -22,11 +22,12 @@ DigitalOcean documents the normal App Platform local filesystem as ephemeral: ht
 
 ## Check the installed release
 
-- /healthz returns 2026.12.01-prizes-admin-polish.
+- /healthz returns 2026.12.01-admin-user-ids.
 - /readyz confirms readable and writable saved state.
 - EmpireDrop shows the intended race, Nov 30 3 PM → Dec 30 7 PM Eastern, unless a deliberate prior custom configuration was preserved.
 - Successful provider confirmation populates USD standings up to the actual race capacity. A queued refresh alone is not confirmation.
 - All six admin sections remain available. A race publication updates the source, schedule, and initial verified standings together.
+- Admin EmpireDrop standings show the saved provider user ID under each name. Preview and saved-history rows show the same ID with a Copy ID action. Legacy rows without an ID remain readable and say ID not available.
 
 ## Rollback
 
@@ -41,3 +42,9 @@ Existing correctly selected November 30–December 30 EmpireDrop installations g
 Ten placement rewards are configured in the combined EmpireDrop editor. Published settings, current confirmed snapshots, archived terms, and private recovery include the exact integer-cent amounts. Malformed optional legacy prize metadata is retained inert while valid standings remain usable.
 
 After updating, confirm the release, current dates, public $2,000 pool, and admin prize editor. Configure individual USD rewards when ready; the total must balance before publishing them. Both provider headings and all refresh/counter intervals remain unchanged.
+
+## User ID display update
+
+This release exposes the provider IDs that were already retained in current and historical snapshots. There is no new storage format, credential setup, or required date/prize reset. Existing saved IDs display immediately; an older current snapshot missing IDs needs a later successful provider response to fill them. Historical IDs remain exactly as recorded. Full private recovery already includes these fields and continues to preserve them.
+
+The complete project and update include the prior $2,000 pool, top-ten reward editor, schedule fixes, and admin layout. The public page keeps its masked names and opaque row IDs.

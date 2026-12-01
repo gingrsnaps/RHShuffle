@@ -1,0 +1,416 @@
+{
+  "command": [
+    "/workspace/scratch/6ef777c291e6/.venv/bin/python",
+    "wager_backend.py"
+  ],
+  "server": "Waitress production entrypoint",
+  "provider_mode": "synthetic fixture; outbound requests and sockets blocked",
+  "started_utc": "2026-12-01T11:08:35.974182+00:00",
+  "workspace": "/workspace/scratch/6ef777c291e6/qa-user-ids-smoke/waitress-dzxkn0vf",
+  "ok": true,
+  "checks": [
+    {
+      "check": "first-start actual production entrypoint serves health",
+      "passed": true
+    },
+    {
+      "check": "GET / returns 200",
+      "passed": true
+    },
+    {
+      "check": "Both provider panels render",
+      "passed": true
+    },
+    {
+      "check": "Brand and race title use exact requested heading",
+      "passed": true
+    },
+    {
+      "check": "Boss navigation stays removed",
+      "passed": true
+    },
+    {
+      "check": "Real server identifies app",
+      "passed": true
+    },
+    {
+      "check": "GET /readyz returns 200",
+      "passed": true
+    },
+    {
+      "check": "Readiness succeeds",
+      "passed": true
+    },
+    {
+      "check": "Retired route /boss returns 404",
+      "passed": true
+    },
+    {
+      "check": "Retired route /api/boss returns 404",
+      "passed": true
+    },
+    {
+      "check": "Retired route /admin/boss returns 404",
+      "passed": true
+    },
+    {
+      "check": "Retired route /admin/boss/status returns 404",
+      "passed": true
+    },
+    {
+      "check": "Retired route /play returns 404",
+      "passed": true
+    },
+    {
+      "check": "Retired route /gaming returns 404",
+      "passed": true
+    },
+    {
+      "check": "Unsigned admin status denied",
+      "passed": true
+    },
+    {
+      "check": "Real workers populate both public provider feeds",
+      "passed": true
+    },
+    {
+      "check": "Shuffle remains USD with 90-second site refresh",
+      "passed": true
+    },
+    {
+      "check": "EmpireDrop is native USD, eight rows and ten places",
+      "passed": true
+    },
+    {
+      "check": "EmpireDrop inclusive end normalized to exact cutoff",
+      "passed": true
+    },
+    {
+      "check": "Current known race advertises the USD 2000 pool immediately",
+      "passed": true
+    },
+    {
+      "check": "Current fallback invents no placement split",
+      "passed": true
+    },
+    {
+      "check": "Initial public output omits raw provider IDs",
+      "passed": true
+    },
+    {
+      "check": "GET /admin/login returns 200",
+      "passed": true
+    },
+    {
+      "check": "Real password login succeeds",
+      "passed": true
+    },
+    {
+      "check": "GET /admin?tab=empiredrop returns 200",
+      "passed": true
+    },
+    {
+      "check": "GET /admin?tab=overview returns 200",
+      "passed": true
+    },
+    {
+      "check": "GET /admin?tab=shuffle returns 200",
+      "passed": true
+    },
+    {
+      "check": "GET /admin?tab=empiredrop returns 200",
+      "passed": true
+    },
+    {
+      "check": "GET /admin?tab=race returns 200",
+      "passed": true
+    },
+    {
+      "check": "GET /admin?tab=players returns 200",
+      "passed": true
+    },
+    {
+      "check": "GET /admin?tab=settings returns 200",
+      "passed": true
+    },
+    {
+      "check": "GET /admin/empiredrop/status returns 200",
+      "passed": true
+    },
+    {
+      "check": "Admin reports running provider and 300-second cache",
+      "passed": true
+    },
+    {
+      "check": "Protected current status contains exact provider user IDs",
+      "passed": true
+    },
+    {
+      "check": "Actual server validates source and schedule draft",
+      "passed": true
+    },
+    {
+      "check": "Preview retains eight real fixture rows",
+      "passed": true
+    },
+    {
+      "check": "Protected HTTP preview includes exact provider user IDs",
+      "passed": true
+    },
+    {
+      "check": "HTTP preview validates the complete synthetic reward schedule",
+      "passed": true
+    },
+    {
+      "check": "HTTP preview allocation equals advertised USD 2000 pool",
+      "passed": true
+    },
+    {
+      "check": "GET /admin/empiredrop/status returns 200",
+      "passed": true
+    },
+    {
+      "check": "Preview does not change published selection",
+      "passed": true
+    },
+    {
+      "check": "Actual server atomically publishes reviewed selection",
+      "passed": true
+    },
+    {
+      "check": "Protected publish response includes exact provider user IDs",
+      "passed": true
+    },
+    {
+      "check": "Protected history preserves the previous race user IDs",
+      "passed": true
+    },
+    {
+      "check": "GET /public-state returns 200",
+      "passed": true
+    },
+    {
+      "check": "Published source visible immediately",
+      "passed": true
+    },
+    {
+      "check": "Published public output still omits raw provider IDs",
+      "passed": true
+    },
+    {
+      "check": "Shuffle standings unaffected by EmpireDrop publish",
+      "passed": true
+    },
+    {
+      "check": "Shuffle dates prizes and refresh unchanged by publication",
+      "passed": true
+    },
+    {
+      "check": "Published USD 2000 prize pool visible immediately",
+      "passed": true
+    },
+    {
+      "check": "Published ten-place rewards visible immediately",
+      "passed": true
+    },
+    {
+      "check": "All ten synthetic paid positions are explicit",
+      "passed": true
+    },
+    {
+      "check": "GET /admin/recovery-backup returns 200",
+      "passed": true
+    },
+    {
+      "check": "Actual recovery export preserves the pool and ten rewards",
+      "passed": true
+    },
+    {
+      "check": "Actual recovery export snapshot carries the same source-bound terms",
+      "passed": true
+    },
+    {
+      "check": "Full recovery export preserves current provider user IDs",
+      "passed": true
+    },
+    {
+      "check": "Full recovery export preserves historical provider user IDs",
+      "passed": true
+    },
+    {
+      "check": "GET /admin/health-report returns 200",
+      "passed": true
+    },
+    {
+      "check": "No server errors during first-start checks",
+      "passed": true
+    },
+    {
+      "check": "All state remains under isolated key",
+      "passed": true
+    },
+    {
+      "check": "first-start graceful SIGTERM exit",
+      "passed": true
+    },
+    {
+      "check": "restart actual production entrypoint serves health",
+      "passed": true
+    },
+    {
+      "check": "GET /readyz returns 200",
+      "passed": true
+    },
+    {
+      "check": "Restart readiness succeeds",
+      "passed": true
+    },
+    {
+      "check": "Real workers populate both public provider feeds",
+      "passed": true
+    },
+    {
+      "check": "Published selection survives process restart",
+      "passed": true
+    },
+    {
+      "check": "Published USD prize pool survives real process restart",
+      "passed": true
+    },
+    {
+      "check": "Published ten-place rewards survive real process restart",
+      "passed": true
+    },
+    {
+      "check": "Shuffle public settings and rows survive unchanged",
+      "passed": true
+    },
+    {
+      "check": "Custom provider dates survive restart",
+      "passed": true
+    },
+    {
+      "check": "GET /admin/login returns 200",
+      "passed": true
+    },
+    {
+      "check": "Real password login succeeds",
+      "passed": true
+    },
+    {
+      "check": "GET /admin?tab=empiredrop returns 200",
+      "passed": true
+    },
+    {
+      "check": "GET /admin/empiredrop/status returns 200",
+      "passed": true
+    },
+    {
+      "check": "Admin selection is durable",
+      "passed": true
+    },
+    {
+      "check": "Protected current IDs survive a real Waitress restart",
+      "passed": true
+    },
+    {
+      "check": "Protected history IDs survive a real Waitress restart",
+      "passed": true
+    },
+    {
+      "check": "Public output after restart omits raw provider IDs",
+      "passed": true
+    },
+    {
+      "check": "Custom mode remains custom after restart",
+      "passed": true
+    },
+    {
+      "check": "GET /admin/health-report returns 200",
+      "passed": true
+    },
+    {
+      "check": "No server errors after restart",
+      "passed": true
+    },
+    {
+      "check": "Saved password hash unchanged across restart",
+      "passed": true
+    },
+    {
+      "check": "Saved calendar unchanged across restart",
+      "passed": true
+    },
+    {
+      "check": "Canonical prize settings unchanged across restart",
+      "passed": true
+    },
+    {
+      "check": "Saved current raw IDs persist across restart",
+      "passed": true
+    },
+    {
+      "check": "Saved archived raw IDs persist across restart",
+      "passed": true
+    },
+    {
+      "check": "Saved source-bound snapshot retains prize settings after worker refresh",
+      "passed": true
+    },
+    {
+      "check": "Saved Shuffle settings unchanged across restart",
+      "passed": true
+    },
+    {
+      "check": "restart graceful SIGTERM exit",
+      "passed": true
+    },
+    {
+      "check": "No outbound HTTP or socket attempted",
+      "passed": true
+    },
+    {
+      "check": "Project private and data files unchanged",
+      "passed": true
+    }
+  ],
+  "check_count": 91,
+  "fixture_calls": {
+    "kick": 2,
+    "empiredrop": 3,
+    "shuffle": 6
+  },
+  "outgoing_network_attempts": 0,
+  "restarts": 1,
+  "process_launches": 2,
+  "saved_calendar": {
+    "mode": "custom",
+    "start_time": 1796068800,
+    "end_time": 1798675200
+  },
+  "provider_rows": {
+    "shuffle": 2,
+    "empiredrop": 8
+  },
+  "prize_pool_usd": "2000.00",
+  "synthetic_reward_schedule_usd": {
+    "1": "600.00",
+    "2": "400.00",
+    "3": "250.00",
+    "4": "200.00",
+    "5": "150.00",
+    "6": "125.00",
+    "7": "100.00",
+    "8": "75.00",
+    "9": "50.00",
+    "10": "50.00"
+  },
+  "source_tree": "/workspace/scratch/6ef777c291e6/release-user-ids/redhunllef",
+  "production_private_data_unchanged": true,
+  "checked_provider_id_count": 8,
+  "public_raw_provider_ids_absent": true,
+  "limitation": "Provider responses and placement rewards were synthetic QA data. This does not choose or publish a real payout split. Browser interactions and real upstream transport were not tested here.",
+  "python_version": "3.13.5",
+  "waitress_version": "3.0.2",
+  "finished_utc": "2026-12-01T11:08:52.980239+00:00"
+}

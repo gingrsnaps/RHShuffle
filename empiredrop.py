@@ -847,7 +847,8 @@ class EmpireDropBoard:
         state = self._public_view(admin, site, saved, now)
         keys = self._keys()
         state.update(rows=[{'rank': r['rank'], 'source_rank': r.get('source_rank', r['rank']),
-                            'username': r['username'], 'wager': r['wager']} for r in saved.get('rows', [])],
+                            'username': r['username'], 'provider_id': r.get('provider_id', ''),
+                            'wager': r['wager']} for r in saved.get('rows', [])],
                      attempt_at=saved.get('attempt_at', 0), error=saved.get('error', ''),
                      error_kind=saved.get('error_kind', ''), http_status=saved.get('http_status'),
                      next_action=NEXT_ACTIONS.get(saved.get('error_kind'), ''),

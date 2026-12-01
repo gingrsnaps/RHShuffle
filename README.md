@@ -1,6 +1,14 @@
 # RedHunllef Wager Race
 
-Release **2026.12.01-prizes-admin-polish**. A single Python application with JSON storage, independent Shuffle and EmpireDrop leaderboards, and a verified race editor.
+Release **2026.12.01-admin-user-ids**. A single Python application with JSON storage, independent Shuffle and EmpireDrop leaderboards, and a verified race editor.
+
+## EmpireDrop user IDs in admin
+
+Admin → EmpireDrop now shows each player's full EmpireDrop user ID below their name in published standings, the validation preview, and saved race history. **Copy ID** copies that exact value. The ID comes from the provider's `user.hash_id` field and is retained as `provider_id` in the saved snapshot. It distinguishes players even when the provider masks their names identically.
+
+Already saved IDs become visible immediately after updating. Older rows without a saved ID show **ID not available**; a later verified provider response can supply it for the current race. History never invents missing IDs. Existing snapshots and full private recovery retain the IDs through restart and restore.
+
+Public standings keep masked names and their separate opaque row identifiers. These admin IDs do not change schedules, prizes, provider selection, or refresh intervals. See docs/ADMIN_USER_IDS.md for the display and recovery behavior.
 
 ## The EmpireDrop race in this release
 

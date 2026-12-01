@@ -1,4 +1,16 @@
-# Changes — 2026.12.01-prizes-admin-polish
+# Changes — 2026.12.01-admin-user-ids
+
+## Added EmpireDrop user IDs
+
+- Show the full provider `user.hash_id` beneath each player name in protected current standings, the validation preview, and saved race history.
+- Add a Copy ID action with accessible feedback. Long IDs wrap on smaller screens; unavailable clipboard access leaves the ID selectable.
+- Preserve keyboard focus and selected ID text when background polling returns unchanged standings.
+- Keep missing legacy IDs explicit as ID not available. Never substitute a username, Steam ID, row number, or public opaque identifier.
+- Expose the existing saved `provider_id` through protected status, preview, and history projections. Current IDs and historical IDs survive restart and full recovery.
+- Preserve public masking and the separate public row IDs used by placement arrows.
+- Retain the prior prize editor, admin layout, schedules, refresh intervals, accounts, and configuration. This focused update adds no production dependencies or storage migration.
+
+## Included from the prior prize/admin release
 
 ## Corrected missing EmpireDrop prizes
 

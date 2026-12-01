@@ -567,7 +567,8 @@ class Store:
         for record in reversed(records):
             summary = {key: record[key] for key in fields if key in record}
             summary.update(status='last_confirmed', last_success=record['updated_at'],
-                rows=[{key: row[key] for key in ('rank', 'source_rank', 'username', 'wager') if key in row}
+                rows=[{**{key: row[key] for key in ('rank', 'source_rank', 'username', 'wager') if key in row},
+                       'provider_id': row.get('provider_id', '')}
                       for row in record['snapshot'].get('rows', [])])
             result.append(summary)
         return result

@@ -149,6 +149,16 @@ body[data-page=admin] .header-inner{min-height:66px}
 .admin-main .preview-rewards{margin-top:16px}.admin-main .preview-rewards ol{list-style:none;margin:10px 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 18px}
 .admin-main .preview-rewards li{display:flex;justify-content:space-between;gap:10px;padding-block:5px;font-size:.76rem;border-bottom:1px solid #3d333f}.admin-main .preview-rewards li strong{font-variant-numeric:tabular-nums}
 .admin-main .pool-scope-notice{color:#f1c18d!important}.admin-main .archive-prize-pool{color:#f5ccd7}
+.admin-main .empire-player-name{display:block;overflow-wrap:anywhere}
+.admin-main .empire-player-id{display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin-top:7px;min-width:0}
+.admin-main .empire-id-label,.admin-main .empire-id-missing{font-size:.65rem;line-height:1.45;color:#b8adbf}
+.admin-main .empire-id-missing{display:block;margin-top:6px}
+.admin-main .empire-player-id code{display:block;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:break-word;user-select:all;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.7rem;line-height:1.55;color:#dfd4e6;background:none;padding:0}
+.admin-main .empire-copy-id{border:1px solid #674052;border-radius:6px;padding:5px 9px;margin-top:2px;min-height:30px;background:#2d2029;color:#f2d2de;font:inherit;font-size:.68rem;line-height:1.25;text-align:left;cursor:pointer}
+.admin-main .empire-copy-id:hover{background:#432735}.admin-main .empire-copy-id:disabled{opacity:.6;cursor:wait}
+.admin-main .empire-copy-feedback{font-size:.66rem;line-height:1.5;color:#d8c9e2;overflow-wrap:anywhere}
+.admin-main .empire-copy-feedback:empty{display:none}
+.admin-main .empire-preview-players{margin-top:16px}.admin-main .empire-preview-players .table-scroll{margin-top:14px;max-height:440px;overflow:auto}
 .admin-main .admin-diagnostics{margin-top:18px}.admin-main .admin-foot{margin-top:18px}
 @media(min-width:1700px){.empire-workspace{grid-template-columns:minmax(0,1.6fr) minmax(420px,1fr);gap:22px}.admin-main .panel{padding:24px}.admin-main .preview-facts{grid-template-columns:repeat(4,minmax(0,1fr))}.admin-main .preview-facts .preview-pool{grid-column:1/-1}}
 @media(max-width:1199px){.empire-workspace{grid-template-columns:1fr;grid-template-rows:none;gap:16px}.empire-workspace>.empire-published,.empire-workspace>.empire-editor,.empire-workspace>.empire-results{grid-column:auto;grid-row:auto}.admin-main .published-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-main .empire-results>.table-scroll{max-height:none}}
