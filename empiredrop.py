@@ -37,6 +37,9 @@ DEFAULT_RACE = {'mode': 'monthly', 'day': 28, 'hour': 18}
 CURRENT_RACE_SLUG = '2000-code-red-leaderboard-7582tql1zt'
 VERIFIED_CURRENT_RACE = {'mode': 'custom', 'start_time': 1796068800, 'end_time': 1798675200}
 CURRENT_RACE_URL = REFERRAL_URL + '/' + CURRENT_RACE_SLUG
+CURRENT_PRIZE_POOL_MINOR = 200000
+MAX_PRIZE_POOL_MINOR = 100_000_000_000  # USD 1 billion; reject unbounded admin input.
+PRIZE_PLACES = 10
 
 # The current partner contract is fixed. Old generic field mappings are only
 # accepted as migration input; none of them can change a live request.
@@ -55,11 +58,11 @@ FX_TTL = 12 * 3600
 FX_MAX_AGE = 7 * 86400
 
 NEXT_ACTIONS = {
-    'configuration': 'Add the provider-issued API keys in Advanced connection settings.',
+    'configuration': 'Add the provider-issued keys in the API credentials section.',
     'access': 'Check the EmpireDrop key permissions and allowed server IP in its partner dashboard.',
-    'no_race': 'Open Available races below. The provider needs a wager race matching the saved dates.',
-    'ambiguous': 'Choose the intended matching race in Advanced connection settings, then save.',
-    'schedule': 'Compare the saved and provider dates. Select a matching race or save the intended dates.',
+    'no_race': 'Open race selection in the editor. The provider needs a wager race matching the selected dates.',
+    'ambiguous': 'Choose the intended race in the editor, validate its details, and publish.',
+    'schedule': 'Compare the website and provider dates in the editor, then validate and publish matching details.',
     'race_type': 'Select a WAGER race using the RANKING engine.',
     'not_found': 'Use automatic selection, or select an available race from the current provider list.',
     'rate_limit': 'No action needed. The next check will respect the provider retry time.',
@@ -173,6 +176,114 @@ def source_url(slug):
     return REFERRAL_URL + '/' + slug if slug else REFERRAL_URL
 
 
+def parse_prize_amount(value):
+    """An explicit USD amount in whole cents; blank means not announced."""
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return None
+    if isinstance(value, bool) or not isinstance(value, (str, int, Decimal)):
+        raise ValueError('Enter a USD amount with at most two decimal places.')
+    text = str(value).strip()
+    if text.startswith('$'):
+        text = text[1:].strip()
+    if not re.fullmatch(r'(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.[0-9]{1,2})?', text) or len(text) > 30:
+        raise ValueError('Enter a nonnegative USD amount with at most two decimal places.')
+    minor = int(Decimal(text.replace(',', '')) * 100)
+    if minor > MAX_PRIZE_POOL_MINOR:
+        raise ValueError('The USD prize amount is too large.')
+    return minor
+
+
+def validate_prize_settings(value):
+    """Keep an operator's USD announcement separate from provider prize currency."""
+    if value is None or (isinstance(value, dict) and not value):
+        return {}
+    allowed = {'race_slug', 'start_time', 'end_time', 'currency', 'pool_minor', 'basis', 'rewards_minor'}
+    if not isinstance(value, dict) or set(value) - allowed:
+        raise ValueError('EmpireDrop prize settings must be a scoped USD announcement.')
+    slug, start, end = value.get('race_slug'), value.get('start_time'), value.get('end_time')
+    pool, rewards = value.get('pool_minor'), value.get('rewards_minor', {})
+    if (not isinstance(slug, str) or not SLUG.fullmatch(slug)
+            or type(start) is not int or type(end) is not int or not 0 < start < end <= 4102444799
+            or value.get('currency') != 'USD' or value.get('basis') != 'admin_announced'
+            or (pool is not None and (type(pool) is not int or not 0 <= pool <= MAX_PRIZE_POOL_MINOR))):
+        raise ValueError('EmpireDrop prize settings contain an invalid source, period, or USD amount.')
+    if not isinstance(rewards, dict):
+        raise ValueError('EmpireDrop placement rewards must be an object.')
+    if rewards:
+        if set(rewards) != {str(rank) for rank in range(1, PRIZE_PLACES + 1)}:
+            raise ValueError('Set a USD reward for every place from 1 to 10; use 0 for an unpaid place.')
+        if any(type(amount) is not int or not 0 <= amount <= MAX_PRIZE_POOL_MINOR for amount in rewards.values()):
+            raise ValueError('Each placement reward must be a nonnegative USD amount.')
+        if pool is None or sum(rewards.values()) != pool:
+            raise ValueError('The ten placement rewards must add up exactly to the announced USD prize pool.')
+    return dict(race_slug=slug, start_time=start, end_time=end, currency='USD', pool_minor=pool,
+                basis='admin_announced', rewards_minor={str(rank): rewards[str(rank)]
+                    for rank in range(1, PRIZE_PLACES + 1)} if rewards else {})
+
+
+def prize_announcement(admin, site=None, race_slug=None):
+    """Resolve only the published source and exact period, never an unrelated pool."""
+    site = site or schedule(admin)
+    slug = (admin.get('empiredrop_api', {}).get('race_slug', '') if race_slug is None else race_slug)
+    saved = validate_prize_settings(admin.get('empiredrop_prizes'))
+    if (saved and saved['race_slug'] == slug and saved['start_time'] == site['start_time']
+            and saved['end_time'] == site['end_time']):
+        return saved
+    # The user confirmed this advertised USD pool. The API's total_prizes and
+    # prizes[].amount use a different currency; never relabel those as dollars.
+    if (slug == CURRENT_RACE_SLUG and site['start_time'] == VERIFIED_CURRENT_RACE['start_time']
+            and site['end_time'] == VERIFIED_CURRENT_RACE['end_time']):
+        return dict(race_slug=slug, start_time=site['start_time'], end_time=site['end_time'], currency='USD',
+                    pool_minor=CURRENT_PRIZE_POOL_MINOR, basis='admin_announced', rewards_minor={})
+    return {}
+
+
+def prize_public(value):
+    value = validate_prize_settings(value)
+    pool, rewards = value.get('pool_minor'), value.get('rewards_minor', {})
+    dollars = lambda amount: Decimal(amount) / 100
+    return dict(announced=pool is not None, amount=f'{dollars(pool):.2f}' if pool is not None else '',
+                formatted=f'${dollars(pool):,.2f}' if pool is not None else 'Not announced',
+                currency='USD', basis=value.get('basis', ''), race_slug=value.get('race_slug', ''),
+                start_time=value.get('start_time', 0), end_time=value.get('end_time', 0),
+                rewards_configured=bool(rewards),
+                rewards={rank: f'${dollars(amount):,.2f}' for rank, amount in rewards.items()},
+                rewards_amount={rank: f'{dollars(amount):.2f}' for rank, amount in rewards.items()},
+                allocated_amount=f'{dollars(sum(rewards.values())):.2f}',
+                allocated_formatted=f'${dollars(sum(rewards.values())):,.2f}',
+                paid_places=sum(amount > 0 for amount in rewards.values()) if rewards else None)
+
+
+def prize_inputs(body):
+    """Reject malformed/incomplete money fields before spending a provider call."""
+    result = {}
+    if 'prize_pool_usd' in body:
+        result['pool_minor'] = parse_prize_amount(body['prize_pool_usd'])
+    if 'prize_rewards_usd' in body:
+        submitted = body['prize_rewards_usd']
+        if not isinstance(submitted, dict) or set(submitted) - {str(rank) for rank in range(1, PRIZE_PLACES + 1)}:
+            raise ValueError('Submit placement rewards for positions 1 to 10.')
+        parsed = {rank: parse_prize_amount(amount) for rank, amount in submitted.items()}
+        rewards = {} if all(amount is None for amount in parsed.values()) else parsed
+        if rewards and (set(rewards) != {str(rank) for rank in range(1, PRIZE_PLACES + 1)}
+                        or any(amount is None for amount in rewards.values())):
+            raise ValueError('Set a USD reward for every place from 1 to 10; use 0 for an unpaid place.')
+        if rewards and 'pool_minor' in result and sum(rewards.values()) != result['pool_minor']:
+            raise ValueError('The ten placement rewards must add up exactly to the announced USD prize pool.')
+        result['rewards_minor'] = rewards
+    return result
+
+
+def draft_prizes(body, admin, site, slug):
+    """Validate the submitted announcement before it becomes a publish ticket."""
+    current = prize_announcement(admin, site, slug)
+    fields = prize_inputs(body)
+    pool = fields.get('pool_minor', current.get('pool_minor'))
+    rewards = fields.get('rewards_minor', current.get('rewards_minor', {}))
+    return validate_prize_settings(dict(race_slug=slug, start_time=site['start_time'], end_time=site['end_time'],
+        currency='USD', pool_minor=pool, basis='admin_announced', rewards_minor=rewards))
+
+
 class EmpireDropBoard:
     def __init__(self, config, store):
         self.config, self.store = config, store
@@ -193,7 +304,8 @@ class EmpireDropBoard:
     def configuration_token(self, admin=None):
         if admin is None:
             _, admin = self.store.admin()
-        content = [schedule_token(admin), self._signature(self._settings(admin))]
+        content = [schedule_token(admin), self._signature(self._settings(admin)),
+                   validate_prize_settings(admin.get('empiredrop_prizes'))]
         return hashlib.sha256(json.dumps(content).encode()).hexdigest()[:32]
 
     def _settings(self, admin=None):
@@ -449,7 +561,8 @@ class EmpireDropBoard:
         return dict(**metadata, scope=scope_id(site), source_signature=self._signature(options),
                     rows=copy.deepcopy(inspection['rows']), updated_at=stamp, attempt_at=stamp,
                     changed_at=stamp, error='', error_kind='', http_status=200,
-                    observed_race=copy.deepcopy(observed))
+                    observed_race=copy.deepcopy(observed),
+                    prize_announcement=prize_announcement(admin, site, observed['race_slug']))
 
     def accepted_snapshot(self, value):
         """Adopt an already committed atomic publication without refetching."""
@@ -636,6 +749,13 @@ class EmpireDropBoard:
                     self.not_before = max(self.not_before, self.retry_until)
                     self.next_check = self.not_before
                 LOG.warning('EmpireDrop check incomplete (%s, HTTP %s).', exc.kind, exc.status or 'none')
+            # Carry the same scoped USD announcement into recovery/history. A
+            # provider failure does not remove an already announced prize pool.
+            selected = options['race_slug'] or next_value.get('race_slug', '')
+            confirmed_scope = (next_value.get('race_slug') == selected
+                and next_value.get('start_time') == site['start_time']
+                and next_value.get('end_time') == site['end_time'])
+            next_value['prize_announcement'] = prize_announcement(admin, site, selected) if confirmed_scope else {}
             latest_revision, latest = self.store.admin()
             if (latest_revision != revision or scope_id(schedule(latest)) != scope
                     or self._signature(self._settings(latest)) != signature):
@@ -661,7 +781,9 @@ class EmpireDropBoard:
             with self.lock:
                 self.checking = False
 
-    def _visible(self, site):
+    def _visible(self, site, admin=None):
+        if admin is None:
+            _, admin = self.store.admin()
         with self.lock:
             value = copy.deepcopy(self.saved)
         if value.get('scope') != scope_id(site):
@@ -669,8 +791,8 @@ class EmpireDropBoard:
         if value.get('source_mode') == 'legacy_date_range':
             return {**value, 'rows': [], 'updated_at': 0, 'error': 'Verifying the current partner source.',
                     'error_kind': 'source_migration'}
-        if value.get('source_signature') and value['source_signature'] != self._signature():
-            return {**value, 'rows': [], 'updated_at': 0, 'error': 'Checking the saved provider selection.',
+        if value.get('source_signature') and value['source_signature'] != self._signature(self._settings(admin)):
+            return {'rows': [], 'updated_at': 0, 'error': 'Checking the saved provider selection.',
                     'error_kind': 'source_changed'}
         if any(not isinstance(row, dict) or not str(row.get('wager', '')).startswith('$')
                for row in value.get('rows', [])):
@@ -680,12 +802,19 @@ class EmpireDropBoard:
         return value
 
     def public(self, unused_shuffle_site=None):
-        site = self._schedule()
-        saved = self._visible(site)
-        rows_limit = min(100, max(1, int(saved.get('provider_rows_limit') or 10)))
+        _, admin = self.store.admin()
+        now = time.time()
+        site = schedule(admin, now)
+        saved = self._visible(site, admin)
+        return self._public_view(admin, site, saved, now)
+
+    def _public_view(self, admin, site, saved, now):
+        """Project source, dates, standings and prizes from one admin snapshot."""
+        raw_limit = saved.get('provider_rows_limit')
+        rows_limit = min(100, max(1, raw_limit)) if type(raw_limit) is int else 10
         rows = saved.get('rows', [])[:rows_limit]
         error = saved.get('error', '')
-        phase = 'upcoming' if time.time() < site['start_time'] else 'finished' if time.time() >= site['end_time'] else 'active'
+        phase = 'upcoming' if now < site['start_time'] else 'finished' if now >= site['end_time'] else 'active'
         if phase == 'upcoming':
             rows = []
         label = ('Race starts soon' if phase == 'upcoming' else
@@ -694,7 +823,6 @@ class EmpireDropBoard:
                  'Updates delayed · checking the provider' if error else
                  'Completed race · last confirmed results' if phase == 'finished' and rows else
                  'Updated' if saved.get('updated_at') else 'Awaiting verified EmpireDrop data')
-        _, admin = self.store.admin()
         selected = self._settings(admin)['race_slug'] or saved.get('race_slug', '')
         return {'rows': [{'rank': row['rank'], 'username': row['username'][:2]+'******', 'wager': row['wager'],
                           'id': hashlib.sha256((str(admin['secret_key'])+scope_id(site)+
@@ -704,6 +832,7 @@ class EmpireDropBoard:
                 'currency': 'USD', 'source_currency': saved.get('source_currency', ''),
                 'fx_note': saved.get('fx_note', 'USD · waiting for verified data'), 'referral_url': REFERRAL_URL,
                 'source_url': source_url(selected), 'rows_limit': rows_limit,
+                'prize_pool': prize_public(prize_announcement(admin, site, selected)),
                 'provider_race': {k: saved.get(k) for k in ('race_slug', 'provider_name', 'provider_start_et',
                     'provider_end_et', 'cache_duration', 'provider_rows_limit', 'source_mode', 'source_currency',
                     'fx_date', 'fx_rate')},
@@ -711,16 +840,18 @@ class EmpireDropBoard:
                 'code': CODE, 'next_check': self.next_check, 'state': phase}
 
     def private_status(self, unused_shuffle_site=None):
-        site, opts = self._schedule(), self._settings()
-        saved = self._visible(site)
-        state = self.public()
+        _, admin = self.store.admin()
+        now = time.time()
+        site, opts = schedule(admin, now), self._settings(admin)
+        saved = self._visible(site, admin)
+        state = self._public_view(admin, site, saved, now)
         keys = self._keys()
         state.update(rows=[{'rank': r['rank'], 'source_rank': r.get('source_rank', r['rank']),
                             'username': r['username'], 'wager': r['wager']} for r in saved.get('rows', [])],
                      attempt_at=saved.get('attempt_at', 0), error=saved.get('error', ''),
                      error_kind=saved.get('error_kind', ''), http_status=saved.get('http_status'),
                      next_action=NEXT_ACTIONS.get(saved.get('error_kind'), ''),
-                     configuration=opts, configuration_token=self.configuration_token(),
+                     configuration=opts, configuration_token=self.configuration_token(admin),
                      observed_race=copy.deepcopy(self.observed_race or saved.get('observed_race') or {}),
                      history=self.store.empire_history() if hasattr(self.store, 'empire_history') else [],
                      next_period_policy=('This selected race stays published when it ends. Choose and verify the next race.'
@@ -728,7 +859,7 @@ class EmpireDropBoard:
                          'Monthly dates advance automatically; a selected race must match each new period.' if opts['race_slug'] else
                          'Discover the next running race matching the monthly template.'),
                      schedule={**state['schedule'], 'start_input': site['start_input'], 'end_input': site['end_input'],
-                               'token': schedule_token(self.store.admin()[1])},
+                               'token': schedule_token(admin)},
                      configured={key: {'configured': bool(keys.get(key)),
                                        'source': self.config.sources.get(key, 'missing'),
                                        'masked': '••••'+keys[key][-4:] if keys.get(key) else ''}

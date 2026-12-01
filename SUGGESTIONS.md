@@ -1,27 +1,30 @@
-# Improvements and operational follow-through
+# Improvements applied and useful next steps
 
-## Implemented in this release
+## Applied in this package
 
 | Improvement | Result |
 |---|---|
-| Verify source and dates together | One draft, provider comparison, and atomic publication |
-| Use the actual current race | Verified Red race shortcut and conservative default migration |
-| Preserve drafts on failure | Rejected requests and conflicts leave the editor intact |
-| Expose useful provider diagnostics | Last confirmation, next check, error category, source, dates, cache, and currency |
-| Respect actual race capacity | Ten places for the current provider race, with dynamic supported capacity |
-| Keep historical confirmed results | Up to 24 period/source snapshots in admin and full recovery |
-| Make date resets reliable | Fresh server-calculated Tuesday dates and verified EmpireDrop reset drafts |
-| Improve responsive administration | Clear published/draft sections, secondary advanced controls, readable tables |
-| Verify changes before delivery | HTTP, persistence, calendar, real-browser, and packaged-release checks |
+| Restore the advertised pool | Current EmpireDrop race shows $2,000.00 USD immediately |
+| Edit the top ten rewards | Ten explicit USD inputs, including zero for unpaid places |
+| Make allocation errors obvious | Live allocated/remaining totals and exact-cent validation |
+| Publish a coherent race | Source, dates, pool, rewards, and confirmed standings save together |
+| Keep old and new races separate | Prize records match the exact source and period |
+| Improve public parity | Prize amounts on the podium and places 4–10, using provider positions |
+| Explain ties and unpaid places | Shared-place wording; zero and unannounced remain distinct |
+| Reduce admin scrolling | Wider canvas, compact header, editor beside published summary on desktop |
+| Keep important information visible | Prominent prize pool, participant count, dates, and connection status |
+| Protect unfinished edits | Rejected requests retain the draft; edited fields invalidate prior reviews |
+| Keep history accurate | Archived periods retain their own pool and reward terms |
+| Fix mixed public state | One settings snapshot supplies source, dates, rows, and prizes |
+| Avoid wasteful requests | Invalid monetary drafts fail before calling the provider |
+| Preserve the requested behavior | Independent Shuffle, 90-second public polling, existing countdown/arrows, removed boss |
 
-## Hosting and maintenance decisions
+## Further suggestions
 
-The remaining items concern the deployment and maintenance process. They are not additional default modes in the application.
+1. **Named reward templates.** Once you have confirmed the USD allocation you want, saving it as a reusable named draft would make future monthly setup quicker. Applying a template should still require review for the selected race and dates.
+2. **A next-race preparation panel.** Keep a future source, dates, and rewards as a separate unpublished draft, then validate it before the current race closes. Discovery lists only running provider races, so an explicit future link may be necessary.
+3. **A downloadable final-results worksheet.** Combine provider place, the announced place reward, and a manual settlement-status column. Tied places and final provider confirmation should remain visible before marking payouts complete.
+4. **A deployment CI gate.** Run the included Python/Node checks and the browser fixture before a future release replaces the hosted version. No repository connection or deployment workflow was changed by this package.
+5. **A routine recovery checkpoint.** Export after publishing reward changes and retain the export outside the running instance. Current and historical prize terms are now part of recovery, so this protects the allocation as well as standings and accounts.
 
-1. **Use a durable state location on the actual host.** The included application uses JSON and supports an explicit STATE_FILE path. A hosting instance replacement must retain that path or receive a current recovery seed. DigitalOcean's standard App Platform local filesystem is ephemeral: https://docs.digitalocean.com/products/app-platform/how-to/store-data/ . This package does not provision an external storage service.
-2. **Keep a recent recovery export outside the running instance.** Take one before releases and material schedule changes. Periodically restore a copy to an isolated instance and verify accounts, dates, standings, and history. Recovery exports already include those records.
-3. **Run the included regression checks before future releases.** The Python and Node checks are suitable for a CI job; the optional browser fixture requires development-only Playwright/Chromium. A repository CI workflow and deployment connection must target the actual repository/host rather than an assumed environment.
-4. **Review the next provider race before this one ends.** The selected current race closes December 30, 2026, at 7 PM Eastern and retains its final confirmed view afterward. Paste the next official race link, inspect its dates, and publish it when appropriate. The discovery list contains running races, so a scheduled future race may need a direct link.
-5. **Monitor provider confirmation separately from uptime.** The admin already distinguishes a functioning website from stale provider data. An external alerting destination can consume that status when the operator chooses where alerts should go.
-
-Do not change the requested refresh cadence, Shuffle recurrence, or current provider window as a side effect of future visual or hosting work. Keep the deprecated EmpireDrop endpoint and removed boss feature inactive.
+These are follow-up ideas, not additional enabled modes or external services in this release. The current package implements the requested pool, reward editing, admin improvements, and associated stability fixes.

@@ -50,6 +50,17 @@ def provider_response(url):
 rt.empiredrop._request = provider_response
 rt.empiredrop.check()
 
+@app.get('/_fixture/restarted-public')
+def restarted_public():
+    """Reconstruct the runtime from fixture disk without starting any worker."""
+    from flask import jsonify
+    from runtime import Runtime
+    restored = Runtime(rt.config)
+    try:
+        return jsonify(restored.empiredrop.public())
+    finally:
+        restored.store.close()
+
 if __name__ == '__main__':
     from werkzeug.serving import make_server
     port = int(os.getenv('UI_FIXTURE_PORT', '8091'))

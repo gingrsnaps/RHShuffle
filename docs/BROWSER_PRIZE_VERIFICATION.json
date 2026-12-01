@@ -1,0 +1,24 @@
+{
+  "release": "2026.12.01-prizes-admin-polish",
+  "synthetic_fixtures_only": true,
+  "hosted_site_changed": false,
+  "main": {
+    "ok": true,
+    "checks": 158,
+    "browser": "Chromium",
+    "desktop": [
+      "1440x1050",
+      "1920x1080"
+    ],
+    "mobile": [
+      "375x812",
+      "390x812"
+    ]
+  },
+  "archive_currency": {
+    "ok": true,
+    "checks": 6,
+    "browser": "Chromium",
+    "scope": "archive currency labels"
+  }
+}

@@ -49,3 +49,7 @@ Provider start timestamps must match exactly. The provider end must equal the sa
 Network time/body limits, redirect rejection and record validation prevent partial or mislabeled standings. Same-period/source failures retain the last confirmed results. A closed race returning an empty ranking retains a previously confirmed nonempty result. In-flight replies for superseded settings cannot overwrite the new selection; HTTP 429 retry budgets survive administrator edits and rejected publication attempts.
 
 Replacing a source/period or crossing a monthly boundary preserves prior confirmed results in `empiredrop_history`, bounded to 24 distinct period-and-slug records. The archive retains rows, source dates and currency provenance, survives restart, and is included in recovery exports alongside the current cache. History is labeled **last confirmed**, not final winners. Public responses expose masked names and opaque per-race identifiers; detailed history is restricted to admin.
+
+## Explicit USD prize announcements
+
+This release restores the user-confirmed $2,000 USD pool for the exact current race and provides an administrator-editable ten-place USD allocation. These are explicit announcement settings, not a reinterpretation of raw provider prize currency. They are reviewed and published atomically with the source and dates, retained through failures/restart/recovery, and scoped to that exact race. See [PRIZES_AND_ADMIN.md](PRIZES_AND_ADMIN.md).

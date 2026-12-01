@@ -7,7 +7,7 @@ from race_support import (STORE_VERSION, canonical_site, clean_overrides, clean_
                           SHUFFLE_NOV24_START, SHUFFLE_DEC01_END, LEGACY_BUNDLED_SHUFFLE, is_shuffle_week, empty_snapshots)
 from weekly_history import clean_history
 from empiredrop import (DEFAULT_RACE, VERIFIED_CURRENT_RACE, CURRENT_RACE_SLUG,
-                        schedule as empire_schedule)
+                        schedule as empire_schedule, validate_prize_settings)
 
 CALENDAR_MIGRATION = "calendar_defaults_20261129"
 EMPIRE_CURRENT_MIGRATION = "empiredrop_verified_race_20261201"
@@ -96,6 +96,10 @@ def upgrade_store(value, defaults, health_defaults, *, empire_defaults=None):
     elif store['empiredrop_race'].get('mode') == 'weekly':
         store['empiredrop_race'] = copy.deepcopy(DEFAULT_RACE)
     empire_schedule(store)  # Validate the independent monthly/custom calendar.
+    if 'empiredrop_prizes' in store:
+        # Prize announcements belong to their own explicit provider window.
+        # Validation never changes the Shuffle pool or assigns dates to them.
+        store['empiredrop_prizes'] = validate_prize_settings(store['empiredrop_prizes'])
     store.setdefault('shuffle_weekly', is_shuffle_week(site['start_time'], site['end_time']))
     if type(store['shuffle_weekly']) is not bool:
         raise ValueError('Shuffle weekly mode must be true or false.')

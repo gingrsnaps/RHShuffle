@@ -34,7 +34,7 @@ def admin_fingerprint(admin):
     # never increments the settings revision or invalidates an open admin form.
     return token({key: admin.get(key) for key in (
         'users', 'secret_key', 'site_settings', 'overrides', 'race_history', 'banned_ips', 'audit_log',
-        'empiredrop_race', 'empiredrop_api', 'shuffle_weekly')})
+        'empiredrop_race', 'empiredrop_api', 'empiredrop_prizes', 'shuffle_weekly')})
 
 
 def export_marker(admin, snapshot, empire, generated_at):

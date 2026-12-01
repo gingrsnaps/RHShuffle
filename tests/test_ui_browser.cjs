@@ -82,6 +82,11 @@ fs.mkdirSync(output, {recursive: true});
     check(await page.locator('#shuffleTab').getAttribute('aria-selected') === 'true', 'Default provider remains Shuffle');
     check((await text('[data-rank="1"] [data-wager]')).startsWith('$'), 'Shuffle totals are USD');
     await page.goto(base + '/?provider=empiredrop#leaderboard', {waitUntil: 'networkidle'});
+    const serverHTML = await (await context.request.get(base+'/?provider=empiredrop')).text();
+    check(/id="empirePrizeAmount"[^>]*>\s*\$2,000\.00/.test(serverHTML), 'Server HTML includes the announced $2,000 pool');
+    check(await text('#empirePrizeAmount') === '$2,000.00', 'Public current-race pool is exactly $2,000.00');
+    check(await page.locator('#empireSourceLink').count() === 1, 'One official payout-details link');
+    check(await text('[data-empire-prize="1"]') === '—', 'Default announcement does not invent place rewards');
     check(await page.locator('#empireTab').getAttribute('aria-selected') === 'true', 'Direct public link selects EmpireDrop');
     check(await text('#raceTitle') === 'RedHunllef Wager Race', 'Empire exact title');
     check(await page.locator('#empireRaceClock').isVisible(), 'Empire countdown visible');
@@ -112,6 +117,8 @@ fs.mkdirSync(output, {recursive: true});
     await page.unroute('**/public-state*');
     await page.locator('#empireTab').press('ArrowLeft');
     check(await page.locator('#shuffleTab').getAttribute('aria-selected') === 'true', 'Keyboard provider selection');
+    await page.locator('#shuffleTab').press('ArrowRight');
+    check(await text('#empirePrizeAmount') === '$2,000.00', 'Empire pool remains correct after provider-tab switches');
 
     await page.goto(base + '/admin', {waitUntil: 'networkidle'});
     await page.locator('#username').fill('gingrsnaps'); await page.locator('#password').fill('browser-fixture-password');
@@ -146,9 +153,61 @@ fs.mkdirSync(output, {recursive: true});
     check(await page.locator('#empirePublish').isDisabled(), 'Unvalidated draft cannot publish');
     check(!(await page.locator('#empireCredentials').evaluate(node => node.open)), 'Credentials secondary and collapsed');
     check(await page.locator('#empireAdminRows tr').count() === 8, 'Private standings show real eight players');
+    check(await text('#empirePublishedPool') === '$2,000.00', 'Published admin summary includes announced pool');
+    check(await page.locator('#empirePrizePool').inputValue() === '2000.00', 'Combined draft loads the current pool');
+    check(await page.locator('[data-empire-reward]').count() === 10, 'Admin exposes all ten place rewards');
+    check((await page.locator('[data-empire-reward]').evaluateAll(nodes=>nodes.every(node=>node.value===''))), 'Initial place rewards are unset');
+    const editorBox = await page.locator('#empireDatesTitle').boundingBox();
+    check(editorBox.y < 450, 'Desktop editor starts above the fold');
+    check(await page.locator('#empireRaceLink').evaluate(node=>node.tagName==='TEXTAREA'&&node.scrollWidth<=node.clientWidth+1), 'Full race link wraps instead of clipping');
     await screenshot('admin-empire-desktop.png');
     const publishedWindow = await text('#empireSavedWindow');
+    const publicPage = await context.newPage();
+    publicPage.on('pageerror', error => errors.push(error.message));
+    await publicPage.goto(base+'/?provider=empiredrop#leaderboard',{waitUntil:'networkidle'});
+    // Prize-only edits follow the same preview/publication gate and persist to disk.
+    await page.locator('#empirePrizePool').fill('2500.00');
+    const poolPreview = await validate();
+    check(poolPreview.prize_pool.formatted === '$2,500.00', 'Preview uses the draft pool');
+    check(await text('#empirePreviewPool') === '$2,500.00', 'Review card displays the draft pool');
+    let publicState = await (await context.request.get(base+'/public-state')).json();
+    check(publicState.empiredrop.prize_pool.formatted === '$2,000.00', 'Preview never changes the published pool');
+    await publish();
+    check(await text('#empirePublishedPool') === '$2,500.00', 'Pool publishes atomically and updates inline');
+    await publicPage.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await publicPage.waitForFunction(() => document.getElementById('empirePrizeAmount').textContent === '$2,500.00');
+    check(await publicPage.locator('#empirePrizeAmount').textContent() === '$2,500.00', 'An open public page updates the pool without navigation');
+    const restarted = await (await context.request.get(base+'/_fixture/restarted-public')).json();
+    check(restarted.prize_pool.formatted === '$2,500.00', 'Announced pool survives a fresh runtime from saved disk');
+
+    // The following payout amounts are synthetic browser-fixture edits, not shipped defaults.
+    await page.locator('#empireReward1').fill('1000.00');
+    const partialRewards = await validate();
+    check(!partialRewards.ok, 'Partial payout schedule is rejected');
+    check(await page.locator('#empireReward1').inputValue() === '1000.00', 'Rejected reward draft remains editable');
+    const payoutFixture=['1000.00','500.00','250.00','100.00','50.00','40.00','30.00','20.00','10.00','0.00'];
+    for(let index=0;index<10;index++)await page.locator('#empireReward'+(index+1)).fill(payoutFixture[index]);
+    check(await text('#empireAllocatedTotal') === '$2,000.00', 'Allocation sums ten exact-cent inputs');
+    check(await text('#empireRemainingTotal') === '$500.00', 'Remaining amount follows announced pool');
+    const wrongTotal = await validate(); check(!wrongTotal.ok, 'Rewards must total the pool');
+    await page.locator('#empireUseRewardsTotal').click();
+    check(await page.locator('#empirePrizePool').inputValue() === '2000.00', 'Explicit action adopts rewards total as pool');
+    check(await text('#empireRemainingTotal') === '$0.00', 'Exact allocation leaves no remainder');
+    const rewardsPreview = await validate();
+    check(rewardsPreview.prize_pool.rewards_configured && rewardsPreview.prize_pool.rewards['10'] === '$0.00', 'Verified preview preserves an explicit zero reward');
+    check(await page.locator('#empirePreviewRewardsList li').count() === 10, 'Review presents all ten rewards');
+    await publish();
+    const rewardRestart = await (await context.request.get(base+'/_fixture/restarted-public')).json();
+    check(rewardRestart.prize_pool.rewards['1'] === '$1,000.00', 'Placement rewards survive a fresh runtime');
+    await publicPage.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await publicPage.waitForFunction(() => document.querySelector('[data-empire-prize="1"]').textContent === '$1,000.00');
+    check(await publicPage.locator('[data-empire-prize="1"]').textContent() === '$1,000.00', 'Published first-place reward reaches public podium');
+    check(await publicPage.locator('[data-empire-row-prize="10"]').textContent() === '$0.00', 'Open slot preserves explicit zero reward');
+    check((await publicPage.locator('#empireRewardsNote').textContent()).includes('share'), 'Public reward copy explains shared provider places');
+    await publicPage.close();
     await page.locator('#empireEnd').fill('2026-12-28T18:00');
+    check(await page.locator('#empirePrizePool').inputValue() === '', 'Changing the race window clears carried pool');
+    check(await page.locator('[data-empire-reward]').evaluateAll(nodes=>nodes.every(node=>node.value==='')), 'Changing the race window clears carried rewards');
     const mismatch = await validate();
     check(mismatch.ok && !mismatch.publishable, 'Real backend rejects mismatched dates for publication');
     check(await page.locator('#empireValidation').isVisible(), 'Mismatch comparison remains readable');
@@ -157,6 +216,8 @@ fs.mkdirSync(output, {recursive: true});
     check(await page.locator('#empirePublish').isDisabled(), 'Mismatch cannot publish');
     await page.locator('#empireUseProviderDates').click();
     check(await page.locator('#empireEnd').inputValue() === '2026-12-30T19:00', 'Use provider dates fills exact cutoff');
+    check(await page.locator('#empirePrizePool').inputValue() === '2000.00', 'Exact current-race dates can restore its known announcement');
+    check(await page.locator('#empireReward1').inputValue() === '', 'Adopting provider dates never invents a payout split');
     check(await page.locator('#empirePublish').isDisabled(), 'Adopting dates requires revalidation');
 
     let releasePreview;
@@ -170,6 +231,8 @@ fs.mkdirSync(output, {recursive: true});
     check((await text('#empirePreviewCurrency')) === 'Native USD', 'Native USD identified');
     check(await text('#empirePreviewCount') === '8', 'Preview confirms actual participant count');
     check(await text('#empirePreviewLimit') === '10 positions', 'Preview confirms provider capacity');
+    const sidebarGap = await page.evaluate(() => document.querySelector('.empire-results').getBoundingClientRect().top - document.getElementById('empirePublished').getBoundingClientRect().bottom);
+    check(sidebarGap >= 0 && sidebarGap <= 24, 'Opening the long preview does not create a blank sidebar gap');
     await screenshot('admin-empire-validated.png');
     await page.locator('#empireEnd').fill('2026-12-30T18:00');
     check(await page.locator('#empirePublish').isDisabled(), 'Editing validated draft invalidates its ticket');
@@ -187,14 +250,18 @@ fs.mkdirSync(output, {recursive: true});
     await page.waitForFunction(() => document.getElementById('empireRacePicker').options.length === 3);
     check(!(await page.locator('#empireRacePicker option[value="red-next-fixture"]').isDisabled()), 'Supported race with other dates can be selected');
     await page.locator('#empireRacePicker').selectOption('red-next-fixture');
+    check(await page.locator('#empirePrizePool').inputValue() === '', 'Selecting another source clears the pool');
     const selected = await validate();
     check(selected.provider_race.race_slug === 'red-next-fixture' && !selected.publishable, 'Test validates unsaved link, not published source');
     await page.locator('#empireUseProviderDates').click(); await validate(); await publish();
     check((await text('#empirePublishedName')).includes('next fixture'), 'Verified new source and calendar publish together');
+    check(await text('#empirePublishedPool') === 'Not announced', 'Different race does not inherit the former pool');
     await page.locator('#empireHistory').evaluate(node => { node.open = true; });
     check(await page.locator('#empireHistoryList .archived-race').count() >= 1, 'Previous period is available in history');
     await openTools(); await page.locator('#empireCurrentPreset').click(); await validate(); await publish();
     check((await text('#empirePublishedName')).includes('$2000'), 'Current-race shortcut remains a draft until validated and published');
+    check(await text('#empirePublishedPool') === '$2,000.00', 'Current shortcut restores only its approved pool');
+    check(await page.locator('#empireReward1').inputValue() === '', 'Current shortcut leaves payouts unset');
 
     // Failed validation preserves all inputs; live status and refresh never replace them.
     await page.locator('#empireStart').fill('2026-12-31T15:00');
@@ -215,6 +282,8 @@ fs.mkdirSync(output, {recursive: true});
     await page.waitForFunction(() => document.getElementById('empireMode').value === 'monthly');
     check(!(await page.locator('#empireStart').isVisible()), 'Monthly template hides custom inputs');
     check(await text('#empireSavedWindow') === publishedWindow, 'Monthly reset changes only the draft');
+    check(await page.locator('#empirePrizePool').inputValue() === '', 'Monthly template has no carried announcement');
+    check(await page.locator('#empireReward1').inputValue() === '', 'Monthly template has no carried rewards');
     await page.locator('#empireUseAutomatic').click();
     check(await page.locator('#empireRaceLink').inputValue() === '', 'Automatic selection clears link');
     await loadPublished();
@@ -252,12 +321,26 @@ fs.mkdirSync(output, {recursive: true});
     check(await page.locator('#f-end_et').inputValue()==='2026-12-15T18:00','Current-week reset uses fresh server dates');
     await page.unroute('**/admin/schedule-defaults');
 
+    await page.setViewportSize({width:1920,height:1080});
+    await page.goto(base+'/admin?tab=empiredrop',{waitUntil:'networkidle'});
+    await noOverflow('Admin Empire 1920px');
+    const wide = await page.locator('.admin-main').boundingBox();
+    check(wide.width >= 1550, 'Wide desktop uses the available administration canvas');
+    check((await page.locator('#empireDatesTitle').boundingBox()).y < 450, 'Wide desktop editor remains above the fold');
+    await screenshot('admin-empire-1920.png');
+    await page.goto(base+'/?provider=empiredrop#leaderboard',{waitUntil:'networkidle'});
+    await noOverflow('Public Empire 1920px'); await screenshot('public-empire-1920.png');
+
     for (const width of [375,390]) {
       await page.setViewportSize({width,height:812});
       for (const tab of ['overview','shuffle','empiredrop','race','players','settings']) {
         await page.goto(base+'/admin?tab='+tab,{waitUntil:'networkidle'}); await noOverflow(`Admin ${tab} ${width}px`);
+        if(tab==='empiredrop'){
+          await screenshot(width===375?'admin-empire-mobile.png':'admin-empire-390.png');
+          check(await page.locator('#empireRaceLink').evaluate(node=>node.scrollWidth<=node.clientWidth+1),`Race URL wraps at ${width}px`);
+          check(await page.locator('#empireReward10').isVisible(),`All10 reward fields are accessible at ${width}px`);
+        }
         if(tab==='empiredrop'&&width===375){
-          await screenshot('admin-empire-mobile.png');
           await page.locator('#empireEnd').fill('2026-12-28T18:00'); await validate();
           await noOverflow('Mobile mismatch comparison');
           await screenshot('admin-empire-mismatch-mobile.png');
@@ -268,9 +351,10 @@ fs.mkdirSync(output, {recursive: true});
       const bounds=await page.locator('#empireCountdown').evaluate(node=>({content:node.scrollWidth,box:node.clientWidth}));
       check(bounds.content<=bounds.box+1,`Countdown fits ${width}px`);
       if(width===375)await screenshot('public-empire-mobile.png');
+      else await screenshot('public-empire-390.png');
     }
     check(errors.length===0,'No browser runtime errors: '+errors.join('; '));
-    console.log(JSON.stringify({ok:true,checks,browser:'Chromium',desktop:'1440x1050',mobile:['375x812','390x812'],screenshots:output}));
+    console.log(JSON.stringify({ok:true,checks,browser:'Chromium',desktop:['1440x1050','1920x1080'],mobile:['375x812','390x812'],screenshots:output}));
   } catch(error) {
     await page.screenshot({path:path.join(output,'failure.png'),fullPage:true}); throw error;
   } finally { await browser.close(); }

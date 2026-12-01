@@ -92,3 +92,64 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .admin-main .archived-race .table-scroll{margin-top:14px}.admin-main #empireKeysForm{margin-top:20px}
 .admin-main #empireRacePicker{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 @media(max-width:650px){.admin-main .window-comparison{grid-template-columns:1fr}.admin-main .preview-facts{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}.admin-main .empire-validation{padding:16px 12px}.admin-main .draft-tools .button{flex:1 1 140px}.admin-main .empire-publish-actions .button{flex:1 1 100%}.admin-main #empireRaceLink{font-size:.85rem}.admin-main .editor-draft-status{padding:12px 14px}}
+
+/* Compact administration: keep the working draft beside the published facts. */
+body[data-page=admin] .site-header .shell,.admin-main{max-width:1640px;width:calc(100% - 64px)}
+body[data-page=admin] .header-inner{min-height:66px}
+.admin-main{padding-bottom:30px;font-size:14px}
+.admin-heading{padding-block:18px 14px;gap:12px;min-height:88px}
+.admin-heading h1{font-size:clamp(1.6rem,2.2vw,2.05rem);margin:3px 0 0;line-height:1.15}
+.admin-heading .admin-session{font-size:.8rem;display:flex;align-items:center;gap:8px}.admin-heading .admin-session .tag{margin:0}
+.admin-main .tabs{margin-bottom:14px;padding:5px}.admin-main .tabs a{min-height:54px;padding:8px 12px;font-size:.9rem}
+.admin-main .admin-attention{padding:10px 15px;margin-bottom:16px}
+.admin-main .admin-attention[data-state=good]{background:#18231f;border-color:#344c41}
+.admin-main .admin-attention[data-state=good] .attention-heading strong{color:#d2e9dc}
+.admin-main .admin-attention[data-state=good] .attention-heading strong:before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:#73c89d;margin-right:10px;vertical-align:1px}
+.admin-main .admin-attention[data-state=warning]{padding:13px 16px}
+.admin-main .panel{padding:22px;margin-block:16px}
+.admin-main .section-title{margin-bottom:15px}.admin-main .panel h2{font-size:1.22rem}
+.empire-workspace{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(350px,1fr);grid-template-rows:min-content minmax(0,1fr);gap:18px;align-items:start}
+.admin-main .empire-workspace>.panel{margin:0}
+.empire-editor{grid-column:1;grid-row:1 / span 2}.empire-published{grid-column:2;grid-row:1}.empire-results{grid-column:2;grid-row:2}
+.admin-main .empire-editor>.muted{margin:0 0 18px;font-size:.86rem}
+.admin-main .empire-editor .stack{gap:16px}.admin-main .empire-editor .form-grid{gap:14px}
+.admin-main #empireRaceLink{min-height:72px;resize:vertical;overflow-wrap:anywhere;white-space:pre-wrap;font-size:.9rem;line-height:1.5}
+.admin-main .empire-editor .field small{font-size:.74rem;line-height:1.5}
+.admin-main .editor-draft-status{padding:9px 12px;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:10px;background:#211c25;font-size:.76rem}
+.admin-main .editor-draft-status strong{font-size:.8rem}
+.admin-main .empire-published .section-title{gap:10px;align-items:center}
+.admin-main .provider-state{background:#23282b;border:1px solid #44525a;border-radius:99px;padding:5px 10px;font-size:.75rem;line-height:1.35;font-weight:600}
+.admin-main .published-race-name{margin:0 0 15px;color:#d8d0df;font-size:.85rem;overflow-wrap:anywhere}
+.admin-main .published-metrics{display:grid;grid-template-columns:1.2fr 1fr;gap:12px;margin-bottom:16px}
+.admin-main .published-metrics>div{display:flex;flex-direction:column;gap:5px;padding:14px;border:1px solid #40353f;border-radius:10px;background:#151419;min-width:0}
+.admin-main .published-metrics>div.published-pool{background:#301d26;border-color:#724053}
+.admin-main .published-metrics span{font-size:.72rem;color:#ccc2d0}
+.admin-main .published-metrics strong{font-size:clamp(1.5rem,2vw,2rem);letter-spacing:-.035em;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.admin-main .published-metrics small{font-size:.68rem;line-height:1.4}.admin-main .published-pool strong{color:#ffd3df}
+.admin-main .empire-published .saved-window{padding:11px 13px;margin-bottom:14px;gap:6px;background:#201a23;border-color:#43323e}
+.admin-main .empire-published .saved-window>span:last-child{font-size:.8rem;line-height:1.6}
+.admin-main .publication-status{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0}
+.admin-main .publication-status dt{font-size:.7rem;margin-bottom:5px}.admin-main .publication-status dd{font-size:.79rem;font-weight:550;line-height:1.55}
+.admin-main #empireAdminChecking{font-size:.73rem;margin:10px 0 14px}
+.admin-main .published-actions{gap:10px 14px}.admin-main .published-actions .button{padding:9px 12px;font-size:.78rem;min-height:38px}.admin-main .published-actions .text-link{font-size:.78rem}
+.admin-main .empire-results>.table-scroll{max-height:440px;overflow:auto}.admin-main .empire-results th{position:sticky;top:0;z-index:1}
+.admin-main .empire-results th,.admin-main .empire-results td{padding:12px;font-size:.8rem}.admin-main .empire-results th{font-size:.65rem;white-space:normal}
+.admin-main .empire-results .nested{padding:12px 14px}.admin-main .empire-results #empireHistory,.admin-main .empire-results #empireConnectionDetails,.admin-main .empire-results #empireCredentials{margin-top:12px}
+.admin-main .empire-results .section-title .tag{font-size:.65rem}
+.admin-main .empire-rewards-editor{padding:14px}.admin-main .empire-rewards-editor summary{font-weight:650}
+.admin-main .empire-rewards-editor summary small{display:block;font-size:.72rem;font-weight:400;margin-top:3px}
+.admin-main .empire-rewards-editor>p{font-size:.76rem;margin:10px 0 14px}
+.admin-main .empire-rewards-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.admin-main .empire-rewards-grid label{font-size:.72rem}.admin-main .empire-rewards-grid input{font-size:.85rem;padding:9px;min-height:42px}
+.admin-main .rewards-totals{display:flex;align-items:center;flex-wrap:wrap;gap:14px 24px;padding-top:16px;margin-top:16px;border-top:1px solid #443644}
+.admin-main .rewards-totals>div{display:flex;flex-direction:column;gap:3px}.admin-main .rewards-totals span{font-size:.72rem;color:#bfb5c8}.admin-main .rewards-totals strong{font-size:1rem;font-variant-numeric:tabular-nums}
+.admin-main .rewards-totals button{margin-left:auto;font-size:.74rem;text-align:left}
+.admin-main .preview-facts{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-main .preview-facts .preview-pool{grid-column:1/-1;padding-bottom:10px}
+.admin-main .preview-pool dd{font-size:1.5rem;line-height:1.2;color:#ffd0df}
+.admin-main .preview-rewards{margin-top:16px}.admin-main .preview-rewards ol{list-style:none;margin:10px 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 18px}
+.admin-main .preview-rewards li{display:flex;justify-content:space-between;gap:10px;padding-block:5px;font-size:.76rem;border-bottom:1px solid #3d333f}.admin-main .preview-rewards li strong{font-variant-numeric:tabular-nums}
+.admin-main .pool-scope-notice{color:#f1c18d!important}.admin-main .archive-prize-pool{color:#f5ccd7}
+.admin-main .admin-diagnostics{margin-top:18px}.admin-main .admin-foot{margin-top:18px}
+@media(min-width:1700px){.empire-workspace{grid-template-columns:minmax(0,1.6fr) minmax(420px,1fr);gap:22px}.admin-main .panel{padding:24px}.admin-main .preview-facts{grid-template-columns:repeat(4,minmax(0,1fr))}.admin-main .preview-facts .preview-pool{grid-column:1/-1}}
+@media(max-width:1199px){.empire-workspace{grid-template-columns:1fr;grid-template-rows:none;gap:16px}.empire-workspace>.empire-published,.empire-workspace>.empire-editor,.empire-workspace>.empire-results{grid-column:auto;grid-row:auto}.admin-main .published-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-main .empire-results>.table-scroll{max-height:none}}
+@media(max-width:650px){body[data-page=admin] .site-header .shell,.admin-main{width:calc(100% - 32px)}.admin-heading{padding-block:16px 12px;align-items:flex-start;gap:10px;min-height:0}.admin-heading .admin-session{width:100%;font-size:.73rem}.admin-main .tabs{margin-bottom:12px}.admin-main .tabs a{min-height:52px;padding:8px 10px;font-size:.85rem}.admin-main .panel{padding:18px 15px}.admin-main .admin-attention{padding:10px 13px}.admin-main .admin-attention[data-state=warning]{padding:12px 14px}.admin-main .publication-status{gap:10px}.admin-main .publication-status dd{font-size:.73rem}.admin-main .published-metrics>div{padding:12px}.admin-main .published-metrics strong{font-size:1.5rem}.admin-main .published-actions>*{flex:initial!important}.admin-main .published-actions form{width:100%}.admin-main .published-actions .text-link{margin-top:2px}.admin-main .empire-editor .form-grid{gap:16px}.admin-main #empireRaceLink{font-size:.85rem;min-height:88px}.admin-main .empire-rewards-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.admin-main .empire-rewards-grid input{min-height:44px}.admin-main .empire-rewards-grid label{font-size:.78rem}.admin-main .rewards-totals button{width:100%;margin-left:0;min-height:32px}.admin-main .editor-draft-status{align-items:flex-start;flex-direction:column;gap:4px}.admin-main .empire-results th,.admin-main .empire-results td{padding:11px 8px;font-size:.75rem}.admin-main .empire-results th{font-size:.59rem}.admin-main .preview-rewards ol{grid-template-columns:1fr}}

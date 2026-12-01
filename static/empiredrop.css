@@ -5,11 +5,20 @@
 .provider-tabs [role="tab"]:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .empire-sponsor .sponsor-symbol { color: #ffb6bf; background: #361622; }
 .empire-podium { margin-top: 20px; }
-.empire-podium .podium-values { grid-template-columns: 1fr; }
+.empire-podium .podium-values { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.empire-podium .podium-values>div { min-width: 0; }
+.empire-podium [data-empire-prize] { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .empire-podium .podium-name { min-height: 1.2em; }
 .empire-podium[data-positions="1"] { grid-template-columns: minmax(0,1fr); }
 .empire-podium[data-positions="2"] { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .empire-source-link { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 16px; }
+#empireRaceClock .empire-source-link { margin: 12px 0 0; font-size: .8rem; line-height: 1.5; flex-wrap: wrap; }
+.empire-prize-summary { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 18px; padding: 16px 0 0; margin-top: 16px; border-top: 1px solid var(--line); }
+.empire-prize-summary>div { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.empire-prize-summary .eyebrow { font-size: .68rem; letter-spacing: .08em; }
+#empirePrizeAmount { font-size: clamp(1.55rem, 2.3vw, 2.2rem); line-height: 1.2; letter-spacing: -.035em; color: #ffb9c8; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.empire-prize-summary[data-announced="false"] #empirePrizeAmount { font-size: 1rem; letter-spacing: 0; color: var(--muted); }
+#empirePositions { font-size: .78rem; line-height: 1.5; color: var(--muted); }
 .empire-source-link[hidden], #empirePodium[hidden], #empireTableWrap[hidden] { display: none !important; }
 #empireBoard .section-title { margin-top: 20px; }
 #empireBoard .leaderboard-foot { margin-bottom: 30px; }
@@ -20,6 +29,18 @@
   .empire-sponsor { min-width: 0; }
   #empireBoard > .section-title { flex-wrap:wrap; }
   #empireBoard .public-table table { min-width: 0; }
+  .empire-podium .podium-values { grid-template-columns: 1fr; }
+  .empire-podium .place-1 .podium-values { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #empireTableWrap table { width:100%;table-layout:fixed; }
+  #empireTableWrap th:first-child { width:12%; }
+  #empireTableWrap th:nth-child(2) { width:26%; }
+  #empireTableWrap th:nth-child(3) { width:34%; }
+  #empireTableWrap th:last-child { width:28%; }
+  #empireTableWrap th { white-space:normal;font-size:.62rem;letter-spacing:.025em; }
+  #empireTableWrap th,#empireTableWrap td { padding:12px 7px; }
+  #empireTableWrap td { font-size:.77rem; }
+  #empireTableWrap td.number { font-variant-numeric:tabular-nums; }
+  #empireRewardsNote { line-height:1.6; }
 }
 /* Only the selected provider's race schedule is visible. */
 #shuffleRaceClock[hidden], #empireRaceClock[hidden] {display:none!important}

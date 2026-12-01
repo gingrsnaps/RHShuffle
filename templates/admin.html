@@ -3,7 +3,7 @@
 {% block attributes %}data-page="admin" data-admin-tab="{{ tab }}" data-feed="/admin/status" data-bootstrap="{{ {'server_time':data.server_time,'site':data.site}|tojson|forceescape }}"{% endblock %}
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static',filename='admin-modern.css',v=asset_version) }}">{% endblock %}
 {% block scripts %}<script src="{{ url_for('static',filename='admin-health.js',v=asset_version) }}" defer></script>{% if tab=='empiredrop' %}<script src="{{ url_for('static',filename='admin-empiredrop.js',v=asset_version) }}" defer></script>{% endif %}<script src="{{ url_for('static',filename='admin-feedback.js',v=asset_version) }}" defer></script>{% endblock %}
-{% block navigation %}<a href="/" target="_blank" rel="noopener">Public races <svg class="external-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M4 12 12 4M4 4h8v8"/></svg></a><form method="post" action="/admin/logout"><input type="hidden" name="csrf" value="{{ csrf() }}"><button class="text-button" type="submit">Sign out</button></form>{% endblock %}
+{% block navigation %}<a href="{{ '/?provider=empiredrop#leaderboard' if tab == 'empiredrop' else '/#leaderboard' }}" target="_blank" rel="noopener">Public races <svg class="external-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M4 12 12 4M4 4h8v8"/></svg></a><form method="post" action="/admin/logout"><input type="hidden" name="csrf" value="{{ csrf() }}"><button class="text-button" type="submit">Sign out</button></form>{% endblock %}
 {% block content %}
 {% set navigation = {
   'overview': ('Overview', 'Both races'),
@@ -15,8 +15,8 @@
 } %}
 <main id="main" class="shell admin-main">
   <div class="admin-heading">
-    <div><p class="eyebrow">REDHUNLLEF ADMIN</p><h1>{{ navigation[tab][0] }}</h1><p class="muted">{{ user }} <span class="tag">{{ 'Superadmin' if superadmin else 'Admin' }}</span></p></div>
-    <a class="button" href="/#leaderboard" target="_blank" rel="noopener">View public races <svg class="external-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M4 12 12 4M4 4h8v8"/></svg></a>
+    <div><p class="eyebrow">REDHUNLLEF ADMIN</p><h1>{{ navigation[tab][0] }}</h1></div>
+    <p class="muted admin-session">{{ user }} <span class="tag">{{ 'Superadmin' if superadmin else 'Admin' }}</span></p>
   </div>
   <nav class="tabs" aria-label="Administration">
   {% for key,label in tabs.items() %}

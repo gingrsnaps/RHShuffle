@@ -1,6 +1,6 @@
 # Complete project file map
 
-Release **2026.12.01-verified-race-publish**.
+Release **2026.12.01-prizes-admin-polish**.
 
 Both project archives use the `redhunllef/` root. The Full Project archive adds only the two existing private seed/configuration files. The Update archive excludes all mutable data and private configuration.
 
@@ -17,12 +17,15 @@ Both project archives use the `redhunllef/` root. The Full Project archive adds 
 | `VALIDATION.md` | Release documentation | Full + Update |
 | `app.yaml` | Existing hosting specification | Full + Update |
 | `config.py` | Runtime configuration | Full + Update |
+| `docs/BROWSER_PRIZE_VERIFICATION.json` | Contract, schedule, or verification evidence | Full + Update |
 | `docs/EMPIREDROP_API_CONTRACT.md` | Contract, schedule, or verification evidence | Full + Update |
 | `docs/EMPIREDROP_APPLICATION_VERIFICATION_20261201.json` | Contract, schedule, or verification evidence | Full + Update |
 | `docs/EMPIREDROP_SCHEDULE_FIX.md` | Contract, schedule, or verification evidence | Full + Update |
 | `docs/EMPIREDROP_TRANSPORT_VERIFICATION_20261201.json` | Contract, schedule, or verification evidence | Full + Update |
 | `docs/EMPIREDROP_VERIFIED_RACE_20261201.json` | Contract, schedule, or verification evidence | Full + Update |
+| `docs/PRIZES_AND_ADMIN.md` | Contract, schedule, or verification evidence | Full + Update |
 | `docs/SERVER_RESTART_VERIFICATION_20261201.json` | Contract, schedule, or verification evidence | Full + Update |
+| `docs/WAITRESS_PRIZE_RESTART_VERIFICATION.json` | Contract, schedule, or verification evidence | Full + Update |
 | `docs/empiredrop-openapi.yaml` | Contract, schedule, or verification evidence | Full + Update |
 | `empiredrop.py` | Independent EmpireDrop adapter and schedule | Full + Update |
 | `integrations.py` | Shuffle and Kick adapters | Full + Update |
@@ -75,6 +78,8 @@ Both project archives use the `redhunllef/` root. The Full Project archive adds 
 | `tests/serve_ui_fixture.py` | Regression test or synthetic fixture | Full + Update |
 | `tests/test_calendar_cycles.py` | Regression test or synthetic fixture | Full + Update |
 | `tests/test_empire_persistence.py` | Regression test or synthetic fixture | Full + Update |
+| `tests/test_empire_prizes.py` | Regression test or synthetic fixture | Full + Update |
+| `tests/test_empire_prizes_persistence.py` | Regression test or synthetic fixture | Full + Update |
 | `tests/test_empire_publish.py` | Regression test or synthetic fixture | Full + Update |
 | `tests/test_empiredrop_contract.py` | Regression test or synthetic fixture | Full + Update |
 | `tests/test_empiredrop_regressions.py` | Regression test or synthetic fixture | Full + Update |

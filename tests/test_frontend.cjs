@@ -3,6 +3,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
+const vm=require('node:vm');
 const root=path.join(__dirname,'..');
 const read=name=>fs.readFileSync(path.join(root,name),'utf8');
 
@@ -104,4 +105,100 @@ test('official Empire links select the provider and validate the source origin',
  assert.match(source,/searchParams\.get\('provider'\) === 'empiredrop'/);
  assert.match(source,/url\.origin !== 'https:\/\/empiredrop\.com'/);
  assert.match(source,/url\.username \|\| url\.password/);
+});
+
+test('public Empire pool is rendered from its announcement with one official payout link',()=>{
+ const html=read('templates/index.html');
+ assert.match(html,/empire_pool = data\.empiredrop\.prize_pool/);
+ assert.match(html,/id="empirePrizeAmount">\{\{ empire_pool\.formatted/);
+ assert.equal((html.match(/id="empireSourceLink"/g)||[]).length,1);
+ assert.match(html,/View official payout details/);
+ assert.doesNotMatch(html,/No announced prize schedule|10 paid places/);
+ assert.doesNotMatch(read('static/empiredrop.js'),/2,000|2000\.00/);
+});
+
+// Execute the actual controller against a minimal DOM. Browser coverage checks
+// its real layout; these cases isolate announcement changes from provider rows.
+function empirePoolController(pool) {
+ const events=new Map(),nodes=new Map();
+ function node(name) {
+  if(!nodes.has(name)) {
+   const attributes=new Map(),handlers=new Map();
+   nodes.set(name,{textContent:'',hidden:false,dataset:{},tabIndex:0,
+    getAttribute:key=>attributes.get(key),setAttribute:(key,value)=>attributes.set(key,String(value)),
+    removeAttribute:key=>attributes.delete(key),classList:{toggle(){}},focus(){},
+    querySelectorAll:()=>[],querySelector:selector=>node(name+':'+selector),closest:()=>null,append(){},
+    addEventListener:(type,fn)=>handlers.set(type,fn),click:()=>handlers.get('click')?.()});
+  }
+  return nodes.get(name);
+ }
+ node('shuffleTab').setAttribute('aria-controls','shuffleBoard');
+ node('empireTab').setAttribute('aria-controls','empireBoard');
+ const base={rows:[],schedule:{mode:'custom',start_time:1796068800,end_time:1798675200},prize_pool:pool};
+ const document={hidden:false,body:{dataset:{bootstrap:JSON.stringify({empiredrop:base,site:{race_description:'Shuffle race'},server_time:1796069000})}},
+  getElementById:node,querySelector:selector=>selector.startsWith('[data-empire-')?node(selector):null,
+  addEventListener:(type,fn)=>events.set(type,fn)};
+ const window={location:{href:'https://example.test/?provider=empiredrop'},
+  history:{state:null,replaceState(_state,_title,url){window.location.href=String(url);}},setInterval(){},addEventListener(){}};
+ vm.runInNewContext(read('static/empiredrop.js'),{document,window,URL,Intl,Date,console});
+ return {text:()=>node('empirePrizeAmount').textContent,announced:()=>node('empirePrizeSummary').dataset.announced,
+  emit:value=>events.get('empiredrop:update')({detail:{...base,...value}}),click:name=>node(name).click(),
+  prize:rank=>node(rank<=3?`[data-empire-prize="${rank}"]`:`[data-empire-row-prize="${rank}"]`).textContent,
+  rewardsNote:()=>node('empireRewardsNote').textContent};
+}
+
+test('public Empire pool follows live announcements and survives provider-tab switches',()=>{
+ const page=empirePoolController({announced:true,currency:'USD',formatted:'$2,000.00'});
+ assert.equal(page.text(),'$2,000.00');
+ page.emit({prize_pool:{announced:true,currency:'USD',formatted:'$2,750.50'}});
+ assert.equal(page.text(),'$2,750.50');
+ page.click('shuffleTab');page.click('empireTab');
+ assert.equal(page.text(),'$2,750.50');
+ page.emit({label:'Updates delayed',rows:[],prize_pool:{announced:true,currency:'USD',formatted:'$2,000.00'}});
+ assert.equal(page.text(),'$2,000.00');
+});
+
+test('another or unannounced Empire race cannot retain the preceding pool',()=>{
+ const page=empirePoolController({announced:true,currency:'USD',formatted:'$2,000.00'});
+ page.emit({prize_pool:undefined});
+ assert.equal(page.text(),'Not announced');assert.equal(page.announced(),'false');
+ page.emit({prize_pool:{announced:false,currency:'USD',formatted:'$2,000.00'}});
+ assert.equal(page.text(),'Not announced');
+ page.emit({prize_pool:{announced:true,currency:'EUR',formatted:'€2,000.00'}});
+ assert.equal(page.text(),'Not announced');
+});
+
+test('Empire place rewards follow original provider ranks including ties',()=>{
+ const pool={announced:true,currency:'USD',formatted:'$2,000.00',rewards_configured:true,
+  rewards:{'1':'$1,000.00','2':'$400.00','3':'$250.00','4':'$150.00','5':'$100.00','6':'$0.00'}};
+ const page=empirePoolController(pool);
+ const rows=[{rank:1,source_rank:1,username:'A',wager:'$500.00'},
+  {rank:2,source_rank:1,username:'B',wager:'$500.00'},
+  {rank:3,source_rank:4,username:'C',wager:'$250.00'},
+  {rank:4,source_rank:4,username:'D',wager:'$250.00'}];
+ page.emit({rows,rows_limit:10});
+ assert.equal(page.prize(1),'$1,000.00');
+ assert.equal(page.prize(2),'$1,000.00','Tied first place shows the same announced place reward');
+ assert.equal(page.prize(3),'$150.00','Podium reward follows source rank rather than display position');
+ assert.equal(page.prize(4),'$150.00','Table reward follows the tied source rank');
+ assert.equal(page.prize(5),'$100.00','An open position uses its own rank');
+ assert.equal(page.prize(6),'$0.00','An explicitly configured zero remains visible');
+ assert.equal(page.prize(7),'—','Unconfigured ranks are never invented');
+ assert.match(page.rewardsNote(),/Players tied at the same provider place share that place’s reward/);
+});
+
+test('Empire place rewards refresh and clear with their race configuration',()=>{
+ const page=empirePoolController({announced:true,currency:'USD',formatted:'$2,000.00'});
+ const rows=[{rank:1,username:'A',wager:'$100.00'}];
+ page.emit({rows,rows_limit:10});
+ assert.equal(page.prize(1),'—');
+ page.emit({rows,rows_limit:10,prize_pool:{announced:true,currency:'USD',formatted:'$2,000.00',
+  rewards_configured:true,rewards:{'1':'$999.99','10':'$0.00'}}});
+ assert.equal(page.prize(1),'$999.99');assert.equal(page.prize(10),'$0.00');
+ page.emit({rows,rows_limit:10,prize_pool:{announced:true,currency:'USD',formatted:'$2,000.00',
+  rewards_configured:false,rewards:{'1':'$999.99'}}});
+ assert.equal(page.prize(1),'—');assert.equal(page.prize(10),'—');
+ assert.match(page.rewardsNote(),/have not been set/);
+ page.emit({rows,rows_limit:10,prize_pool:undefined});
+ assert.equal(page.prize(1),'—');
 });

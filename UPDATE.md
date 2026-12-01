@@ -1,4 +1,4 @@
-# Update and recovery — 2026.12.01-verified-race-publish
+# Update and recovery — 2026.12.01-prizes-admin-polish
 
 ## Existing installation
 
@@ -22,7 +22,7 @@ DigitalOcean documents the normal App Platform local filesystem as ephemeral: ht
 
 ## Check the installed release
 
-- /healthz returns 2026.12.01-verified-race-publish.
+- /healthz returns 2026.12.01-prizes-admin-polish.
 - /readyz confirms readable and writable saved state.
 - EmpireDrop shows the intended race, Nov 30 3 PM → Dec 30 7 PM Eastern, unless a deliberate prior custom configuration was preserved.
 - Successful provider confirmation populates USD standings up to the actual race capacity. A queued refresh alone is not confirmation.
@@ -33,3 +33,11 @@ DigitalOcean documents the normal App Platform local filesystem as ephemeral: ht
 Stop the application. Preserve the current state and a recovery export before restoring old code. If the previous release cannot read an upgraded state/backup format, restore its matching pre-update recovery copy alongside that release. Never overwrite current data with the old bundled account seed.
 
 Full recovery includes EmpireDrop history, current standings, both schedules, accounts, signing material, Shuffle history, and inactive archives. Retained historical results are last confirmed snapshots, not independently certified final settlement.
+
+## Prize and admin update
+
+Existing correctly selected November 30–December 30 EmpireDrop installations gain the $2,000 advertised USD pool automatically, without resetting dates or waiting for another provider response. No current standings, credentials, accounts, or Shuffle prizes are replaced.
+
+Ten placement rewards are configured in the combined EmpireDrop editor. Published settings, current confirmed snapshots, archived terms, and private recovery include the exact integer-cent amounts. Malformed optional legacy prize metadata is retained inert while valid standings remain usable.
+
+After updating, confirm the release, current dates, public $2,000 pool, and admin prize editor. Configure individual USD rewards when ready; the total must balance before publishing them. Both provider headings and all refresh/counter intervals remain unchanged.

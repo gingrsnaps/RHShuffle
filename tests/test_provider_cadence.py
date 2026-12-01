@@ -77,7 +77,7 @@ class ProviderCadenceTests(unittest.TestCase):
 
     def test_normal_check_keeps_ninety_second_baseline_and_provider_cache_minimum(self):
         metadata = {'provider_active': True, 'cache_duration': 90, 'currency': 'USD',
-                    'source_currency': 'USD', 'race_slug': 'synthetic-race',
+                    'source_currency': 'USD', 'race_slug': self.store.admin()[1]['empiredrop_api']['race_slug'],
                     'source_mode': 'automatic_discovery', 'fx_note': 'Native USD amounts'}
         with patch.object(self.board, 'fetch_details', return_value=([], metadata)):
             self.board.check()

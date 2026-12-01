@@ -507,6 +507,7 @@
     if (empire.schedule) Object.assign(labels, {
       'empire-mode': period.mode === 'monthly' ? 'MONTHLY RACE' : 'SELECTED RACE',
       'empire-status': empire.label || 'Awaiting a confirmed update',
+      'empire-pool': empire.prize_pool?.announced && empire.prize_pool.currency === 'USD' ? empire.prize_pool.formatted : 'Not announced',
       'empire-count': Array.isArray(empire.rows) ? empire.rows.length : 0,
       'empire-capacity': 'players · up to ' + (empire.rows_limit || empire.provider_race?.provider_rows_limit || 10) + ' positions',
       'empire-window': [period.start_et, period.end_et].filter(Boolean).join(' → '),

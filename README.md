@@ -1,6 +1,6 @@
 # RedHunllef Wager Race
 
-Release **2026.12.01-verified-race-publish**. A single Python application with JSON storage, independent Shuffle and EmpireDrop leaderboards, and a verified race editor.
+Release **2026.12.01-prizes-admin-polish**. A single Python application with JSON storage, independent Shuffle and EmpireDrop leaderboards, and a verified race editor.
 
 ## The EmpireDrop race in this release
 
@@ -18,7 +18,7 @@ The current period is a selected custom race. The monthly 28th at 6 PM Eastern t
 
 ## Updating an existing site
 
-Use **RedHunllef_EmpireDrop_Verified_Race_Update.zip**. It contains every immutable application file, but no live data or private configuration.
+Use **RedHunllef_EmpireDrop_Prizes_Admin_Update.zip**. It contains every immutable application file, but no live data or private configuration.
 
 1. Download a private recovery checkpoint in Admin → Settings and retain a rollback copy.
 2. Extract the update into a clean application folder. Stop the old process, copy its current data/, private/, root settings.json, and integrations.json into the new folder, and keep the same deployment environment settings. Retain the previous folder as a rollback copy. A clean folder also prevents retired files from older releases being carried forward.
@@ -32,16 +32,35 @@ python wager_backend.py
 
 Untouched old automatic/monthly defaults migrate once to the verified current race. Deliberate custom schedules, explicit source selections, and prior schedule/source edits are preserved. If such a choice is retained, open EmpireDrop, choose **Use current Red race**, validate, and publish. That is one combined source-and-calendar publication, not separate saves.
 
-**RedHunllef_EmpireDrop_Verified_Race_Full_Project.zip** also contains the existing private configuration and account seed for a new installation. It contains no runtime data/state.json. For a new instance with existing progress, place a current recovery export at private/recovery.seed.json before first startup. Existing live state always takes precedence over seeds.
+**RedHunllef_EmpireDrop_Prizes_Admin_Full_Project.zip** also contains the existing private configuration and account seed for a new installation. It contains no runtime data/state.json. For a new instance with existing progress, place a current recovery export at private/recovery.seed.json before first startup. Existing live state always takes precedence over seeds.
+
+## EmpireDrop prize pool and placement rewards
+
+The published November 30, 2026–December 30, 2026 Red race now shows its **$2,000.00 USD advertised prize pool** in the public countdown card and the admin summary. That confirmed announcement remains visible before a provider refresh and during an outage. It belongs only to the exact current race link and date window.
+
+Admin → EmpireDrop includes **ten editable USD placement rewards**, alongside the race link, calendar, and prize-pool amount:
+
+1. Enter the announced USD pool.
+2. Enter rewards for places 1–10. Use `0` for an unpaid place. Leave all ten fields blank if a USD allocation has not been announced.
+3. Review the live allocated total and remaining amount. **Use rewards total as pool** explicitly makes the pool equal the allocation when that is your intent.
+4. Select **Validate race & dates**, review the source, calendar, pool, and rewards, then **Publish verified race**.
+
+A configured ten-place schedule must add up exactly to the announced pool. Amounts use integer cents; negative, excessive-precision, incomplete, or unbalanced allocations cannot publish. Invalid money fields are rejected before an upstream request. Editing a prize invalidates the previous review. Publication uses the reviewed values, and the source, dates, rewards, and standings save together.
+
+Public top-three cards and positions 4–10 show configured place rewards in USD and update with the normal saved-data feed. Explicit zero rewards display $0.00; unconfigured rewards remain unannounced. A provider position determines the reward, including ties; tied players share the amount assigned to that place. The interface does not claim that ten leaderboard positions necessarily means ten paid places.
+
+The provider's OpenAPI contract says its raw prize amounts use the site's default currency; only ranking totals follow `race.currency`. Therefore the API's raw prize pool is not relabeled USD. The user-confirmed $2,000 pool is restored, while an individual USD payout split is published only after it is configured. This release does not bundle an invented payout allocation.
+
+Changing the draft source or dates clears a carried-over pool and rewards. The current Red race shortcut restores its known $2,000 pool without inventing placement amounts. Published and archived prize terms survive restart and full recovery, and old validation tickets cannot overwrite a newer prize edit.
 
 ## Race editor
 
-EmpireDrop administration has a published-race summary, one race-link-and-calendar draft, and standings/history with connection details.
+EmpireDrop administration uses a wider desktop layout with the editor beside a compact published-race summary and standings. Mobile uses a single readable column. The summary shows the pool, participants, dates, and connection state; advanced controls remain secondary.
 
 - Paste an official https://empiredrop.com/c/red/ race link or a bare slug. A blank link means automatic selection of a race matching the draft dates.
 - **Validate race & dates** checks the values currently in the editor. It does not change the published race.
 - A valid source with different dates shows both windows and offers **Use provider dates in this draft**. Copying dates still requires validation.
-- **Publish verified race** atomically saves the source, calendar, and validated USD snapshot. The public board can use the verified results immediately.
+- **Publish verified race** atomically saves the source, calendar, USD prize announcement and placement rewards, and validated wager snapshot. The public board can use the verified results immediately.
 - A validation is scoped to the current administrator, connection, and published EmpireDrop settings. It expires after five minutes. Changes or conflicts require validation again.
 - Successful saves update the page inline. Failed requests retain the draft. Fields are held steady while an operation is in progress.
 - Old separate source/date write routes reject stale editors without changing state.
@@ -85,7 +104,7 @@ The public projection contains masked names, USD totals, and opaque row identifi
 
 ## Saved state, history, and recovery
 
-JSON writes use file locking, revision checks, fsync, and atomic replacement. A failed publication cannot leave a new source with old dates or a new calendar with old-period wagers.
+JSON writes use file locking, revision checks, fsync, and atomic replacement. A failed publication cannot leave a new source with old dates, a new calendar with old-period wagers, or unreviewed prize terms. Public and admin projections use one consistent settings snapshot so a concurrent edit cannot label old rows with a different source or pool.
 
 Confirmed EmpireDrop snapshots are archived before a period/source replacement. History retains up to 24 distinct periods/sources with their USD/FX provenance and last confirmed rows. These are labeled last confirmed, not provider-certified final settlement. History survives restart and is included in private recovery exports.
 

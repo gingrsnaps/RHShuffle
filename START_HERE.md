@@ -1,10 +1,10 @@
 # Start here — verified EmpireDrop race release
 
-**Release: 2026.12.01-verified-race-publish**
+**Release: 2026.12.01-prizes-admin-polish**
 
-For an existing installation, use **RedHunllef_EmpireDrop_Verified_Race_Update.zip**. Export a private recovery checkpoint and extract the update into a clean application folder. Stop the old process, then copy its current data/, private/, settings.json, and integrations.json into the new folder. Retain the previous folder for rollback and keep the same deployment environment settings. Using a clean folder prevents retired files from older releases being carried forward.
+For an existing installation, use **RedHunllef_EmpireDrop_Prizes_Admin_Update.zip**. Export a private recovery checkpoint and extract the update into a clean application folder. Stop the old process, then copy its current data/, private/, settings.json, and integrations.json into the new folder. Retain the previous folder for rollback and keep the same deployment environment settings. Using a clean folder prevents retired files from older releases being carried forward.
 
-For a new installation, use **RedHunllef_EmpireDrop_Verified_Race_Full_Project.zip**. Bring a current private/recovery.seed.json if restoring existing progress. Runtime state is not bundled.
+For a new installation, use **RedHunllef_EmpireDrop_Prizes_Admin_Full_Project.zip**. Bring a current private/recovery.seed.json if restoring existing progress. Runtime state is not bundled.
 
 ~~~bash
 python -m pip install -r requirements.txt
@@ -19,3 +19,9 @@ Untouched old automatic/monthly defaults adopt that race once. Deliberate custom
 A monthly reset prepares a draft; it does not silently replace this current custom race. Shuffle stays Tuesday 6 PM Eastern and retains its own independent settings.
 
 Read README.md for behavior, UPDATE.md for recovery, CHANGES.md for the implemented fixes, and VALIDATION.md for the executed checks.
+
+## Prize correction
+
+The current EmpireDrop card shows the **$2,000.00 USD prize pool** immediately. To configure the ten placement rewards, open Admin → EmpireDrop, enter all ten USD values (0 for unpaid places), review the allocation total, validate, and publish. The configured rewards must total the announced pool. They appear on the public podium and table and survive restart and recovery.
+
+The individual USD allocation is intentionally unannounced until set in admin. Provider raw prize amounts use a separate currency and are not copied into dollar fields. See docs/PRIZES_AND_ADMIN.md for the complete behavior.

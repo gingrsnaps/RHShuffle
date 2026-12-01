@@ -7,6 +7,8 @@
   const show = (name, value) => { const node = id(name); if (node) node.hidden = !value; };
   const form = id('empireDraftForm');
   const mode = id('empireMode'), start = id('empireStart'), end = id('empireEnd'), link = id('empireRaceLink');
+  const pool = id('empirePrizePool');
+  const rewards = [...document.querySelectorAll('[data-empire-reward]')];
   const token = form?.elements.namedItem('settings_token');
   const csrf = form?.elements.namedItem('csrf')?.value || id('empireKeysForm')?.elements.namedItem('csrf')?.value;
   let pending = false, busy = false, expired = false, validation = null, preview = null;
@@ -16,8 +18,55 @@
   }).format(new Date(time * 1000)) + ' ET' : 'No confirmed update yet';
   const windowText = value => [value?.start_et || value?.start_input || '', value?.end_et || value?.end_input || ''].join(' → ');
   const draft = () => ({race_link: link?.value.trim() || '', mode: mode?.value || 'custom',
-    start_et: start?.value || '', end_et: end?.value || '', settings_token: token?.value || ''});
+    start_et: start?.value || '', end_et: end?.value || '', settings_token: token?.value || '',
+    prize_pool_usd: pool?.value.trim() || '',
+    prize_rewards_usd: Object.fromEntries(rewards.map(field => [field.dataset.empireReward, field.value.trim()]))});
   const signature = () => JSON.stringify(draft());
+  function sourceSlug(value) {
+    const raw = String(value || '').trim();
+    if (!raw.includes('://')) return raw;
+    try {
+      const url = new URL(raw);
+      if (url.origin === 'https://empiredrop.com' && !url.username && !url.password && url.pathname.startsWith('/c/red/')) return url.pathname.slice(7).replace(/\/$/, '');
+    } catch { /* Invalid drafts are still kept and validated by the server. */ }
+    return raw;
+  }
+  const scopeSignature = () => JSON.stringify([sourceSlug(link?.value), mode?.value, start?.value, end?.value]);
+  let poolScope = scopeSignature();
+  const isCurrentPreset = () => sourceSlug(link?.value) === '2000-code-red-leaderboard-7582tql1zt' &&
+    mode?.value === 'custom' && start?.value === '2026-11-30T15:00' && end?.value === '2026-12-30T19:00';
+  const announcedPool = value => value?.announced === true && value.currency === 'USD';
+  const poolLabel = value => announcedPool(value) ? value.formatted : 'Not announced';
+  function cents(value) {
+    const raw = String(value || '').trim();
+    if (!raw) return null;
+    if (!/^\d+(?:\.\d{1,2})?$/.test(raw)) return NaN;
+    const [whole, fraction = ''] = raw.split('.');
+    const amount = Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
+    return Number.isSafeInteger(amount) ? amount : NaN;
+  }
+  const usd = value => new Intl.NumberFormat('en-US', {style:'currency', currency:'USD'}).format(value / 100);
+  function updateRewardTotals() {
+    const values = rewards.map(field => cents(field.value));
+    const filled = values.filter(value => value !== null), invalid = filled.some(value => !Number.isFinite(value));
+    const total = invalid ? NaN : filled.reduce((sum, value) => sum + value, 0);
+    const announced = cents(pool?.value);
+    text('empireAllocatedTotal', Number.isFinite(total) ? usd(total) : 'Review amounts');
+    text('empireRemainingTotal', announced !== null && Number.isFinite(announced) && Number.isFinite(total) ? usd(announced-total) : '—');
+    const message = !filled.length ? 'No placement rewards configured. The announced pool can be published on its own.'
+      : invalid ? 'Use non-negative USD amounts with no more than two decimal places.'
+      : filled.length !== 10 ? 'Enter all ten amounts, including 0 for unpaid places.'
+      : announced === null || !Number.isFinite(announced) ? 'Enter a prize pool or use the rewards total as the pool.'
+      : announced !== total ? 'The ten rewards must total the announced prize pool before publication.'
+      : 'All ten placement rewards match the announced prize pool.';
+    text('empireRewardsValidation', message);
+    text('empireRewardsSummary', !filled.length ? 'Not configured · USD' : filled.length === 10 && !invalid ? '10 amounts entered · USD' : `${filled.length} of 10 amounts entered`);
+    if (id('empireUseRewardsTotal')) id('empireUseRewardsTotal').disabled = busy || expired || filled.length !== 10 || invalid;
+  }
+  function clearScopedPrizes() {
+    if (pool) pool.value = '';
+    rewards.forEach(field => { field.value = ''; });
+  }
   const feedback = (message, kind = '') => {
     const node = id('empireDraftFeedback');
     if (node) { node.textContent = message; node.className = 'notice ' + kind; node.hidden = !message; }
@@ -44,18 +93,29 @@
     text('empireDraftStatus', message);
     if (preview) text('empirePreviewBadge', 'Draft changed · revalidate');
   }
-  function changed() { invalidate(); feedback(''); updateSchedulePreview(); }
-  for (const field of [link, mode, start, end]) {
+  function changed(event) {
+    const scope = scopeSignature();
+    if (scope !== poolScope) {
+      const hadPrizes = !!pool?.value.trim() || rewards.some(field => field.value.trim());
+      clearScopedPrizes();
+      if (hadPrizes) { text('empirePrizeScopeNotice', 'Pool and rewards cleared because the race or dates changed.'); show('empirePrizeScopeNotice', true); }
+      poolScope = scope;
+    }
+    if (event?.target === pool || rewards.includes(event?.target)) show('empirePrizeScopeNotice', false);
+    invalidate(); feedback(''); updateSchedulePreview(); updateRewardTotals();
+  }
+  for (const field of [link, mode, start, end, pool, ...rewards]) {
     field?.addEventListener('input', changed);
     field?.addEventListener('change', changed);
   }
-  function notifyDraftChange() {
+  function notifyDraftChange({keepPrizes = false} = {}) {
+    if (keepPrizes) { poolScope = scopeSignature(); show('empirePrizeScopeNotice', false); }
     form?.dispatchEvent(new Event('input', {bubbles: true}));
     changed();
   }
   function freeze() {
     busy = true;
-    const controls = form ? [...form.querySelectorAll('input:not([type="hidden"]),select,button')] : [];
+    const controls = form ? [...form.querySelectorAll('input:not([type="hidden"]),textarea,select,button')] : [];
     const states = controls.map(node => node.disabled);
     controls.forEach(node => { node.disabled = true; });
     form?.setAttribute('aria-busy', 'true');
@@ -64,6 +124,7 @@
       busy = false;
       form?.removeAttribute('aria-busy');
       if (id('empirePublish')) id('empirePublish').disabled = expired || !validation || validation.signature !== signature();
+      updateRewardTotals();
     };
   }
   function clearPrivateStatus() {
@@ -74,7 +135,7 @@
     for (const name of ['empireValidation', 'empireRacePickerWrap']) show(name, false);
     text('empireAdminStatus', 'Session expired. Sign in again.');
     feedback('Your admin session or permission is no longer valid. Sign in again.', 'warning');
-    form?.querySelectorAll('input,select,button').forEach(node => { node.disabled = true; });
+    form?.querySelectorAll('input,textarea,select,button').forEach(node => { node.disabled = true; });
   }
   async function request(url, options = {}, timeoutMs = 30000) {
     const controller = new AbortController();
@@ -130,6 +191,9 @@
         [entry.provider_start_et, entry.provider_end_et].filter(Boolean).join(' → ');
       const checked = document.createElement('p'); checked.className = 'small muted';
       checked.textContent = 'Last successful response: ' + fmt(entry.updated_at || entry.last_success);
+      const announcement = document.createElement('p'); announcement.className = 'small archive-prize-pool';
+      announcement.textContent = 'Announced prize pool: ' + poolLabel(entry.prize_pool);
+      announcement.hidden = !entry.prize_pool;
       const wrap = document.createElement('div'); wrap.className = 'table-scroll'; wrap.tabIndex = 0;
       const table = document.createElement('table'); table.className = 'empire-admin-table';
       const head = document.createElement('thead'), tr = document.createElement('tr');
@@ -143,7 +207,7 @@
       tr.lastElementChild.className = 'number'; head.append(tr);
       const tbody = document.createElement('tbody');
       tbody.append(tableRows(rows, 'No confirmed standings in this archive.'));
-      table.append(head, tbody); wrap.append(table); details.append(summary, dates, checked, wrap); body.append(details);
+      table.append(head, tbody); wrap.append(table); details.append(summary, dates, announcement, checked, wrap); body.append(details);
     }
     if (!entries.length) { const p = document.createElement('p'); p.className = 'small muted'; p.textContent = 'No completed periods have been archived yet.'; body.append(p); }
     id('empireHistoryList')?.replaceChildren(body);
@@ -155,6 +219,8 @@
     text('empireSavedWindow', windowText(schedule));
     text('empireSavedMode', schedule.mode === 'monthly' ? 'Recurring monthly · 28th at 6 PM Eastern' : 'Selected race · custom period');
     text('empirePublishedName', provider.provider_name || 'RedHunllef Wager Race');
+    text('empirePublishedPool', poolLabel(data.prize_pool));
+    text('empirePublishedPlayers', Array.isArray(data.rows) ? data.rows.length : 0);
     text('empireAdminStatus', data.label || 'Awaiting a confirmed update');
     text('empireAdminConfirmed', fmt(data.updated_at));
     text('empireAdminAttempted', data.attempt_at ? fmt(data.attempt_at) : 'Not attempted');
@@ -177,6 +243,7 @@
       (observed.provider_name || observed.race_slug || '') + ' · ' + observed.provider_start_et + ' → ' + observed.provider_end_et : '');
     show('empireObservedRace', !!observed.provider_start_et);
     const limit = Number(data.rows_limit || provider.provider_rows_limit) || 10;
+    text('empirePublishedCapacity', `${limit} leaderboard positions`);
     text('empireRowsCapacity', `Up to ${limit} positions · USD`);
     id('empireAdminRows')?.replaceChildren(tableRows((Array.isArray(data.rows) ? data.rows : []).slice(0, limit),
       'No confirmed wagers for this period yet. Review the connection status above.'));
@@ -200,6 +267,9 @@
     link.value = data.configuration?.race_slug ? data.source_url || data.configuration.race_slug : '';
     mode.value = period.mode || 'custom';
     start.value = period.start_input || ''; end.value = period.end_input || '';
+    pool.value = announcedPool(data.prize_pool) ? data.prize_pool.amount : '';
+    rewards.forEach(field => { field.value = data.prize_pool?.rewards_configured ? data.prize_pool.rewards_amount?.[field.dataset.empireReward] || '' : ''; });
+    poolScope = scopeSignature(); show('empirePrizeScopeNotice', false); updateRewardTotals();
     token.value = data.configuration_token || token.value;
     validation = preview = null; show('empireValidation', false); show('empireDraftConflict', false);
     updateSchedulePreview(); invalidate('Published settings loaded · ready to validate');
@@ -221,15 +291,24 @@
     text('empirePreviewLocal', windowText(value.schedule));
     text('empirePreviewProvider', [provider.provider_start_et, provider.provider_end_et].filter(Boolean).join(' → ') || 'Provider dates unavailable');
     text('empirePreviewCurrency', provider.currency === 'USD' ? 'Native USD' : provider.currency || 'Unverified');
+    text('empirePreviewPool', poolLabel(value.prize_pool));
     text('empirePreviewCount', Number.isInteger(value.qualified_players) ? String(value.qualified_players) : 'Not confirmed');
     text('empirePreviewLimit', provider.provider_rows_limit ? `${provider.provider_rows_limit} positions` : 'Not specified');
     text('empirePreviewCache', provider.cache_duration ? `${provider.cache_duration} seconds` : 'Not specified');
+    const configuredRewards = announcedPool(value.prize_pool) && value.prize_pool.rewards_configured;
+    show('empirePreviewRewards', configuredRewards);
+    id('empirePreviewRewardsList')?.replaceChildren(...(configuredRewards ? Array.from({length:10}, (_, index) => {
+      const item = document.createElement('li'), place = document.createElement('span'), amount = document.createElement('strong');
+      place.textContent = 'Place ' + (index + 1); amount.textContent = value.prize_pool.rewards?.[String(index+1)] || '—';
+      item.append(place, amount); return item;
+    }) : []));
+    text('empirePreviewAllocation', configuredRewards ? 'Allocated: ' + value.prize_pool.allocated_formatted + ' · matches the announced prize pool.' : '');
     text('empirePreviewMessage', value.message || (value.publishable ? 'These settings and results are ready to publish.' : 'Review the provider dates before publishing.'));
     show('empireUseProviderDates', !value.comparison?.matches && !!provider.start_input && !!provider.end_input);
   }
   form?.addEventListener('submit', async event => {
     event.preventDefault(); if (busy || expired || !form.reportValidity()) return;
-    invalidate('Validating this draft…'); feedback('Checking the draft race link, dates, currency, and standings.');
+    invalidate('Validating this draft…'); feedback('Checking the race, dates, USD prize pool, placement rewards, and standings.');
     const values = draft(), sent = signature(), restore = freeze();
     try {
       const result = await post('/admin/empiredrop/preview', values, 60000);
@@ -272,12 +351,17 @@
     if (!provider?.start_input || !provider?.end_input) return;
     mode.value = 'custom'; start.value = provider.start_input; end.value = provider.end_input;
     if (!link.value.trim() && provider.race_slug) link.value = provider.race_slug;
-    notifyDraftChange(); feedback('Provider dates copied to your draft. Validate again before publishing.');
+    if (scopeSignature() !== poolScope) {
+      clearScopedPrizes();
+      if (isCurrentPreset()) pool.value = '2000.00';
+    }
+    notifyDraftChange({keepPrizes:true}); feedback('Provider dates copied to your draft. Review the pool and placement rewards, then validate again.');
   });
   id('empireCurrentPreset')?.addEventListener('click', () => {
     link.value = 'https://empiredrop.com/c/red/2000-code-red-leaderboard-7582tql1zt';
     mode.value = 'custom'; start.value = '2026-11-30T15:00'; end.value = '2026-12-30T19:00';
-    notifyDraftChange(); feedback('Current Red race loaded as a draft. Validate its live provider response before publishing.');
+    clearScopedPrizes(); pool.value = '2000.00';
+    notifyDraftChange({keepPrizes:true}); feedback('Current Red race and its $2,000.00 announced pool loaded. Placement rewards remain unset until entered. Validate before publishing.');
   });
   id('empireUseAutomatic')?.addEventListener('click', () => {
     link.value = ''; notifyDraftChange(); feedback('Automatic selection will find a supported race with these dates. Validate before publishing.');
@@ -288,7 +372,8 @@
     try {
       const result = await request('/admin/schedule-defaults');
       mode.value = 'monthly'; start.value = result.empiredrop.start_input; end.value = result.empiredrop.end_input;
-      restore(); notifyDraftChange(); feedback('Current monthly template loaded. This does not change the published race. Validate its provider match before publishing.');
+      clearScopedPrizes();
+      restore(); notifyDraftChange({keepPrizes:true}); feedback('Monthly template loaded with no carried prize pool or rewards. Validate its provider match before publishing.');
     } catch (error) { feedback(failure(error), 'warning'); }
     finally { restore(); }
   });
@@ -321,6 +406,12 @@
     if (!event.target.value) return; link.value = event.target.value; notifyDraftChange();
     feedback('Race selected in this draft. Validate to see its dates and standings.');
   });
+  id('empireUseRewardsTotal')?.addEventListener('click', () => {
+    const amounts = rewards.map(field => cents(field.value));
+    if (busy || expired || amounts.length !== 10 || amounts.some(value => value === null || !Number.isFinite(value))) return;
+    pool.value = (amounts.reduce((sum,value) => sum+value,0) / 100).toFixed(2);
+    notifyDraftChange({keepPrizes:true}); feedback('The prize pool now matches your ten placement rewards. Validate the draft before publishing.');
+  });
   document.addEventListener('empiredrop:refresh-requested', poll);
   document.addEventListener('admin:expired', clearPrivateStatus);
   document.addEventListener('admin:saved', event => {
@@ -328,7 +419,7 @@
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
   try { render(JSON.parse(id('empirePublished').dataset.state)); } catch { /* Keep the server-rendered state. */ }
-  updateSchedulePreview();
+  updateSchedulePreview(); updateRewardTotals();
   window.setInterval(poll, 15000);
   poll();
 })();

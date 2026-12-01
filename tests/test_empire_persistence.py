@@ -166,7 +166,9 @@ class EmpireHistoryTests(EmpirePersistenceFixture):
         restarted = self.store()
         self.assertEqual(restarted.live('empiredrop'), pending)
         self.assertEqual(len(restarted.empire_history()), 1)
-        self.assertEqual(restarted.empire_history(raw=True)[0]['snapshot'], old)
+        archived = restarted.empire_history(raw=True)[0]['snapshot']
+        self.assertEqual({key: value for key, value in archived.items() if key != 'prize_announcement'}, old)
+        self.assertEqual(archived['prize_announcement']['pool_minor'], 200000)
 
     def test_same_race_refresh_failure_and_key_signature_change_do_not_duplicate_history(self):
         store = self.store()
@@ -299,7 +301,9 @@ class AtomicEmpirePublicationTests(EmpirePersistenceFixture):
         self.assertEqual(runtime.empiredrop.saved, new)
         self.assertEqual(store.live('shuffle'), shuffle)
         self.assertEqual(len(store.empire_history()), 1)
-        self.assertEqual(store.empire_history(raw=True)[0]['snapshot'], old)
+        archived = store.empire_history(raw=True)[0]['snapshot']
+        self.assertEqual({key: value for key, value in archived.items() if key != 'prize_announcement'}, old)
+        self.assertEqual(archived['prize_announcement']['pool_minor'], 200000)
         self.assertEqual(self.store().read_service('empiredrop'), store.read_service('empiredrop'))
 
     def test_stale_admin_commit_and_stale_provider_publish_have_no_side_effects(self):

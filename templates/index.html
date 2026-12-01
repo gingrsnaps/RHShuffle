@@ -6,6 +6,8 @@
 {% set empire_limit = [100, empire_capacity if empire_capacity > 0 else data.empiredrop.rows|length]|min %}
 {% set empire_selected = request.args.get('provider') == 'empiredrop' %}
 {% set empire_source = data.empiredrop.source_url|default('', true) %}
+{% set empire_pool = data.empiredrop.prize_pool|default({}, true) %}
+{% set empire_rewards = empire_pool.rewards|default({}, true) if empire_pool.rewards_configured and empire_pool.currency == 'USD' else {} %}
 <main id="main" class="shell">
 <section class="hero"><div><div class="eyebrow"><span class="dot"></span> CODE RED. YOUR COMMUNITY.</div><h1 id="raceTitle">RedHunllef Wager Race</h1><p id="raceDescription" class="lead">{% if empire_selected %}EmpireDrop · code Red · {{ 'monthly race' if data.empiredrop.schedule.mode == 'monthly' else 'custom race' }} · USD wagers.{% else %}{{ data.site.race_description }}{% endif %}</p><div class="hero-links"><a id="sponsorLink" class="sponsor" href="{{ data.site.sponsor_url }}" target="_blank" rel="noopener"><span class="sponsor-symbol">S</span><span><small>POWERED BY</small><strong id="sponsorName">{{ data.site.sponsor_name }}</strong></span><span aria-hidden="true"><svg class="external-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M4 12 12 4M4 4h8v8"/></svg></span></a><a class="sponsor empire-sponsor" href="https://empiredrop.com/c/red" target="_blank" rel="noopener noreferrer sponsored" aria-label="EmpireDrop referral link"><span class="sponsor-symbol">E</span><span><small>SPONSOR · CODE RED</small><strong>EmpireDrop</strong></span><span aria-hidden="true"><svg class="external-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M4 12 12 4M4 4h8v8"/></svg></span></a><span class="tag" id="streamStatus">Checking Kick</span></div></div>
 <aside id="shuffleRaceClock" class="race-clock panel" {% if empire_selected %}hidden{% endif %}><div class="row"><span class="eyebrow" id="clockLabel">RACE SCHEDULE</span><span id="raceBadge" class="badge state-{{ data.site.race_state }}">{{ data.site.race_state|capitalize }}</span></div><div id="countdown" class="clock" aria-live="off" aria-label="Time remaining in the Shuffle race">—</div><p id="raceWindow" class="muted">{{ data.site.start_et }} → {{ data.site.end_et }}</p><div class="clock-footer"><span>Prize pool <strong class="accent" id="poolTotal">{{ data.site.total_prize }}</strong></span><span>15 paid places</span></div></aside>
@@ -14,7 +16,11 @@
   <div class="clock" id="empireCountdown" aria-live="off" aria-label="Time remaining in the EmpireDrop race">—</div>
   <p class="small muted" id="empireRaceMode">{{ 'Monthly · 28th at 6 PM ET' if data.empiredrop.schedule.mode == 'monthly' else 'Custom dates · Eastern Time' }}</p>
   <p id="empireRaceWindow" class="muted">{{ data.empiredrop.schedule.start_et }} → {{ data.empiredrop.schedule.end_et }}</p>
-  <div class="clock-footer"><span id="empirePositions">{% if empire_capacity > 0 %}{{ empire_capacity }} leaderboard positions{% else %}Awaiting race capacity{% endif %}</span><span>No announced prize schedule</span></div>
+  <div class="empire-prize-summary" id="empirePrizeSummary" data-announced="{{ 'true' if empire_pool.announced and empire_pool.currency == 'USD' else 'false' }}">
+    <div><span class="eyebrow">Prize pool · USD</span><strong id="empirePrizeAmount">{{ empire_pool.formatted if empire_pool.announced and empire_pool.currency == 'USD' else 'Not announced' }}</strong></div>
+    <span id="empirePositions">{% if empire_capacity > 0 %}{{ empire_capacity }} leaderboard positions{% else %}Awaiting race capacity{% endif %}</span>
+  </div>
+  <a id="empireSourceLink" class="text-link empire-source-link" {% if empire_source.startswith('https://empiredrop.com/c/red/') %}href="{{ empire_source }}"{% else %}hidden{% endif %} target="_blank" rel="noopener noreferrer">View official payout details <svg class="external-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M4 12 12 4M4 4h8v8"/></svg></a>
 </aside></section>
 
 <section id="leaderboard"><div class="section-title"><div><p class="eyebrow">EVERY WAGER COUNTS</p><h2>The leaderboard<span class="accent">.</span></h2></div><div class="source-status" {% if empire_selected %}hidden{% endif %}><span id="dataState">{{ data.freshness.label }}</span><small id="sourceTime">{{ fmt_et(data.freshness.updated_at) }}</small></div></div>
@@ -31,12 +37,28 @@
 <div id="empireBoard" role="tabpanel" aria-labelledby="empireTab" {% if not empire_selected %}hidden{% endif %}>
   <div class="section-title"><div><p class="eyebrow">EMPIREDROP · CODE RED</p><h3>EmpireDrop leaderboard<span class="accent">.</span></h3></div><a class="button" href="https://empiredrop.com/c/red" target="_blank" rel="noopener noreferrer sponsored">Join with code Red <svg class="external-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M4 12 12 4M4 4h8v8"/></svg></a></div>
   <p class="small muted" id="empireDescription">The {{ 'monthly' if data.empiredrop.schedule.mode == 'monthly' else 'custom' }} EmpireDrop race for players using code Red. All wager totals are displayed in USD.</p>
-  <a id="empireSourceLink" class="text-link empire-source-link" {% if empire_source.startswith('https://empiredrop.com/c/red/') %}href="{{ empire_source }}"{% else %}hidden{% endif %} target="_blank" rel="noopener noreferrer">View official race <svg class="external-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M4 12 12 4M4 4h8v8"/></svg></a>
   <p id="empireMessage" class="notice" role="status">{{ data.empiredrop.label }}</p>
   <div class="empire-podium podium" id="empirePodium" aria-label="EmpireDrop top three">
-  {% for n in [2,1,3] if n <= empire_limit %}{% set r=data.empiredrop.rows|selectattr('rank','equalto',n)|first %}<article class="podium-card place-{{ n }}" data-empire-position="{{ n }}"><div class="podium-top"><span class="placement">{{ '%02d'|format(r.source_rank or n) if r else '%02d'|format(n) }}</span><span class="eyebrow">{{ 'LEADING THE RACE' if n==1 else 'SECOND PLACE' if n==2 else 'THIRD PLACE' }}</span></div><strong class="podium-name" data-empire-name="{{ n }}">{{ r.username if r else 'Open position' }}</strong><div class="podium-values"><div><small>EMPIREDROP WAGER · USD</small><strong data-empire-wager="{{ n }}">{{ r.wager if r else '—' }}</strong></div></div></article>{% endfor %}
+  {% for n in [2,1,3] if n <= empire_limit %}
+    {% set r=data.empiredrop.rows|selectattr('rank','equalto',n)|first %}
+    {% set source_rank=(r.source_rank or r.rank) if r else n %}
+    <article class="podium-card place-{{ n }}" data-empire-position="{{ n }}">
+      <div class="podium-top"><span class="placement">{{ '%02d'|format(source_rank) }}</span><span class="eyebrow">{{ 'LEADING THE RACE' if n==1 else 'SECOND PLACE' if n==2 else 'THIRD PLACE' }}</span></div>
+      <strong class="podium-name" data-empire-name="{{ n }}">{{ r.username if r else 'Open position' }}</strong>
+      <div class="podium-values"><div><small>EMPIREDROP WAGER · USD</small><strong data-empire-wager="{{ n }}">{{ r.wager if r else '—' }}</strong></div><div><small>PLACE REWARD · USD</small><strong class="accent" data-empire-prize="{{ n }}">{{ empire_rewards.get(source_rank|string, '—') }}</strong></div></div>
+    </article>
+  {% endfor %}
   </div>
-  <div id="empireTableWrap" class="panel public-table table-scroll" tabindex="0" role="region" aria-label="EmpireDrop positions 4 through {{ empire_limit }}" {% if empire_limit < 4 %}hidden{% endif %}><table><thead><tr><th>Place</th><th>Player</th><th class="number">Wager total (USD)</th></tr></thead><tbody id="empireRows">{% for n in range(4,empire_limit+1) %}{% set r=data.empiredrop.rows|selectattr('rank','equalto',n)|first %}<tr data-empire-position="{{ n }}"><td class="rank">{{ '%02d'|format(r.source_rank or n) if r else '%02d'|format(n) }}</td><td data-empire-row-name="{{ n }}">{{ r.username if r else 'Open position' }}</td><td class="number" data-empire-row-wager="{{ n }}">{{ r.wager if r else '—' }}</td></tr>{% endfor %}</tbody></table></div>
+  <div id="empireTableWrap" class="panel public-table table-scroll" tabindex="0" role="region" aria-label="EmpireDrop positions 4 through {{ empire_limit }}" {% if empire_limit < 4 %}hidden{% endif %}>
+    <table><thead><tr><th>Place</th><th>Player</th><th class="number">Wager total (USD)</th><th class="number">Place reward (USD)</th></tr></thead><tbody id="empireRows">
+      {% for n in range(4,empire_limit+1) %}
+        {% set r=data.empiredrop.rows|selectattr('rank','equalto',n)|first %}
+        {% set source_rank=(r.source_rank or r.rank) if r else n %}
+        <tr data-empire-position="{{ n }}"><td class="rank">{{ '%02d'|format(source_rank) }}</td><td data-empire-row-name="{{ n }}">{{ r.username if r else 'Open position' }}</td><td class="number" data-empire-row-wager="{{ n }}">{{ r.wager if r else '—' }}</td><td class="number accent" data-empire-row-prize="{{ n }}">{{ empire_rewards.get(source_rank|string, '—') }}</td></tr>
+      {% endfor %}
+    </tbody></table>
+  </div>
+  <p id="empireRewardsNote" class="small muted">{{ 'Players tied at the same provider place share that place’s reward.' if empire_rewards else 'Placement rewards have not been set.' }}</p>
   <div class="leaderboard-foot empire-feed-meta"><span id="empireFxNote">{{ data.empiredrop.fx_note or 'Awaiting verified USD totals' }}</span><span>Site checks every 90 seconds</span><span id="empireChecked">{{ 'Last verified: ' ~ fmt_et(data.empiredrop.updated_at) if data.empiredrop.updated_at else 'No verified updates yet' }}</span><span id="empireNext">{{ 'Next check: ' ~ fmt_et(data.empiredrop.next_check) if data.empiredrop.next_check else 'Next check pending' }}</span><span id="empireProviderCache" {% if not empire_provider.cache_duration %}hidden{% endif %}>Provider cache: {{ empire_provider.cache_duration or 90 }} seconds</span></div>
 </div>
 <noscript><p class="notice">Live screen updates require JavaScript. Reload to see the latest saved results.</p></noscript>

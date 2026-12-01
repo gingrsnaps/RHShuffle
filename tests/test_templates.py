@@ -16,7 +16,9 @@ class TemplatesTests(unittest.TestCase):
     def test_readme_documents_official_partner_contract(self):
         text=(ROOT/'README.md').read_text(encoding='utf-8')
         self.assertIn('api/v1/affiliate-partner/races',text)
-        self.assertRegex(text, r'Nov(?:ember)? 28')
+        self.assertIn('https://empiredrop.com/c/red/2000-code-red-leaderboard-7582tql1zt',text)
+        self.assertIn('November 30, 2026',text)
+        self.assertIn('December 30, 2026',text)
 
     def test_no_retired_templates(self):
         for name in ('boss.html','gaming.html','admin_boss.html','admin_gaming.html'):

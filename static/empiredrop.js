@@ -85,11 +85,15 @@
       const wager = makeNode('strong', '', '—');
       wager.dataset.empireWager = String(rank);
       amount.append(makeNode('small', '', 'EMPIREDROP WAGER · USD'), wager);
-      values.append(amount); position.append(heading, name, values);
+      const reward = makeNode('div'), prize = makeNode('strong', 'accent', '—');
+      prize.dataset.empirePrize = String(rank);
+      reward.append(makeNode('small', '', 'PLACE REWARD · USD'), prize);
+      values.append(amount, reward); position.append(heading, name, values);
     } else {
       const name = makeNode('td', '', 'Open position'), wager = makeNode('td', 'number', '—');
       name.dataset.empireRowName = String(rank); wager.dataset.empireRowWager = String(rank);
-      position.append(makeNode('td', 'rank', String(rank).padStart(2, '0')), name, wager);
+      const prize = makeNode('td', 'number accent', '—'); prize.dataset.empireRowPrize = String(rank);
+      position.append(makeNode('td', 'rank', String(rank).padStart(2, '0')), name, wager, prize);
     }
     return position;
   }
@@ -145,6 +149,15 @@
     if (url) { url.search = ''; url.hash = ''; link.href = url.href; }
     else link.removeAttribute('href');
   }
+  function renderPrizePool(board) {
+    const pool = board.prize_pool;
+    const announced = pool?.announced === true && pool.currency === 'USD' &&
+      typeof pool.formatted === 'string' && pool.formatted.length > 0;
+    // The backend scopes the announcement to the published race. Missing or
+    // cleared announcements replace the previous amount on every update.
+    setText('empirePrizeAmount', announced ? pool.formatted : 'Not announced');
+    if (id('empirePrizeSummary')) id('empirePrizeSummary').dataset.announced = String(announced);
+  }
   function render(board) {
     if (!board || !Array.isArray(board.rows)) return;
     if (Number.isFinite(Number(board.server_time))) clockOffsetMs = Number(board.server_time)*1000-Date.now();
@@ -152,12 +165,19 @@
     schedule = board.schedule || schedule;
     const limit = renderCapacity(board);
     const rows = new Map(board.rows.map(row=>[Number(row.rank),row]));
+    const pool = board.prize_pool;
+    const rewards = pool?.rewards_configured === true && pool.currency === 'USD' &&
+      pool.rewards && typeof pool.rewards === 'object' && !Array.isArray(pool.rewards) ? pool.rewards : {};
     for(let rank=1;rank<=limit;rank++){
       const record=rows.get(rank);
       const name=document.querySelector(rank<=3?`[data-empire-name="${rank}"]`:`[data-empire-row-name="${rank}"]`);
       const wager=document.querySelector(rank<=3?`[data-empire-wager="${rank}"]`:`[data-empire-row-wager="${rank}"]`);
+      const prize=document.querySelector(rank<=3?`[data-empire-prize="${rank}"]`:`[data-empire-row-prize="${rank}"]`);
       if(name)name.textContent=record?.username||'Open position';
       if(wager)wager.textContent=record?.wager||'—';
+      const sourceRank=String(record?.source_rank || record?.rank || rank);
+      if(prize)prize.textContent=Object.hasOwn(rewards,sourceRank) && typeof rewards[sourceRank]==='string'
+        ? rewards[sourceRank] : '—';
       const badge=rank<=3?name?.closest('.podium-card')?.querySelector('.placement'):name?.closest('tr')?.querySelector('.rank');
       if(badge)badge.textContent=String(record?.source_rank||rank).padStart(2,'0');
     }
@@ -166,10 +186,14 @@
     setText('empireNext',board.next_check?'Next check: '+eastern(board.next_check):'Next check pending');
     setText('empireRaceMode',schedule?.mode==='monthly'?'Monthly · 28th at 6 PM ET':'Custom dates · Eastern Time');
     setText('empireDescription', 'The ' + (schedule?.mode === 'monthly' ? 'monthly' : 'custom') + ' EmpireDrop race for players using code Red. All wager totals are displayed in USD.');
+    setText('empireRewardsNote', Object.keys(rewards).length
+      ? 'Players tied at the same provider place share that place’s reward.'
+      : 'Placement rewards have not been set.');
     setText('empireFxNote',board.fx_note||'Awaiting verified USD totals');
     const cache = Number(board.provider_race?.cache_duration);
     if (id('empireProviderCache')) id('empireProviderCache').hidden = !Number.isFinite(cache) || cache <= 0;
     if (cache > 0) setText('empireProviderCache', `Provider cache: ${cache} seconds`);
+    renderPrizePool(board);
     renderSource(board);
     setHero();
   }

@@ -24,7 +24,9 @@ from race import empty
 from presentation import valid_marker
 from weekly_history import clean_history
 from telemetry import Measurements
-from empiredrop import schedule as empire_schedule, scope_id as empire_scope, validate_settings as empire_settings
+from empiredrop import (schedule as empire_schedule, scope_id as empire_scope,
+                       validate_settings as empire_settings, validate_prize_settings,
+                       prize_announcement, prize_public)
 from race_support import fmt_et
 
 LOG = logging.getLogger("redhunllef")
@@ -295,6 +297,9 @@ class Store:
             admin.setdefault('detached_snapshots', []).append(dict(
                 leaderboard_snapshots=legacy, reason='replaced_legacy_cache', preserved_at=int(time.time())))
         self.import_empire_saved(admin, updated['live'])
+        if isinstance(updated['live'].get('empiredrop'), dict):
+            updated['live']['empiredrop'] = self.sanitize_empire_snapshot_prize(
+                admin, updated['live']['empiredrop'], reason='invalid_saved_prize')
         self.import_empire_history(admin, updated)
         if self.empire_selection(existing['admin']) != self.empire_selection(admin):
             self.archive_empire_in(updated, updated['live'].get('empiredrop'), existing['admin'],
@@ -333,6 +338,8 @@ class Store:
         snapshot = admin.pop('empiredrop_saved', None)
         if snapshot is None:
             return
+        if isinstance(snapshot, dict):
+            snapshot = Store.sanitize_empire_snapshot_prize(admin, snapshot, reason='invalid_recovered_prize')
         valid = isinstance(snapshot, dict)
         try:
             if not valid or not isinstance(snapshot.get('scope'), str) or not re.fullmatch('[a-f0-9]{24}', snapshot['scope']):
@@ -392,6 +399,36 @@ class Store:
         return value.get('scope'), str(slug)
 
     @staticmethod
+    def checked_empire_prize(snapshot):
+        """Validate optional announcement metadata against the snapshot itself."""
+        record = validate_prize_settings(snapshot.get('prize_announcement'))
+        if record and (record['race_slug'] != snapshot.get('race_slug')
+                       or empire_scope(record) != snapshot.get('scope')):
+            raise ValueError('EmpireDrop prize announcement belongs to another race or date window.')
+        return record
+
+    @staticmethod
+    def sanitize_empire_snapshot_prize(admin, snapshot, *, reason):
+        """Keep invalid legacy prize metadata inert without discarding valid rows."""
+        result = copy.deepcopy(snapshot)
+        if 'prize_announcement' not in result:
+            return result
+        try:
+            result['prize_announcement'] = Store.checked_empire_prize(result)
+        except (ValueError, TypeError):
+            detached = admin.setdefault('detached_empiredrop_prizes', [])
+            if not isinstance(detached, list):
+                raise ValueError('The detached EmpireDrop prize archive must be an array.')
+            evidence = dict(scope=result.get('scope'), race_slug=result.get('race_slug'),
+                            prize_announcement=copy.deepcopy(result['prize_announcement']), reason=reason)
+            if evidence not in detached:
+                detached.append(evidence)
+            # Explicit emptiness also prevents later archival from replacing
+            # unknown historical terms with a current administrator setting.
+            result['prize_announcement'] = {}
+        return result
+
+    @staticmethod
     def valid_empire_snapshot(snapshot, *, confirmed=False):
         """Check bounded recovery/cache structure without inventing verification."""
         try:
@@ -421,6 +458,8 @@ class Store:
             signature = snapshot.get('source_signature')
             if signature is not None and (not isinstance(signature, str) or not re.fullmatch('[a-f0-9]{64}', signature)):
                 return False
+            if 'prize_announcement' in snapshot:
+                Store.checked_empire_prize(snapshot)
             slug = snapshot.get('race_slug', '')
             return isinstance(slug, str) and len(slug) <= 128
         except (ValueError, TypeError):
@@ -455,6 +494,14 @@ class Store:
             record['snapshot'].setdefault('end_time', end)
             record.setdefault('provider_start_et', fmt_et(start))
             record.setdefault('provider_end_et', fmt_et(end))
+        if ('prize_announcement' not in record['snapshot'] and isinstance(admin, dict)
+                and start is not None):
+            # Only a newly archived live cache may inherit the previous admin's
+            # exact matching announcement. Recovery history is passed no admin.
+            announcement = prize_announcement(admin, {'start_time': start, 'end_time': end}, slug)
+            if announcement:
+                record['snapshot']['prize_announcement'] = announcement
+        record['prize_pool'] = prize_public(record['snapshot'].get('prize_announcement'))
         return record
 
     @staticmethod
@@ -490,7 +537,11 @@ class Store:
             if isinstance(entry, dict):
                 stamp = entry.get('archived_at')
                 if type(stamp) is int and 0 <= stamp <= 4102444799:
-                    record = self.empire_archive_record(entry.get('snapshot'), admin,
+                    snapshot = entry.get('snapshot')
+                    if isinstance(snapshot, dict):
+                        snapshot = self.sanitize_empire_snapshot_prize(
+                            admin, snapshot, reason='invalid_archived_prize')
+                    record = self.empire_archive_record(snapshot, None,
                         reason=entry.get('reason', 'recovery-import'), archived_at=stamp)
             if record is None:
                 # Retain unknown/invalid material inert instead of silently
@@ -512,7 +563,7 @@ class Store:
         result = []
         fields = ('scope', 'race_slug', 'provider_name', 'start_time', 'end_time',
                   'provider_start_et', 'provider_end_et', 'currency', 'source_currency',
-                  'source_mode', 'fx_note', 'fx_rate', 'fx_date', 'updated_at', 'archived_at')
+                  'source_mode', 'fx_note', 'fx_rate', 'fx_date', 'updated_at', 'archived_at', 'prize_pool')
         for record in reversed(records):
             summary = {key: record[key] for key in fields if key in record}
             summary.update(status='last_confirmed', last_success=record['updated_at'],
@@ -535,6 +586,9 @@ class Store:
                 or snapshot.get('error') or snapshot.get('error_kind')
                 or any(key in snapshot and snapshot[key] != period[key] for key in ('start_time', 'end_time'))):
             raise ValueError('The verified EmpireDrop snapshot does not match the saved race. Validate the draft again.')
+        if ('prize_announcement' in snapshot and self.checked_empire_prize(snapshot) !=
+                prize_announcement(admin, period, slug)):
+            raise ValueError('The EmpireDrop snapshot and saved prize announcement differ. Validate the draft again.')
 
     def _import_sqlite(self):
         """One-time, read-only bridge from the previous release. Never delete it."""
@@ -599,6 +653,8 @@ class Store:
 
     def live_in(self, conn, service, value, *, previous_admin=None):
         if service == 'empiredrop':
+            if 'prize_announcement' in value:
+                self.checked_empire_prize(value)
             old = conn['live'].get(service)
             before = conn['admin'] if previous_admin is None else previous_admin
             # A new period, a new selected race, or loss of confirmation must
@@ -620,12 +676,14 @@ class Store:
         with self.connection(transaction=True) as conn:
             if conn['revision'] != revision:
                 raise Conflict("Another administrator saved changes. Reload and review before saving again.")
+            saved_admin = copy.deepcopy(value)
+            if 'empiredrop_prizes' in saved_admin:
+                saved_admin['empiredrop_prizes'] = validate_prize_settings(saved_admin['empiredrop_prizes'])
             if empire_snapshot is not None:
-                self.validate_empire_commit(empire_snapshot, value)
+                self.validate_empire_commit(empire_snapshot, saved_admin)
             if backup_reason:
                 self.backup_in(conn, backup_reason, {'admin': conn['admin'], 'live': conn['live'],
                     'empiredrop_history': conn.get('empiredrop_history', [])})
-            saved_admin = copy.deepcopy(value)
             saved_admin.pop('leaderboard_snapshots', None)
             saved_admin.pop('health', None)
             previous_admin = conn['admin']

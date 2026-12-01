@@ -41,7 +41,7 @@ from runtime import Runtime
 from storage import Conflict, StoreError
 from empiredrop import (validate_settings, normalize_race_link, source_url,
                        schedule as empire_schedule, DEFAULT_RACE, VERIFIED_CURRENT_RACE,
-                       CURRENT_RACE_SLUG, CURRENT_RACE_URL)
+                       CURRENT_RACE_SLUG, CURRENT_RACE_URL, draft_prizes, prize_public, prize_inputs)
 from integrations import ProviderError
 from telemetry import Measurements, health_view
 
@@ -409,10 +409,15 @@ def create_app(root=None, testing=False):
             return json_error('Published EmpireDrop settings changed. Review the current values before validating this draft.', 409, 'conflict')
         try:
             options, calendar, period = empire_draft(body)
+            prize_inputs(body)
             before_signature = runtime.empiredrop._signature(options)
             inspection = runtime.empiredrop.inspect_draft(options, period)
             if before_signature != runtime.empiredrop._signature(options):
                 raise Conflict('The connection changed while validating. Validate the draft again.')
+            prizes = draft_prizes(body, g.admin, period, inspection['provider_race']['race_slug'])
+            capacity = inspection['metadata']['provider_rows_limit']
+            if any(int(rank) > capacity and amount > 0 for rank, amount in prizes['rewards_minor'].items()):
+                raise ValueError('This provider race has fewer positions than the paid places. Set unavailable places to 0.')
             matched = inspection['comparison']['matches']
             now = time.time()
             ticket = None
@@ -426,12 +431,12 @@ def create_app(root=None, testing=False):
                         raise ValueError('Too many pending race previews. Wait a few minutes and validate again.')
                     empire_previews[ticket] = dict(user=g.user, expires=now+300,
                         settings_token=current_token, signature=before_signature,
-                        options=options, calendar=calendar, inspection=inspection)
+                        options=options, calendar=calendar, prizes=prizes, inspection=inspection)
             return jsonify(ok=True, publishable=matched, validation_token=ticket,
                 settings_token=current_token,
-                message=('Race, dates and USD standings verified. Ready to publish together.' if matched else
+                message=('Race, dates, USD prize settings and standings reviewed. Ready to publish together.' if matched else
                          'Race found. Its dates differ from the draft. Use the provider dates or select a matching race.'),
-                provider_race=inspection['provider_race'], schedule=period,
+                provider_race=inspection['provider_race'], schedule=period, prize_pool=prize_public(prizes),
                 qualified_players=inspection['qualified_players'], rows_limit=inspection['metadata']['provider_rows_limit'],
                 rows=[{k:r[k] for k in ('rank', 'source_rank', 'username', 'wager')} for r in inspection['rows']],
                 comparison=inspection['comparison'], checked_at=inspection['checked_at'])
@@ -475,19 +480,22 @@ def create_app(root=None, testing=False):
                 candidate = copy.deepcopy(g.admin)
                 candidate['empiredrop_api'] = copy.deepcopy(preview['options'])
                 candidate['empiredrop_race'] = copy.deepcopy(preview['calendar'])
+                candidate['empiredrop_prizes'] = copy.deepcopy(preview['prizes'])
                 stamp = int(time.time())
                 candidate['updated_at'] = stamp
                 period = empire_schedule(candidate)
                 candidate['audit_log'].append(dict(ts_et=fmt_et(stamp), admin_user=g.user,
                     action='empiredrop_publish', detail=(preview['inspection']['provider_race']['race_slug']+' · '+
-                        period['start_et']+' → '+period['end_et']+' · '+period['mode'])))
+                        period['start_et']+' → '+period['end_et']+' · '+period['mode']+' · USD prize pool '+
+                        prize_public(preview['prizes'])['formatted']+' · '+
+                        ('10 placement rewards set' if preview['prizes']['rewards_minor'] else 'placement rewards not announced'))))
                 candidate['audit_log'] = candidate['audit_log'][-250:]
                 snapshot = runtime.empiredrop.verified_snapshot(preview['inspection'], candidate)
                 runtime.commit(candidate, g.revision, reason='before-verified-empiredrop-publication', empire_snapshot=snapshot)
             with auth_lock:
                 empire_previews.pop(identifier, None)
             state = runtime.empiredrop.private_status()
-            return jsonify(ok=True, message='Verified EmpireDrop race, dates and standings published together.',
+            return jsonify(ok=True, message='EmpireDrop race, dates, USD prizes and verified standings published together.',
                            state=state, settings_token=state['configuration_token'], release=RELEASE)
         except (ValueError, Conflict) as exc:
             return json_error(str(exc), 409 if isinstance(exc, Conflict) else 422,
@@ -589,7 +597,7 @@ def create_app(root=None, testing=False):
                         'updated_at', 'changed_at', 'attempt_at', 'error', 'error_kind', 'http_status',
                         'next_action', 'next_check', 'checking', 'running', 'effective_interval',
                         'schedule', 'provider_race', 'observed_race', 'rows_limit', 'source_url',
-                        'currency', 'source_currency', 'fx_note', 'next_period_policy')})
+                        'currency', 'source_currency', 'fx_note', 'next_period_policy', 'prize_pool')})
         return Response(json.dumps(safe, indent=2), mimetype="application/json",
                         headers={"Content-Disposition":"attachment; filename=redhunllef-diagnostics.json"})
 

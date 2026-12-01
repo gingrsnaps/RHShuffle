@@ -46,3 +46,7 @@ Both adoption and preservation decisions record the previous selection and dates
 Prior confirmed EmpireDrop snapshots are archived before source/period replacement, including an unsuccessful first check of a new period. If the server was offline during a monthly cutoff, startup archives the previous confirmed scope before the next request. Up to 24 distinct period-and-slug records are retained with rows, date/source metadata and currency provenance. Repeated checks do not create duplicate entries, and history-only work does not change the settings revision.
 
 Recovery exports include the current EmpireDrop snapshot and its archive, saved independent calendars, account data and inert retired gameplay records. Restoring preserves the saved source and scope; malformed historical material stays outside active standings. These archived results are **last confirmed standings**, not a claim that final winners were verified. Boss battle remains removed.
+
+## Prize terms follow the selected race
+
+The current pool is $2,000 USD. Its optional ten-place reward schedule is saved with the selected source and exact dates. Changing the editor's source or dates clears carried-over draft prize terms; a new period does not inherit an old allocation. A configured allocation must total its pool before the combined publication succeeds.

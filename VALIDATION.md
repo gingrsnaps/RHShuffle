@@ -1,55 +1,51 @@
-# Validation — 2026.12.01-verified-race-publish
+# Validation — 2026.12.01-prizes-admin-polish
 
-## Executed checks
+## Executed results
 
 | Check | Result |
 |---|---|
-| Python suite | 149 tests and 117 additional subtest cases passed; zero skipped |
-| Node frontend checks | 12 passed |
-| Real Chromium full workflow | 107 checks passed |
-| Targeted Chromium history-currency branch | 6 additional checks passed |
-| Actual Waitress launch/restart smoke | 61 checks passed across two process launches |
-| Runtime used for Python verification | Python 3.13.5 with the full production dependencies installed |
+| Python suite | 180 tests and 151 additional subtest cases passed; zero skipped |
+| Node frontend tests | 17 passed |
+| Full Chromium workflow | 158 assertions passed |
+| Targeted archive-currency browser checks | 6 additional assertions passed |
+| Actual Waitress launch/restart smoke | 78 checks passed across two process launches |
+| Runtime | Python 3.13.5 and Waitress 3.0.2, with all production dependencies installed |
 
-The four Jinja template tests are included in the Python suite. Desktop and mobile browser checks covered widths of 1440, 375, and 390 pixels without page-level JavaScript errors or horizontal overflow. The archive-currency checks confirm that legacy EUR/unknown records do not receive a false USD heading.
+The four template tests and their 18 template subtests are included in the Python count. Desktop browser checks used 1440×1050 and 1920×1080; mobile checks used 375×812 and 390×812. There were no browser runtime errors or page-width overflows. Screenshots were inspected internally; synthetic QA images are not bundled as production content.
 
-## Behavior covered
+## Prize and scope checks
 
-- The actual unsaved EmpireDrop link and dates are sent to validation.
-- Exact provider/date mismatch is shown without altering the published source or standings.
-- Adopting provider dates, validating again, and publishing commits source, dates, and the first verified USD snapshot together.
-- The current response's eight players appear within a ten-position board, with no invented positions 11–15.
-- Explicit source selections, automatic discovery, draft preservation, disabled controls during requests, stale tokens, expired/replayed reviews, changed credentials, and concurrent storage writes are handled correctly.
-- Native USD avoids FX. Malformed amounts, invalid identities, wrong periods, provider errors, cache cadence, and retry budgets are exercised.
-- The successful source/calendar/snapshot survives restart. Provider failure preserves confirmed data for the same source and period.
-- Independent Shuffle values are unchanged by EmpireDrop publication.
-- Tuesday 6 PM Eastern recurrence, daylight-saving boundaries, current-week reset, custom periods, and recurrence restoration are exercised.
-- Untouched obsolete EmpireDrop defaults migrate once; intentional custom/admin/deployment choices remain intact.
-- Historical snapshots survive source changes, monthly boundaries, an offline cutoff, recovery import, and restart. A 20-row publication/archive/recovery case verifies that storage matches the supported dynamic capacity.
-- Real-browser publication uses the actual Flask routes and temporary JSON storage, not an HTML-only mock.
-- Public headings, countdowns, provider deep links, summary refreshes, source links, error notices, and responsive admin layouts are exercised.
+- The known current race shows its user-confirmed $2,000 USD pool before its first provider request.
+- Raw provider prize accounting is not mistaken for USD merely because wagers use USD.
+- The editor supports ten explicit USD rewards, live allocation totals, and an explicit action to make the reward total the pool.
+- All ten blank means no announced placement allocation. Explicit zero means a $0.00 reward. A partially completed or unbalanced allocation fails without changing saved data.
+- Negative, malformed, excessive-precision, out-of-range, and invalid-rank input is rejected. Invalid money is rejected before an unnecessary upstream request.
+- The preview does not publish new prize values. Publication saves the exact reviewed source, dates, pool, rewards, and initial verified standings together.
+- Expired, reused, stale, different-session, changed-credential, and conflicting reviews cannot overwrite published values. Extra unreviewed prize fields in a publication request are ignored.
+- Pool-only and reward-only changes update settings tokens and recovery fingerprints.
+- Another race, changed dates, or monthly rollover cannot inherit the old announcement.
+- A failed provider refresh preserves the correct published prize terms and confirmed rows. A first failure does not fabricate a success timestamp or confirmed metadata.
+- Current and archived terms survive restart and full recovery. Historical records keep their own terms, and malformed optional legacy metadata remains inert.
+- Source links, dates, rows, and pool resolve from one coherent admin snapshot, including a concurrent-change regression.
+- Public reward mapping follows provider source_rank, including ties. The page distinguishes place awards from individual settlement amounts.
 
-## Production entrypoint smoke
+## Browser and server evidence
 
-The actual `python wager_backend.py` entrypoint ran under Waitress twice, using temporary settings/state and synthetic provider responses. Its workers populated both leaderboards. The run exercised real password login, all six admin tabs, readiness and health, authenticated validation/publication, public-state updates, removed-route 404s, SIGTERM shutdown, and restart persistence.
+The actual browser suite exercised the Flask application and temporary JSON storage. It entered and published a synthetic ten-place reward schedule, observed the update on an already-open public tab, rebuilt a runtime from the saved store, and confirmed the same reward values. It also checked scope-change clearing, current-race reset, explicit zero, pool-only mode, invalid allocation handling, draft retention, input freezing, published summaries, links, history, countdowns, titles, and responsive layouts.
 
-All 61 assertions passed. There were no server errors and zero outbound network attempts. The test kept the project's private configuration and data untouched. See docs/SERVER_RESTART_VERIFICATION_20261201.json for the safe receipt.
+The real `python wager_backend.py` entrypoint ran under Waitress twice. Its real worker loops used synthetic responses while outbound HTTP/socket access was blocked. Authenticated preview/publish, all admin routes, public output, readiness, recovery export, graceful shutdown, and restart passed all 78 assertions. Project private/data fingerprints remained unchanged. The test's reward allocation was temporary QA data and is not a bundled default.
 
-## Live EmpireDrop evidence and limits
+Safe receipts are included as docs/BROWSER_PRIZE_VERIFICATION.json and docs/WAITRESS_PRIZE_RESTART_VERIFICATION.json.
 
-Authorized read-only checks of the actual current race returned HTTP 200 with native USD, ten positions, a 300-second provider cache, and eight nonzero participants at the observed time. Both urllib and Requests 2.34.2 succeeded in a bounded same-endpoint, same-authentication, same-proxy/TLS comparison. No TLS or network control was bypassed. See docs/EMPIREDROP_VERIFIED_RACE_20261201.json and docs/EMPIREDROP_TRANSPORT_VERIFICATION_20261201.json.
+## Provider and package limits
 
-Separate direct application-preview requests from this build environment timed out. The comparison did not establish a deterministic transport defect or explain those intermittent failures. A live provider response captured during this work was therefore replayed through the exact application preview, atomic publication, public projection, and restart path in an isolated temporary instance. That path returned HTTP 200, displayed eight USD rows and ten positions, retained the 90-second public polling interval, preserved Shuffle settings, and restored the same source/dates/rows after restart. See docs/EMPIREDROP_APPLICATION_VERIFICATION_20261201.json.
+This correction does not make new production API calls, choose a real per-place payout split, push to GitHub, or deploy the hosted site. It uses the previously verified current race, the supplied official OpenAPI contract, and the user's confirmed $2,000 announcement. The earlier dated API/transport records remain in docs/ as evidence of that earlier observation; they are not a new release's live connectivity claim.
 
-These are point-in-time API observations and isolated application checks. They are not a claim that this package has already been installed on the hosted website or that the provider will never time out. A queued refresh alone is never presented as a successful provider confirmation.
+The production prize default is the current $2,000 pool only. Individual USD rewards remain unannounced until the administrator configures and publishes them. This avoids inventing an exact USD split from provider amounts denominated in its default currency.
 
-## Package verification
+Fresh project ZIPs pass CRC and immutable-file SHA-256 checks. A clean extraction of the Update ZIP passes the strict release check for all 13 Python modules and 18 templates, the complete Python suite, and the Node frontend tests. The Full Project ZIP retains the exact prior private settings/account seed. Runtime state, caches, locks, virtual environments, developer browser packages, and retired boss/game code are excluded.
 
-The delivered Full Project and Update ZIPs pass CRC checks. Every immutable application file matches BUILD_MANIFEST.json. A fresh extraction of the Update ZIP, with no private settings or runtime state, passes the strict release check for all 13 Python modules and 18 Jinja templates, the complete Python suite, and the Node frontend checks.
-
-The Full Project archive retains the exact prior private settings and account seed. Neither project archive contains runtime data/state.json, locks, bytecode, test caches, node_modules, a virtual environment, or retired boss/arcade code. The complete Code Blocks ZIP includes all text files, including Procfile, and explicitly identifies the binary logo assets in the project packages.
-
-## Reproducing the checks
+## Reproduce
 
 ~~~bash
 python -m pip install -r requirements.txt
@@ -58,6 +54,4 @@ python -m unittest discover -s tests -p 'test_*.py' -v
 node --test tests/test_frontend.cjs
 ~~~
 
-pytest may be installed separately as a development runner. The optional browser suite uses tests/serve_ui_fixture.py and tests/test_ui_browser.cjs with development-only Playwright/Chromium. Those browser tools are outside the production requirements.
-
-No GitHub push, hosted deployment, external message, or hosted configuration change was performed.
+pytest can be installed separately as a development runner. Browser validation uses tests/serve_ui_fixture.py and tests/test_ui_browser.cjs with development-only Playwright/Chromium. No new production dependencies were added.
