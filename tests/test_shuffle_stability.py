@@ -386,17 +386,21 @@ class DurableMigrationTests(StoreFixture):
         with second.job('shuffle') as later:
             self.assertTrue(later)
 
-    def test_monthly_empire_is_unchanged_by_weekly_shuffle_rollover_and_restart(self):
+    def test_expired_shuffle_and_empire_dates_stay_saved_across_sync_and_restart(self):
         rt = self.runtime(); rt.check('shuffle')
         original = copy.deepcopy(rt.admin['empiredrop_race'])
+        saved_site = copy.deepcopy(rt.admin['site_settings'])
+        saved_rows = copy.deepcopy(rt.shuffle['rows'])
+        saved_history = copy.deepcopy(rt.admin['race_history'])
+        revision = rt.revision
         self.now = at('2026-12-01T18:00')
         rt.sync()
         stored = Store(self.config).admin()[1]
         self.assertEqual(stored['empiredrop_race'], original)
-        self.assertEqual((stored['site_settings']['start_time'], stored['site_settings']['end_time']),
-                         shuffle_week(self.now))
-        self.assertEqual(stored['race_history'][-1]['leaderboard_snapshots']['last_top15'][0]['username'],
-                         'AlphaPlayer')
+        self.assertEqual(stored['site_settings'], saved_site)
+        self.assertEqual(stored['race_history'], saved_history)
+        self.assertEqual(rt.shuffle['rows'], saved_rows)
+        self.assertEqual(rt.revision, revision)
 
 
 if __name__ == '__main__':

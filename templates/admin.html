@@ -1,4 +1,4 @@
-{% extends 'base.html' %}{% from 'macros.html' import form_fields,field,player_rows,action_feedback with context %}
+{% extends 'base.html' %}{% from 'macros.html' import form_fields,field,player_rows,shuffle_standings_summary,action_feedback with context %}
 {% block title %}{{ tabs[tab] }} · RedHunllef Admin{% endblock %}
 {% block attributes %}data-page="admin" data-admin-tab="{{ tab }}" data-feed="/admin/status" data-bootstrap="{{ {'server_time':data.server_time,'site':data.site}|tojson|forceescape }}"{% endblock %}
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static',filename='admin-modern.css',v=asset_version) }}">{% endblock %}
@@ -7,7 +7,7 @@
 {% block content %}
 {% set navigation = {
   'overview': ('Overview', 'Both races'),
-  'shuffle': ('Shuffle status', 'Connection & results'),
+  'shuffle': ('Shuffle status', 'Connection & top 15'),
   'empiredrop': ('EmpireDrop', 'Dates, rewards & IDs'),
   'race': ('Shuffle setup', 'Schedule & prizes'),
   'players': ('Shuffle players', 'Standings & adjustments'),
@@ -15,7 +15,7 @@
 } %}
 {% set descriptions = {
   'overview': 'Published races, connection status, and your next action.',
-  'shuffle': 'Check the provider and open the current race controls.',
+  'shuffle': 'Check the connection and review the top 15 players in the current race.',
   'empiredrop': 'Manage the race, USD rewards, and protected player IDs.',
   'race': 'Review the calendar, placement prizes, and public links.',
   'players': 'Find players, export standings, and manage adjustments.',
@@ -23,7 +23,7 @@
 } %}
 {% set jump_links = {
   'overview': [('overviewRaces','Both races'),('overviewSettings','Race defaults'),('diagnostics','Diagnostics')],
-  'shuffle': [('shuffleConnection','Connection'),('shuffleScheduleGuide','Weekly schedule'),('diagnostics','Diagnostics')],
+  'shuffle': [('shuffleConnection','Connection'),('shuffleTop15','Top 15 players'),('shuffleScheduleGuide','Weekly schedule'),('diagnostics','Diagnostics')],
   'empiredrop': [('empireDatesTitle','Schedule'),('empireRewardsEditor','Rewards'),('empireStandings','Players & IDs'),('empireConnectionDetails','Connection')],
   'race': [('shuffleSchedule','Schedule'),('prizes','Prizes'),('shuffleChannels','Public links'),('raceSave','Review & save')],
   'players': [('shuffleParticipants','Players'),('override','Adjustments'),('codeRed','Code Red')],

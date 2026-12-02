@@ -32,7 +32,7 @@ from config import Config, RELEASE
 from presentation import changes, checkpoint_status, export_marker
 from store_schema import upgrade_store
 from race import calculate, empty, phase, token
-from race_support import shuffle_week, is_shuffle_week
+from race_support import shuffle_week
 from race_support import (DEFAULT_PRIZES, WEIGHTING_RULES, TEXT_LIMITS, URL_FIELDS,
                           canonical_site, clean_overrides, clean_snapshots, csv_text,
                           decimal_amount, eastern_epoch, empty_snapshots, fmt_et,
@@ -54,7 +54,7 @@ def account(users, name):
 
 
 def filtered(rows, edits, args):
-    view, query, order = args.get("view", "all"), args.get("q", "").strip()[:64], args.get("sort", "rank")
+    view, query, order = args.get("view", "top"), args.get("q", "").strip()[:64], args.get("sort", "rank")
     values = edits if view == "overrides" else rows[:15] if view == "top" else rows
     values = [r for r in values if query.casefold() in r["username"].casefold()]
     if order == "name":
@@ -367,8 +367,12 @@ def create_app(root=None, testing=False):
         value['shuffle_weekly'] = g.admin.get('shuffle_weekly', False)
         value['schedule_defaults'] = schedule_defaults_value()
         rows, edits = value.pop("rows"), value.pop("edits")
-        # Other tabs have no participant table; keep their minute responses small.
-        if request.args.get("tab", "players") == "players":
+        # Only standings tabs need player rows. Shuffle always shows race rank;
+        # search and sort filters apply only to the separate player manager.
+        tab = request.args.get("tab", "players")
+        if tab == "shuffle":
+            value["participants"] = rows[:15]
+        elif tab == "players":
             value["participants"] = filtered(rows, edits, request.args)
         if request.args.get("code_red") != "1":
             value.pop("red", None)
@@ -612,7 +616,7 @@ def create_app(root=None, testing=False):
         with runtime.lock:
             saved, current = runtime.shuffle, runtime.admin
             return dict(backup_version=4, generated_at=int(time.time()), site_settings=copy.deepcopy(current["site_settings"]),
-                        shuffle_weekly=current.get('shuffle_weekly', True),
+                        shuffle_weekly=False,
                         overrides=copy.deepcopy(current["overrides"]), race_history=copy.deepcopy(current["race_history"]),
                         leaderboard_snapshots=dict(race_key=saved["key"], last_top15=copy.deepcopy(saved["rows"][:15]),
                                                    prev_top15=copy.deepcopy(saved.get("previous_top", [])), updated_at=saved["updated_at"]))
@@ -708,13 +712,11 @@ def create_app(root=None, testing=False):
                 raise ValueError("An archived race has invalid settings.")
             clean_overrides(entry.get("overrides", {}))
             clean_snapshots(entry.get("leaderboard_snapshots", {}), race_key(old_site))
-        weekly = value.get('shuffle_weekly', is_shuffle_week(site['start_time'], site['end_time']))
+        weekly = value.get('shuffle_weekly', False)
         if type(weekly) is not bool:
             raise ValueError('The backup has an invalid weekly recurrence setting.')
-        if weekly and not is_shuffle_week(site['start_time'], site['end_time']):
-            raise ValueError('A weekly Shuffle backup must use Tuesday 6 PM Eastern dates.')
         return dict(site_settings=site, overrides=overrides, leaderboard_snapshots=snapshots,
-                    race_history=history, shuffle_weekly=weekly)
+                    race_history=history, shuffle_weekly=False)
 
     @app.post("/admin/action")
     @protected
@@ -767,9 +769,9 @@ def create_app(root=None, testing=False):
                         candidate["race_history"].append({k: old[k] for k in ("site_settings", "overrides", "leaderboard_snapshots")} | {"archived_at":int(time.time())})
                     candidate["overrides"], reason = {}, "before-race-change"
                 candidate["site_settings"] = site
-                # Weekly Tue 6PM Eastern races advance automatically after
-                # cutoff; non-weekly custom schedules remain manual.
-                candidate['shuffle_weekly'] = is_shuffle_week(site['start_time'], site['end_time'])
+                # Every published period is fixed, including Tuesday weeks.
+                # Only an explicit reviewed save may select another period.
+                candidate['shuffle_weekly'] = False
                 snapshot = empty(site) if changed_race else calculate(runtime.shuffle, candidate, config)
                 detail = "Race published. A fresh check is queued for the saved dates; watch its progress below."
             elif action_name == "override":

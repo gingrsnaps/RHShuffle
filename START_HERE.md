@@ -1,6 +1,6 @@
 # Start here — uniform interface overhaul
 
-**Release: 2026.12.01-uniform-interface**
+**Release: 2026.12.02-shuffle-manual-history**
 
 For an existing installation, use **RedHunllef_Uniform_UI_Overhaul_Update.zip**. Export a private recovery checkpoint and extract the update into a clean application folder. Stop the old process, then copy its current data/, private/, settings.json, and integrations.json into the new folder. Retain the previous folder for rollback and keep the same deployment environment settings. Using a clean folder prevents retired files from older releases being carried forward.
 
@@ -16,7 +16,7 @@ The new race is https://empiredrop.com/c/red/2000-code-red-leaderboard-7582tql1z
 
 Untouched old automatic/monthly defaults adopt that race once. Deliberate custom settings remain intact. To adopt the new race from an existing custom configuration, open Admin → EmpireDrop → Choose another race or reset the draft → **Use current Red race**, then **Validate draft → Publish verified race**.
 
-A monthly reset prepares a draft; it does not silently replace this current custom race. Shuffle stays Tuesday 6 PM Eastern and retains its own independent settings.
+A monthly reset prepares a draft; it does not silently replace this current custom race. Shuffle keeps its exact saved Eastern dates until you review and publish another period. The Tuesday 6 PM shortcut only fills a draft.
 
 Read README.md for behavior, UPDATE.md for recovery, CHANGES.md for the implemented fixes, and VALIDATION.md for the executed checks.
 

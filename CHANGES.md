@@ -1,4 +1,30 @@
-# Changes — 2026.12.01-uniform-interface
+# Changes — 2026.12.02-shuffle-manual-history
+
+## Shuffle dates remain under admin control
+
+- Remove automatic Tuesday rollover from runtime synchronization. Ended races stay selected until a reviewed manual save chooses another period.
+- Stop enabling recurrence when saved dates happen to match a Tuesday week. Retire legacy weekly flags without moving valid saved dates or clearing results and overrides.
+- Preserve exact dates when importing older backups. Keep the prior migration evidence and automatic recovery copy.
+- Show published dates beside the editor, keep unconfirmed reviews visibly unpublished, and make Discard draft return to the published configuration.
+- Prevent a slow current-week shortcut response from replacing newer date edits. All shortcuts prepare drafts only.
+
+## Shuffle top 15 in administration
+
+- Default the Players page to Top 15 and add current standings to Shuffle status.
+- Display all 15 rank positions in an unfiltered Top 15 view. Unfilled positions are explicit placeholders without account names, wager totals, edit actions, or CSV records.
+- Show qualifying-player counts, source-record counts, exact Eastern dates, and last confirmation. Keep full-name copy controls, adjustments, all-player search, and exports.
+- Preserve the existing 90-second page and Shuffle provider cadence.
+
+## Completed-race history
+
+- Use exact-period saved snapshots while provider confirmation is pending, retaining them on provider errors.
+- Include completed custom date ranges alongside nonoverlapping calendar history, with up to four recent periods.
+- Keep the correct period's saved prizes and adjustments. Label provisional snapshots clearly and retain public username masking.
+- Coordinate history workers across processes and support the one-to-four-period history navigation in both HTML and automatic updates.
+
+## Previous release
+
+### 2026.12.01-uniform-interface
 
 ## Uniform public and admin design
 

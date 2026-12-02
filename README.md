@@ -1,6 +1,6 @@
 # RedHunllef Wager Race
 
-Release **2026.12.01-uniform-interface**. A single Python application with JSON storage, independent Shuffle and EmpireDrop leaderboards, and a verified race editor.
+Release **2026.12.02-shuffle-manual-history**. A single Python application with JSON storage, independent Shuffle and EmpireDrop leaderboards, and a verified race editor.
 
 ## Uniform interface overhaul
 
@@ -83,14 +83,20 @@ EmpireDrop administration uses a wider desktop layout with the editor beside a c
 
 The provider owns its race window. The modern API cannot recalculate one race's aggregate totals for arbitrary local dates. Future race links can be inspected directly; the discovery list contains only running races.
 
+## Shuffle administration
+
+Shuffle players opens on Top 15. The unfiltered Top 15 view and Shuffle status each show all 15 rank positions. Only actual qualifying players receive names, amounts, copy buttons, or edit actions; remaining slots say Open position. Source-record counts, qualifying-player counts, saved Eastern dates, and the last confirmation explain why fewer than 15 names may be available. A weighted wager of at least $0.01 is required, as before. All loaded players and searches remain available, and CSV exports contain actual records only.
+
+Schedule changes use Review & save settings, followed by Confirm and publish race. The published period stays visible beside the draft. An unconfirmed review remains marked as unpublished; Discard draft returns to the published settings. Date shortcuts only prepare a draft, and a slow shortcut response cannot overwrite newer typing. Provider checks and public refreshes keep their existing cadence.
+
 ## Defaults and timing
 
 | Item | Behavior |
 |---|---|
 | Both public headings | RedHunllef Wager Race |
 | Initial public tab | Shuffle; an explicit provider=empiredrop link opens EmpireDrop |
-| Shuffle | Tuesday 6 PM Eastern → next Tuesday 6 PM Eastern |
-| December 1 Shuffle rollover | Nov 24–Dec 1 before 6 PM ET; Dec 1–Dec 8 from 6 PM ET |
+| Shuffle | Exact saved start and end in Eastern Time; no automatic date advancement |
+| Tuesday-week shortcut | Fills a draft Tuesday 6 PM → next Tuesday 6 PM; requires review and confirmation |
 | Current EmpireDrop race | Nov 30, 3 PM ET → Dec 30, 7 PM ET |
 | Future EmpireDrop monthly template | 28th at 6 PM ET → next 28th at 6 PM ET |
 | Wager currency | USD |
@@ -122,9 +128,11 @@ The public projection contains masked names, USD totals, and opaque row identifi
 
 JSON writes use file locking, revision checks, fsync, and atomic replacement. A failed publication cannot leave a new source with old dates, a new calendar with old-period wagers, or unreviewed prize terms. Public and admin projections use one consistent settings snapshot so a concurrent edit cannot label old rows with a different source or pool.
 
+Shuffle history shows up to four recent completed periods, including explicitly saved custom dates. Exact-period saved snapshots appear immediately while the historical provider check is pending. These are labeled Saved standings and provisional until Shuffle confirms the period. Unknown historical prizes stay unannounced; current-race prize settings are not substituted into older periods. Provider failures retain the saved rows, and page views never trigger provider requests. History reads and refreshes do not change the published calendar.
+
 Confirmed EmpireDrop snapshots are archived before a period/source replacement. History retains up to 24 distinct periods/sources with their USD/FX provenance and last confirmed rows. These are labeled last confirmed, not provider-certified final settlement. History survives restart and is included in private recovery exports.
 
-Shuffle backups retain their recurrence flag. Older backups infer weekly mode only when their dates are an exact Tuesday 6 PM ET week. Restoring a weekly backup no longer accidentally inherits a custom/manual mode from the destination.
+Shuffle dates are always manual. Saving a Tuesday-to-Tuesday range, passing its cutoff, restarting, or restoring a backup never advances it. Legacy recurrence flags are retired while keeping the saved start/end, overrides, snapshots, and archives. The migration preserves valid historical dates as well. Publishing a different period explicitly archives the old race before selecting the new one.
 
 Accounts, password hashes, signing material, credentials, and inactive legacy records are retained. Boss and arcade routes, workers, templates, and assets remain absent.
 
@@ -136,7 +144,7 @@ See VALIDATION.md for executed checks and live-test limits.
 
 ~~~bash
 python -m unittest discover -s tests -p 'test_*.py' -v
-node --test tests/test_frontend.cjs tests/test_admin_uniform.cjs
+node --test tests/test_frontend.cjs tests/test_admin_uniform.cjs tests/test_admin_top15_frontend.cjs tests/test_admin_schedule_frontend.cjs tests/test_history_frontend.cjs
 ~~~
 
 The optional browser suite uses tests/serve_ui_fixture.py and tests/test_ui_browser.cjs with Playwright/Chromium as development tools. They are not production dependencies. Synthetic fixtures never include real provider credentials or modify production state.

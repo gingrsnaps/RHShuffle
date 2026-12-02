@@ -1,6 +1,6 @@
 <section class="stat-grid overview-stats" id="overviewRaces" aria-label="Published races">
   <article class="panel provider-overview">
-    <div class="provider-overview-heading"><span class="provider-mark" aria-hidden="true">S</span><div><p class="eyebrow" data-provider-summary="shuffle-mode">{{ 'WEEKLY RACE' if admin.shuffle_weekly else 'CUSTOM RACE' }}</p><h2>Shuffle</h2></div></div>
+    <div class="provider-overview-heading"><span class="provider-mark" aria-hidden="true">S</span><div><p class="eyebrow" data-provider-summary="shuffle-mode">MANUAL DATES</p><h2>Shuffle</h2></div></div>
     <p class="provider-status" data-provider-summary="shuffle-status">{{ 'Needs attention' if data.jobs.shuffle.error else data.freshness.label }}</p>
     <p class="notice warning" data-provider-summary="shuffle-error" {% if not data.jobs.shuffle.error %}hidden{% endif %}>{{ data.jobs.shuffle.error }}</p>
     <div class="overview-metrics"><div><span>Prize pool · USD</span><strong data-provider-summary="shuffle-pool">{{ data.site.total_prize }}</strong></div><div><span>Confirmed players</span><strong data-provider-summary="shuffle-count">{{ data.count }}</strong><small>15 leaderboard positions</small></div></div>

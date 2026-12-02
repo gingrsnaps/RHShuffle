@@ -7,20 +7,20 @@
 <main id="main" class="shell history-page" data-selected-week="{{ week.id }}">
   <header class="history-heading">
     <div><p class="eyebrow">SHUFFLE · COMPLETED RACES</p><h1>Race history</h1>
-    <p class="lead">Review the top 25 from the last four weeks. Each race closes Tuesday at 6 PM Eastern.</p></div>
+    <p class="lead">Review the top 25 from up to four completed race periods. Saved races keep their exact dates; other completed weeks are checked automatically.</p></div>
     <a class="button" href="/#leaderboard">Current leaderboard</a>
   </header>
-  <nav id="historyWeeks" class="history-weeks" aria-label="Completed weeks">
+  <nav id="historyWeeks" class="history-weeks" aria-label="Completed race periods">
     {% for item in history.weeks %}<a href="{{ url_for('public_history', week=item.id) }}" data-week="{{ item.id }}" {% if item.id==week.id %}aria-current="page"{% endif %}>
-      <span class="eyebrow">{{ 'LATEST COMPLETED' if loop.first else 'WEEK ' ~ loop.index }}</span><strong>{{ item.label }}</strong><small>Tuesday → Tuesday</small>
+      <span class="eyebrow">{{ 'LATEST COMPLETED' if loop.first else 'PERIOD ' ~ loop.index }}</span><strong>{{ item.label }}</strong><small>{{ item.cadence }}</small>
     </a>{% endfor %}
   </nav>
-  <form action="/history" method="get" class="history-picker" aria-label="Choose a completed week">
-    <label for="historyWeekSelect">Completed week · Eastern Time</label>
+  <form action="/history" method="get" class="history-picker" aria-label="Choose a completed race period">
+    <label for="historyWeekSelect">Completed race period · Eastern Time</label>
     <div class="history-picker-row"><select id="historyWeekSelect" name="week">{% for item in history.weeks %}<option value="{{ item.id }}" {% if item.id==week.id %}selected{% endif %}>{{ item.label }}</option>{% endfor %}</select><button class="button" type="submit">View</button></div>
     <div class="history-step-links">{% set ns=namespace(index=0) %}{% for item in history.weeks %}{% if item.id==week.id %}{% set ns.index=loop.index0 %}{% endif %}{% endfor %}
-      <a id="historyPrevious" class="button small" {% if ns.index<3 %}href="/history?week={{ history.weeks[ns.index+1].id }}"{% else %}aria-disabled="true"{% endif %}>Previous week</a>
-      <a id="historyNext" class="button small" {% if ns.index>0 %}href="/history?week={{ history.weeks[ns.index-1].id }}"{% else %}aria-disabled="true"{% endif %}>Next week</a>
+      <a id="historyPrevious" class="button small" {% if ns.index<history.weeks|length-1 %}href="/history?week={{ history.weeks[ns.index+1].id }}"{% else %}aria-disabled="true"{% endif %}>Previous period</a>
+      <a id="historyNext" class="button small" {% if ns.index>0 %}href="/history?week={{ history.weeks[ns.index-1].id }}"{% else %}aria-disabled="true"{% endif %}>Next period</a>
     </div>
   </form>
   <section class="panel history-results" aria-labelledby="historyTitle">
@@ -30,13 +30,13 @@
     <p id="historyNetwork" class="notice warning" role="status" hidden></p>
     <div class="table-scroll" tabindex="0" role="region" aria-label="Historical top 25 leaderboard">
       <table><thead><tr><th scope="col">Place</th><th scope="col">Player</th><th scope="col" class="number">Weighted wager (USD)</th><th scope="col" class="number">Place reward (USD)</th></tr></thead>
-      <tbody id="historyRows">{% for row in week.rows %}<tr><td class="rank">{{ '%02d'|format(row.rank) }}</td><td><strong>{{ row.username }}</strong></td><td class="number">{{ row.wager }}</td><td class="number accent">{{ row.prize }}</td></tr>{% else %}<tr><td colspan="4" class="empty">{{ 'No qualifying wagers returned for this week.' if week.status=='ready' else 'Results are not available yet. This page checks automatically.' }}</td></tr>{% endfor %}</tbody></table>
+      <tbody id="historyRows">{% for row in week.rows %}<tr><td class="rank">{{ '%02d'|format(row.rank) }}</td><td><strong>{{ row.username }}</strong></td><td class="number">{{ row.wager }}</td><td class="number accent">{{ row.prize }}</td></tr>{% else %}<tr><td colspan="4" class="empty">{{ 'No qualifying wagers returned for this period.' if week.status=='ready' else 'Results are not available yet. This page checks automatically.' }}</td></tr>{% endfor %}</tbody></table>
     </div>
     <div class="history-meta"><span id="historyCount">{{ week.count ~ (' saved places · final top 25 awaiting confirmation' if week.origin == 'snapshot' else ' qualifying players · showing up to 25') if week.count is not none else 'Waiting for the first result' }}</span><span id="historyChecked">Last checked: {{ week.updated_et }}</span></div>
-    <p id="historyPrizeNote" class="muted small">{{ 'Prizes use this week’s saved race settings; only the top 15 places are paid.' if week.prizes_known else 'No matching prize schedule was saved for this week. Prizes are shown as —.' }}</p>
+    <p id="historyPrizeNote" class="muted small">{{ 'Prizes use this period’s saved race settings; only the top 15 places are paid.' if week.prizes_known else 'No matching prize schedule was saved for this period. Prizes are shown as —.' }}</p>
   </section>
-  <div class="leaderboard-foot"><span>Tuesday 6 PM → Tuesday 6 PM Eastern · daylight saving time included</span><span>Page updates every 90 seconds</span></div>
-  <noscript><p class="notice">Select any week above. Reload to see the latest saved results.</p></noscript>
+  <div class="leaderboard-foot"><span>History checks preserve published race dates · Eastern Time</span><span>Page updates every 90 seconds</span></div>
+  <noscript><p class="notice">Select any period above. Reload to see the latest saved results.</p></noscript>
 </main>
 {% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='history.js', v=asset_version) }}" defer></script>{% endblock %}

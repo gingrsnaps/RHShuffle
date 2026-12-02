@@ -1,4 +1,4 @@
-"""No network, no real credentials: weekly Shuffle and monthly EmpireDrop clocks.
+"""No network, no real credentials: manual Shuffle and monthly EmpireDrop clocks.
 
 Regression target: admin-saved schedule == public schedule. The 28th-to-28th
 calendar month stays at 6 PM Eastern across DST and unequal month lengths.
@@ -99,9 +99,9 @@ class CalendarRulesTests(unittest.TestCase):
             upgraded,changed=upgrade_store(candidate,default,{})
             self.assertTrue(changed)
             self.assertEqual((upgraded['site_settings']['start_time'],upgraded['site_settings']['end_time']),
-                             (SHUFFLE_NOV24_START,SHUFFLE_DEC01_END))
+                             (1785880800,1786485600))
             self.assertEqual(upgraded['empiredrop_race']['mode'],'custom')
-            self.assertTrue(upgraded['shuffle_weekly'])
+            self.assertFalse(upgraded['shuffle_weekly'])
             self.assertEqual(upgraded['custom_note'],'keep')
 
 
@@ -121,7 +121,7 @@ class SavedStateTests(unittest.TestCase):
         _,admin=st.admin()
         self.assertEqual((admin['site_settings']['start_time'],admin['site_settings']['end_time']),
                          (SHUFFLE_NOV24_START,SHUFFLE_DEC01_END))
-        self.assertTrue(admin['shuffle_weekly'])
+        self.assertFalse(admin['shuffle_weekly'])
         self.assertEqual(admin['empiredrop_race'], VERIFIED_CURRENT_RACE)
         self.assertEqual(admin['empiredrop_api']['race_slug'], CURRENT_RACE_SLUG)
 
@@ -137,26 +137,28 @@ class SavedStateTests(unittest.TestCase):
         reopened=Store(self.config)
         _,admin=reopened.admin()
         self.assertEqual((admin['site_settings']['start_time'],admin['site_settings']['end_time']),
-                         (SHUFFLE_NOV24_START,SHUFFLE_DEC01_END))
+                         (1785880800,1786485600))
         self.assertEqual(admin['empiredrop_race']['mode'],'custom')
-        self.assertTrue(admin['shuffle_weekly'])
+        self.assertFalse(admin['shuffle_weekly'])
         self.assertEqual(admin['custom_preserved_note'],'leave-alone')
         self.assertTrue(list((self.config.root/'data/recovery').glob('*.json')))
 
-    def test_expired_shuffle_week_rolls_and_preserves_selected_empire(self):
+    def test_expired_shuffle_week_stays_saved_and_preserves_selected_empire(self):
         from runtime import Runtime
         app=Runtime(self.config)
         self.addCleanup(app.store.close)
         before=copy.deepcopy(app.admin['empiredrop_race'])
+        revision=app.revision
+        history=copy.deepcopy(app.admin['race_history'])
         with patch('runtime.time.time',return_value=at('2026-12-01T18:00')):
             public=app.public()
             _,stored=app.store.admin()
         self.assertEqual((public['site']['start_time'],public['site']['end_time']),
-                         (SHUFFLE_DEC01_END,at('2026-12-08T18:00')))
+                         (SHUFFLE_NOV24_START,SHUFFLE_DEC01_END))
+        self.assertEqual(public['site']['race_state'],'ended')
         self.assertEqual(stored['empiredrop_race'],before)
-        self.assertEqual(len(stored['race_history']),1)
-        self.assertEqual(stored['race_history'][0]['site_settings']['start_time'],SHUFFLE_NOV24_START)
-        self.assertTrue(list((self.config.root/'data/recovery').glob('*.json')))
+        self.assertEqual(stored['race_history'],history)
+        self.assertEqual(app.revision,revision)
         self.assertEqual(public['empiredrop']['schedule']['start_time'],before['start_time'])
 
 

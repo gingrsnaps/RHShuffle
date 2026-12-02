@@ -11,7 +11,7 @@ from config import INTERVAL, RELEASE
 from integrations import Providers, ProviderError
 from storage import Store, StoreError, Conflict
 from race import calculate, empty, freshness, normalize, phase, rank, token
-from race_support import fmt_et, money, race_key, shuffle_week, is_shuffle_week
+from race_support import fmt_et, money, race_key
 from weekly_history import WeeklyHistory
 from empiredrop import EmpireDropBoard
 
@@ -50,46 +50,12 @@ class Runtime:
         self.shuffle["edits"] = edits
 
     def sync(self):
-        """Read current saved settings and roll only real Tue-to-Tue Shuffle weeks.
+        """Load saved state without changing an administrator's race dates.
 
-        The application owns one JSON writer at a time. A completed weekly
-        race is snapshotted before moving to the current Eastern calendar week.
-        EmpireDrop's monthly schedule is never consulted or modified here.
+        A completed race remains selected until a reviewed admin save replaces
+        it. Even legacy weekly flags cannot advance dates or clear standings.
         """
         revision, admin, saved = self.store.read_service("shuffle")
-        site = admin['site_settings']
-        now = int(time.time())
-        if (admin.get('shuffle_weekly') is True and now >= site['end_time'] and
-                is_shuffle_week(site['start_time'], site['end_time'])):
-            new_start, new_end = shuffle_week(now)
-            if new_start > site['start_time']:
-                candidate = copy.deepcopy(admin)
-                # Store a separate completed-race archive and keep an on-disk
-                # recovery checkpoint before touching current standings.
-                old = saved if saved and saved.get('key') == race_key(site) else empty(site)
-                candidate['race_history'].append(dict(
-                    site_settings=copy.deepcopy(site),
-                    overrides=copy.deepcopy(admin['overrides']),
-                    leaderboard_snapshots=dict(
-                        race_key=race_key(site),
-                        last_top15=copy.deepcopy(old.get('rows', [])[:15]),
-                        prev_top15=copy.deepcopy(old.get('previous_top', [])[:15]),
-                        updated_at=old.get('updated_at') or None),
-                    archived_at=now))
-                candidate['overrides'] = {}
-                candidate['site_settings'].update(start_time=new_start, end_time=new_end)
-                try:
-                    revision = self.store.save(candidate, revision,
-                        snapshot=empty(candidate['site_settings']),
-                        backup_reason='shuffle-tuesday-rollover')
-                    admin = candidate
-                    saved = empty(candidate['site_settings'])
-                    LOG.info('SHUFFLE Weekly rollover: %s → %s; EmpireDrop unchanged.',
-                             fmt_et(new_start), fmt_et(new_end))
-                    if hasattr(self, 'events'):
-                        self.events['shuffle'].set()
-                except Conflict:
-                    revision, admin, saved = self.store.read_service("shuffle")
         with self.lock:
             # A slower read must never overwrite an admin commit that already
             # advanced the in-memory revision while that read was in flight.
@@ -118,8 +84,8 @@ class Runtime:
                 self.empiredrop.accepted_snapshot(empire_snapshot)
 
     def public(self, *, sync=True):
-        # Keep the public calendar in sync when a Tuesday cutoff passes even if
-        # the provider thread has not yet reached its next 90-second check.
+        # Read explicit admin saves and confirmed provider updates. A cutoff
+        # changes the race phase, never the selected start/end timestamps.
         # Callers already holding runtime.lock must sync BEFORE acquiring it;
         # otherwise simultaneous provider commits can deadlock (lock inversion).
         if sync:

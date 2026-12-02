@@ -1,64 +1,36 @@
-# Validation — 2026.12.01-uniform-interface
+# Validation — 2026.12.02-shuffle-manual-history
 
-## Current release results
+## Executed regression checks
 
 | Check | Result |
 |---|---|
-| Python regression suite | 193 tests and 161 subtest cases passed; zero skipped |
-| Node frontend and admin tests | 27 passed; zero skipped |
-| Template compilation | 19 templates; included in the Python suite |
-| Managed Chromium review | Public, history, sign-in and all six admin sections reviewed; 22 recorded workflow/layout checks |
-| Responsive browser widths | 320px, 375px, 768px and desktop; details in the browser receipt |
-| Local request benchmark | 700 measured requests after warmup, seven routes, all HTTP 200; no provider HTTP calls |
-| Conditional public response | Matching ETag returns a bodyless HTTP 304 |
-| Production dependency changes | None |
+| Complete Python regression suite | 214 tests plus 182 subtest cases passed; no failures, errors, or skips |
+| Executing frontend/controller and static regression checks | 49 Node tests passed; no failures or skips |
+| New top-15 checks | Real records, 15 visual slots, searches, exports, overrides, refresh, focus, and admin-only names |
+| New schedule checks | Exact saved dates through native review/confirmation, status/public reads, restart, and legacy restore |
+| New history checks | Exact-window snapshots, custom periods, failed provider checks, matched prizes/overrides, cross-process guard, and one-to-four-period navigation |
+| Dependencies and refresh cadence | Existing pinned production dependencies and polling intervals retained |
 
-The browser receipt is `docs/BROWSER_UNIFORM_VERIFICATION.json`. It distinguishes observations from unit test assertions. Responsive review used real browser viewports inside same-origin preview frames and is not a physical-device or Safari test.
+`docs/SHUFFLE_ADMIN_REPAIR_VERIFICATION.json` contains the machine-readable test receipt. The full Python suite ran with outbound requests blocked. Provider responses in regression cases are synthetic, controlled fixtures. The six new Python top-15 tests, six manual-calendar tests, nine history tests, and 22 new JavaScript tests are included in the patch.
 
-## New behavior checks
+## Reproduced and corrected behavior
 
-The Node suite includes shared-clock coverage for upcoming, active, ended and missing schedules; invalid timestamps; exact second/minute/day boundaries; explicit zero digits; 123-day periods; a 167-hour daylight-saving week; incorrect browser clocks corrected by server time; tab switching without new timer loops; and cached rendering without unchanged DOM writes. A slow-response case verifies that tab/visibility repaints retain the same latency-adjusted time as the shared tick.
+An expired Tuesday-to-Tuesday save previously enabled recurrence, and the next runtime read could advance the submitted period. The regression now saves Nov 24–Dec 1 after its cutoff through the complete review/confirmation path, follows the redirect, reads both APIs, restarts the runtime, and verifies that the exact timestamps remain saved. Custom hours and minutes receive the same checks. A legacy true weekly flag becomes false while retaining dates, state, and account material.
 
-Three focused admin search tests cover matching full names and provider IDs, truthful empty/unmatched counts, clearing the query, and reapplying a query to updated rows without modifying records.
+The history fixtures reproduce missing saved snapshots, omitted custom periods, custom cache validation failures, and duplicate concurrent checks. Saved snapshot fallback is clearly provisional, and a successful exact-period request replaces it with provider-confirmed results. Failed requests retain saved rows. Duplicate archived windows with identical provider timestamps use the same latest context for rows, overrides, and prizes.
 
-The full Python suite continues to cover source selection, schedule boundaries, weighted Shuffle parsing, last confirmed data retention, USD/FX handling, private/public ID separation, prize sums, review ticket scope/expiry, atomic publication, recurrence restoration, restart, history and recovery. The new public macro increases the included template subtests from 18 to 19.
+The new JavaScript tests execute the shipped controllers in a DOM harness. They verify open-position rendering, draft-state labels, the explicit discard action, slow preset-response handling, custom history navigation, invalid-response retention, and unchanged 90-second polling. Earlier browser screenshots and benchmark receipts under docs/ document the previous uniform-interface release; they are not new browser or performance measurements for this patch.
 
-## Browser workflows
+## Packaging verification
 
-Both provider cards and podiums were compared directly. Mobile corrections were verified for readable dates, equal-height sponsor cards, natural table wrapping and no page-wide horizontal overflow in the measured views. The mobile Empire standings table retains a readable Place label and full ID text. The header's Leaderboard link keeps EmpireDrop selected, and section anchors account for wrapped sticky navigation.
-
-Admin review exercised player-ID search and clear, exact clipboard copying, native section links, incomplete reward rejection, complete ten-place validation, synthetic publication, date/source changes invalidating the previous review, and resetting to published values. Shuffle's next/current Tuesday shortcuts were checked. The visible save label and Copy name controls were checked after correction.
-
-These operations used the real application routes with synthetic provider responses and temporary JSON storage. They did not change live accounts, dates, rewards or standings. Worker-not-running and Kick warnings in the fixture do not describe the hosted site's state.
-
-## Performance evidence and limits
-
-`docs/HTTP_UNIFORM_BENCHMARK.json` records 100 measured requests per route after five warmups. It uses Flask's test client with synthetic standings and blocks outbound HTTP during measurement. It measures local Python/request/render cost, not web transport, simultaneous-user capacity, production hosting latency or upstream availability. Reproduce with `python tests/benchmark_http.py`.
-
-The interface now uses one shared local clock tick, avoids unchanged digit/class/ARIA writes, and only reformats date windows when their timestamps change. Provider-tab changes create no extra polling intervals. The existing 90-second public feed, 90-second Shuffle baseline, 300-second current Empire cache, 45-second rank arrows and 15-second Empire admin reads remain unchanged.
-
-The production Shuffle delay shown in the screenshot was not independently diagnosed. The screenshot does not contain the underlying provider response. This release exposes the existing diagnostic details more clearly and retains confirmed data, but does not claim a newly verified production connection.
-
-## Preserved source and baseline evidence
-
-The current provider adapters, race processing, storage, runtime worker coordination, public/admin backend projections, weekly history and HTTP routes are byte-for-byte unchanged from the prior user-ID release. Existing private settings/account seed, requirements, runtime version setting, Procfile and hosting specification are unchanged. `config.py` changes only the release label.
-
-The earlier user-ID release's 40-assertion Chromium workflow and 91-check two-launch Waitress restart workflow remain in `docs/BROWSER_USER_IDS_VERIFICATION.json` and `docs/WAITRESS_USER_IDS_RESTART_VERIFICATION.json`. They are historical baseline records, not counted as newly executed checks here. The older prize receipts are likewise retained as dated evidence.
-
-## Package verification
-
-Both project ZIPs receive CRC and immutable-file SHA-256 checks. A clean Update extraction passes `python wager_backend.py --check` for 13 Python modules and 19 templates. The final source passes the complete Python and Node suites. The Full Project ZIP includes the unchanged existing private seed/configuration; the Update ZIP excludes private configuration and all runtime state.
-
-Neither archive includes live `data/state.json`, caches, lock files, a virtual environment, developer browser packages, the local preview harness, or retired boss/game services. The Code Blocks archive includes every UTF-8 source/documentation file plus an index and combined source document; binary logo assets remain in both runnable project archives.
+The patch is checked by overlaying its files onto a fresh extraction of `2026.12.01-uniform-interface`, running `python wager_backend.py --check`, and comparing immutable SHA-256 hashes. The archive excludes live data, private settings, credentials, locks, and bytecode. New regression test files and the updated manifest are part of the overlay.
 
 ## Reproduce
 
-~~~bash
-python -m pip install -r requirements.txt
-python wager_backend.py --check
+```bash
 python -m unittest discover -s tests -p 'test_*.py' -v
-node --test tests/test_frontend.cjs tests/test_admin_uniform.cjs
-python tests/benchmark_http.py
-~~~
+node --test tests/test_frontend.cjs tests/test_admin_uniform.cjs tests/test_admin_top15_frontend.cjs tests/test_admin_schedule_frontend.cjs tests/test_history_frontend.cjs
+python wager_backend.py --check
+```
 
-pytest is an optional development runner. The included historical Playwright fixture scripts remain available as development tools; they are not runtime dependencies. No GitHub push or hosted deployment is performed by this package.
+A public-site request during diagnosis timed out. These results establish the code behavior under controlled responses; they do not certify live Shuffle or EmpireDrop availability or recover records already absent from the saved state and upstream service.

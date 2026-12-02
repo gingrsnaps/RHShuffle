@@ -1,4 +1,18 @@
-# Update and recovery — 2026.12.01-uniform-interface
+# Changed-file update — 2026.12.02-shuffle-manual-history
+
+## Apply this patch to the uniform-interface release
+
+This patch targets `2026.12.01-uniform-interface`. It contains changed files and new regression tests, not a complete application. Keep a current recovery export and a copy of the existing project. Stop the application, merge the patch's `redhunllef/` contents into the existing project using the same paths, then run `python wager_backend.py --check` and restart normally with `python wager_backend.py`. Include the updated manifest and new test files. Preserve the existing data and private configuration directories; the patch carries neither.
+
+On first startup, the stored Shuffle recurrence flag becomes false. Valid saved start/end timestamps, overrides, result snapshots, archives, accounts, and keys are retained. No ended race is automatically advanced. If the earlier version already moved your dates, select the intended start and end in Admin → Shuffle setup, review, and confirm once. The patch does not guess which prior period you want to publish.
+
+After restarting, reload the admin page. Check Top 15 under Shuffle players, publish one intended date change through the review screen, and open History. Saved history is identified as provisional while an exact-period provider check is pending. The existing provider and browser refresh intervals remain in force.
+
+For rollback, retain the previous project plus its pre-update recovery copy together: older builds do not understand custom-period history entries created by this patch. Use those matching code/data copies if rolling back instead of mixing versions.
+
+## Prior full-project deployment guidance
+
+### Uniform-interface release
 
 ## Existing installation
 

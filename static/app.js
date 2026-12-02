@@ -58,7 +58,14 @@
   });
   let dirty = false;
   const dirtyForms = new Set();
+  const pendingReviews = new Set();
   const draftStates = new WeakMap();
+  const updateDraftLabel = () => {
+    dirty = dirtyForms.size > 0;
+    text(id("saveLabel"), pendingReviews.size
+      ? "Confirmation required — not published"
+      : dirty ? "Unsaved changes" : "All changes saved");
+  };
   document.querySelectorAll("[data-dirty]").forEach((form) => {
     // Files need their own signature; URLSearchParams reduces every File to
     // the same string and would miss a changed avatar selection.
@@ -72,16 +79,25 @@
         ]),
       );
     let initial = signature();
+    if (form.dataset.pendingReview === "true") pendingReviews.add(form);
     const update = () => {
-      if (signature() !== initial) dirtyForms.add(form);
+      if (pendingReviews.has(form) || signature() !== initial) dirtyForms.add(form);
       else dirtyForms.delete(form);
-      dirty = dirtyForms.size > 0;
-      text(id("saveLabel"), dirty ? "Unsaved changes" : "All changes saved");
+      updateDraftLabel();
     };
     form.addEventListener("input", update);
     form.addEventListener("change", update);
     form.addEventListener("reset", () => setTimeout(update, 0));
-    draftStates.set(form, {saved: () => { initial = signature(); update(); }});
+    draftStates.set(form, {
+      saved: () => { pendingReviews.delete(form); initial = signature(); update(); },
+      discard: () => {
+        // This explicit navigation abandons only this form's draft. Keep any
+        // other form's unsaved-change warning active.
+        dirtyForms.delete(form);
+        dirty = dirtyForms.size > 0;
+      },
+    });
+    if (pendingReviews.has(form)) update();
     form.addEventListener("submit", (event) => {
       queueMicrotask(() => {
         if (!event.defaultPrevented) {
@@ -94,6 +110,13 @@
   document.addEventListener("admin:saved", (event) => {
     const state = draftStates.get(event.detail.form);
     if (state) state.saved();
+  });
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest("[data-discard-draft]");
+    if (!link || event.defaultPrevented || event.button !== 0 ||
+        event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const form = link.closest("form");
+    if (form) draftStates.get(form)?.discard();
   });
   globalThis.RedAdminDrafts = {
     hasOtherDrafts: form => [...dirtyForms].some(item => item !== form),
@@ -148,6 +171,7 @@
   id("shuffleResetWeek")?.addEventListener("click", async () => {
     const button=id("shuffleResetWeek"),start=id("f-start_et"),end=id("f-end_et");
     if(!button||!start||!end||button.disabled)return;
+    const requestedDates = [start.value, end.value];
     button.disabled=true;
     const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),15000);
     try {
@@ -155,6 +179,10 @@
       if(!response.ok)throw Error('The current week could not be confirmed. Your dates are unchanged.');
       const value=await response.json();
       if(!value.shuffle?.start_input||!value.shuffle?.end_input)throw Error('The server did not return the current week. Your dates are unchanged.');
+      if (start.value !== requestedDates[0] || end.value !== requestedDates[1]) {
+        toast('Your newer date edits were kept. Select the current week again if you want to replace them.');
+        return;
+      }
       start.value=value.shuffle.start_input;end.value=value.shuffle.end_input;
       start.dispatchEvent(new Event('input',{bubbles:true}));
       end.dispatchEvent(new Event('input',{bubbles:true}));
@@ -390,7 +418,8 @@
   }
   function updateTable(body, rows, red = false) {
     if (!body) return;
-    const encoded = JSON.stringify(rows);
+    const positions = red ? 0 : Math.min(15, Math.max(0, Math.floor(Number(body.dataset.positions) || 0)));
+    const encoded = JSON.stringify([positions, rows]);
     if (encoded === (red ? redVersion : participantVersion)) return;
     if (red) redVersion = encoded;
     else participantVersion = encoded;
@@ -440,7 +469,30 @@
       }
       fragment.append(tr);
     });
-    if (!rows.length) {
+    // Slots describe unfilled places, never players or recorded wager totals.
+    // Keep these display-only rows out of the API, exports, and edit controls.
+    if (positions) {
+      const occupied = new Set(rows.map(row => Number(row.rank)));
+      for (let position = 1; position <= positions; position++) {
+        if (occupied.has(position)) continue;
+        const tr = document.createElement("tr");
+        tr.dataset.openPosition = String(position);
+        const name = cell("", "muted");
+        const label = document.createElement("strong");
+        label.textContent = "Open position";
+        name.append(label);
+        tr.append(
+          cell(String(position).padStart(2, "0"), "rank"),
+          name,
+          cell("—", "number muted"),
+          cell("—", "number muted"),
+          cell("—", "number muted"),
+          cell("—", "muted"),
+        );
+        fragment.append(tr);
+      }
+    }
+    if (!rows.length && !positions) {
       const tr = document.createElement("tr"),
         td = cell(
           red
@@ -475,12 +527,14 @@
       'shuffle-success': shuffle.last_success ? date(shuffle.last_success) : 'No confirmed update yet',
       'shuffle-attempt': 'Last attempt: ' + (shuffle.attempt_at ? date(shuffle.attempt_at) : 'Not attempted'),
       'shuffle-count': value.count ?? 0,
+      'shuffle-filled': Math.min(15, value.diagnostics?.loaded_players ?? value.count ?? 0),
+      'shuffle-source-count': value.diagnostics?.received ?? 0,
       'shuffle-pool': value.site?.total_prize || 'Not announced',
       'shuffle-window': [value.site?.start_et, value.site?.end_et].filter(Boolean).join(' → '),
       'shuffle-error': shuffle.error || '',
       'storage-state': value.health?.ready ? 'Available' : 'Needs attention',
     };
-    if (typeof value.shuffle_weekly === 'boolean') labels['shuffle-mode'] = value.shuffle_weekly ? 'WEEKLY RACE' : 'CUSTOM RACE';
+    if (typeof value.shuffle_weekly === 'boolean') labels['shuffle-mode'] = 'MANUAL DATES';
     if (empire.schedule) Object.assign(labels, {
       'empire-mode': period.mode === 'monthly' ? 'MONTHLY RACE' : 'SELECTED RACE',
       'empire-status': empire.label || 'Awaiting a confirmed update',

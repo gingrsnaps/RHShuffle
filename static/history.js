@@ -1,4 +1,4 @@
-/* Read the shared cache once a minute. Week links also work without scripts. */
+/* Read the shared cache every 90 seconds. Period links work without scripts. */
 (() => {
   "use strict";
   const main = document.querySelector(".history-page");
@@ -25,10 +25,12 @@
       !week ||
       !Array.isArray(week.rows) ||
       week.rows.length > 25 ||
-      value.weeks?.length !== 4
+      !Array.isArray(value.weeks) ||
+      value.weeks.length < 1 ||
+      value.weeks.length > 4
     )
       throw new Error("Release mismatch or incomplete history response");
-    // Only rebuild week links at the weekly rollover, preserving keyboard focus.
+    // Rebuild only when available periods change, preserving keyboard focus.
     const navigation = id("historyWeeks");
     const existing = [...navigation.querySelectorAll("[data-week]")].map(
       (a) => a.dataset.week,
@@ -42,11 +44,11 @@
         for (const [tag, content, className] of [
           [
             "span",
-            index ? "WEEK " + (index + 1) : "LATEST COMPLETED",
+            index ? "PERIOD " + (index + 1) : "LATEST COMPLETED",
             "eyebrow",
           ],
           ["strong", item.label, ""],
-          ["small", "Tuesday → Tuesday", ""],
+          ["small", item.cadence || "Saved race dates", ""],
         ]) {
           const node = document.createElement(tag);
           node.textContent = content;
@@ -107,8 +109,8 @@
     text(
       "historyPrizeNote",
       week.prizes_known
-        ? "Prizes use this week’s saved race settings; only the top 15 places are paid."
-        : "No matching prize schedule was saved for this week. Prizes are shown as —.",
+        ? "Prizes use this period’s saved race settings; only the top 15 places are paid."
+        : "No matching prize schedule was saved for this period. Prizes are shown as —.",
     );
     const encoded = JSON.stringify([week.id, week.rows, week.status]);
     if (encoded !== renderedRows) {
@@ -134,7 +136,7 @@
         td.className = "empty";
         td.textContent =
           week.status === "ready"
-            ? "No qualifying wagers returned for this week."
+            ? "No qualifying wagers returned for this period."
             : "Results are not available yet. This page checks automatically.";
         tr.append(td);
         rows.push(tr);

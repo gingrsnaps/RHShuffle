@@ -1,0 +1,27 @@
+{
+  "release": "2026.12.02-shuffle-manual-history",
+  "python": {
+    "tests": 214,
+    "subtests": 182,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "successful": true,
+    "duration_seconds": 15.3,
+    "outbound_http": "blocked; provider replies mocked"
+  },
+  "node": {
+    "tests": 49,
+    "passed": 49,
+    "failed": 0,
+    "skipped": 0
+  },
+  "scope": [
+    "Shuffle top-15 real records and display-only open positions",
+    "Manual dates through review, publication, refresh, restart, and legacy import",
+    "Saved custom-period history, provisional fallback, failure retention, and worker locking",
+    "Existing provider, EmpireDrop, storage, and frontend regressions"
+  ],
+  "provider_verification": "Regression tests mock provider responses and block outbound requests. No live provider availability claim.",
+  "browser_review": "Earlier browser receipts remain historical; this patch uses HTTP integration and executing JavaScript controller tests."
+}

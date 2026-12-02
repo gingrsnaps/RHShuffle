@@ -4,12 +4,13 @@ import copy
 import secrets
 import time
 from race_support import (STORE_VERSION, canonical_site, clean_overrides, clean_snapshots, integer, race_key, validate_site,
-                          SHUFFLE_NOV24_START, SHUFFLE_DEC01_END, LEGACY_BUNDLED_SHUFFLE, is_shuffle_week, empty_snapshots)
+                          empty_snapshots)
 from weekly_history import clean_history
 from empiredrop import (DEFAULT_RACE, VERIFIED_CURRENT_RACE, CURRENT_RACE_SLUG,
                         schedule as empire_schedule, validate_prize_settings)
 
 CALENDAR_MIGRATION = "calendar_defaults_20261129"
+MANUAL_SHUFFLE_MIGRATION = "shuffle_manual_schedule_20261202"
 EMPIRE_CURRENT_MIGRATION = "empiredrop_verified_race_20261201"
 
 
@@ -47,12 +48,8 @@ def upgrade_store(value, defaults, health_defaults, *, empire_defaults=None):
     migrations = store.setdefault('migrations', {})
     if not isinstance(migrations, dict):
         raise ValueError("Saved migration metadata must be an object.")
-    # Repair known bundled test dates once. After that, every deliberately
-    # saved custom window survives both restarts and future upgrades.
-    repaired_calendar = (not migrations.get(CALENDAR_MIGRATION) and
-                         (site['start_time'], site['end_time']) in LEGACY_BUNDLED_SHUFFLE)
-    if repaired_calendar:
-        site['start_time'], site['end_time'] = SHUFFLE_NOV24_START, SHUFFLE_DEC01_END
+    # Retire the old calendar repair. Valid saved dates are authoritative,
+    # including historical Tuesday weeks and imported custom periods.
     migrations[CALENDAR_MIGRATION] = True
     errors = validate_site(site)
     if errors:
@@ -100,9 +97,21 @@ def upgrade_store(value, defaults, health_defaults, *, empire_defaults=None):
         # Prize announcements belong to their own explicit provider window.
         # Validation never changes the Shuffle pool or assigns dates to them.
         store['empiredrop_prizes'] = validate_prize_settings(store['empiredrop_prizes'])
-    store.setdefault('shuffle_weekly', is_shuffle_week(site['start_time'], site['end_time']))
-    if type(store['shuffle_weekly']) is not bool:
+    previous_weekly = store.get('shuffle_weekly', False)
+    if type(previous_weekly) is not bool:
         raise ValueError('Shuffle weekly mode must be true or false.')
+    if not migrations.get(MANUAL_SHUFFLE_MIGRATION):
+        evidence = store.setdefault('migration_evidence', {})
+        if not isinstance(evidence, dict):
+            raise ValueError('Saved migration evidence must be an object.')
+        evidence[MANUAL_SHUFFLE_MIGRATION] = dict(
+            previous_weekly=previous_weekly, recorded_at=int(time.time()),
+            start_time=site['start_time'], end_time=site['end_time'],
+            reason='administrator_controls_saved_dates')
+        migrations[MANUAL_SHUFFLE_MIGRATION] = True
+    # Keep the legacy field readable by old exports while permanently retiring
+    # its automatic behavior. No calendar, overrides, or results change here.
+    store['shuffle_weekly'] = False
     store.setdefault('settings_revision', 1)
     store.setdefault("data_revision", 1)
     for field in ("settings_revision", "data_revision"):
@@ -137,8 +146,7 @@ def upgrade_store(value, defaults, health_defaults, *, empire_defaults=None):
     snapshots.setdefault("last_top15", snapshots.get("last_top11") or [])
     snapshots.setdefault("prev_top15", snapshots.get("prev_top11") or [])
     snapshots.setdefault("updated_at", None)
-    # An unkeyed old snapshot belongs to the dates that were actually saved
-    # beside it, before the one-time calendar repair.
+    # An unkeyed old snapshot belongs to the dates saved beside it.
     snapshots.setdefault("race_key", race_key(original_site))
     snapshot_at = snapshots.get('updated_at')
     predates_schedule = (type(snapshot_at) is int and snapshot_at > 0 and
@@ -154,13 +162,6 @@ def upgrade_store(value, defaults, health_defaults, *, empire_defaults=None):
         archive.append(dict(leaderboard_snapshots=copy.deepcopy(snapshots),
                             reason='snapshot_predates_schedule' if predates_schedule else 'schedule_changed',
                             preserved_at=int(time.time())))
-        if repaired_calendar and not predates_schedule and snapshots['race_key'] == race_key(original_site):
-            clean_snapshots(snapshots, race_key(original_site))
-            store['race_history'].append(dict(site_settings=original_site,
-                overrides=copy.deepcopy(store['overrides']),
-                leaderboard_snapshots=copy.deepcopy(snapshots),
-                archived_at=int(time.time())))
-            store['overrides'] = {}
         snapshots = store['leaderboard_snapshots'] = empty_snapshots(race_key(site))
     # Preserve unknown legacy fields, but validate every active snapshot.
     clean_snapshots(snapshots, race_key(site))

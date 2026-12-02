@@ -1,6 +1,6 @@
 # Complete project file map
 
-Release **2026.12.01-uniform-interface**.
+Release **2026.12.02-shuffle-manual-history**.
 
 Both project archives use the `redhunllef/` root. The Full Project archive adds only the two existing private seed/configuration files. The Update archive excludes all mutable data and private configuration.
 
@@ -103,8 +103,15 @@ Both project archives use the `redhunllef/` root. The Full Project archive adds 
 | `tests/test_shuffle_stability.py` | Regression test or synthetic fixture | Full + Update |
 | `tests/test_templates.py` | Regression test or synthetic fixture | Full + Update |
 | `tests/test_ui_browser.cjs` | Regression test or synthetic fixture | Full + Update |
+| `tests/test_admin_top15_frontend.cjs` | Top 15 live table regression tests | Patch |
+| `tests/test_shuffle_admin_top15.py` | Top 15 HTTP regression tests | Patch |
+| `tests/test_admin_schedule_frontend.cjs` | Draft and schedule shortcut regression tests | Patch |
+| `tests/test_manual_shuffle_schedule.py` | Manual date and legacy migration regression tests | Patch |
+| `tests/test_history_frontend.cjs` | Completed-period navigation and refresh regression tests | Patch |
+| `tests/test_history_manual_schedule.py` | Saved/custom period and worker regression tests | Patch |
+| `docs/SHUFFLE_ADMIN_REPAIR_VERIFICATION.json` | Current patch test receipt | Patch |
 | `wager_backend.py` | Web app, protected admin routes, and Python entrypoint | Full + Update |
-| `weekly_history.py` | Shuffle weekly history | Full + Update |
+| `weekly_history.py` | Exact saved-period and calendar history | Full + Update |
 
 ## Created at runtime
 
