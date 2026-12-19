@@ -1,8 +1,10 @@
-# Changes — 2026.12.19-v3-clean
+# Changes — 2026.12.19-v3-refined
 
-- **Removed calculator completely:** Stripped the Shuffle RTP & Target-Rank Wager Simulator from `templates/index.html`, `static/dual-modern.css`, and `static/v3-experience.js`; kept V3's clean layout (without the extra V4 KPI strip).
-- **Preserved exact wager prizes for both providers:** Seeded exact Shuffle Top-15 prizes ($5,000.00) and exact EmpireDrop Top-10 prizes ($1,000 / $450 / $200 / $125 / $75 / $50 / $25 × 4 = $2,000.00) in `private/admin_store.seed.json`, `private/settings.json`, `private/settings.example.json`, and Admin presets, with automatic non-destructive upgrade adoption in `storage.py`.
-- **Retained all V4 stability & speed fixes:** Verified JS syntax across all 11 static scripts, `shuffle_lock` + 15s history startup yield, 45s timeout fallback, 45s live cadence, 15s cold-start retry, instant manual refresh, exact Shuffle health diagnostics, and fast conditional `ETag`/`304` browser auto-sync (12s / 3s).
+- Removed public search inputs, Command Palette (`Ctrl K`), theme switcher, timezone toggle, and manual sync button for a cleaner, focused FAANG experience.
+- Removed all red status/wager bars (table row volume fill bars, podium meter bars, and countdown progress bars) so standings display pure, clean USD wagers.
+- Restored crisp `S` and `E` monogram badges for Shuffle and EmpireDrop cards with subtle external arrows (`↗`).
+- Aligned the `Use code RED` badge inline with `COMMUNITY LEADERBOARDS` and removed the `"Copy"` text.
+- Preserved exact Shuffle ($5,000) and EmpireDrop ($2,000 Top 10) prizes, fast Shuffle auto-sync fixes, simplified sidebar Admin Control Plane, and working admin credentials.
 
 ---
 

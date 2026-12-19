@@ -8,7 +8,7 @@ from pathlib import Path
 
 from race_support import DEFAULT_PRIZES, REFRESH_SECONDS, canonical_site, read_json
 
-RELEASE = "2026.12.19-v3-clean"
+RELEASE = "2026.12.19-v3-refined"
 INTERVAL = REFRESH_SECONDS
 
 

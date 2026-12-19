@@ -1,15 +1,12 @@
-# RedHunllef Wager Race — V3 Clean (No Calculator + Preserved Prizes + Fast Sync)
+# RedHunllef Wager Race — V3 Refined (Clean Minimalist FAANG Edition)
 
-Release **2026.12.19-v3-clean**. Uses the clean V3 obsidian/crimson interface with the RTP calculator removed, both Shuffle and EmpireDrop prize schedules preserved out of the box, all JavaScript syntax bugs fixed, and fast automatic Shuffle syncing enabled:
+Release **2026.12.19-v3-refined**. Streamlined, distraction-free FAANG design keeping all speed, accuracy, prize, and admin fixes:
 
-* **Clean V3 Layout (No Calculator):** Removed the RTP & Target-Rank Wager Simulator completely from `index.html`, `dual-modern.css`, and `v3-experience.js` (keeping V3's clean hero, countdown progress bar, elevated Top-3 podium, order-book depth table, Find My Rank + Next-Tier Gap bar, `Ctrl K` Command Palette, 3 themes, Kick live theater bar, PNG share cards, and simplified sidebar Admin Control Plane).
-* **Both Wager Prize Schedules Preserved:**
-  * **Shuffle Top 15 ($5,000.00):** `$1,800 / $1,200 / $800 / $450 / $200 / $150 / $90 / $80 / $70 / $60 / $20 × 5` (plus your active Dec 15–Dec 22 window and Nov 24–Dec 1 archive).
-  * **EmpireDrop Top 10 ($2,000.00):** `$1,000 / $450 / $200 / $125 / $75 / $50 / $25 / $25 / $25 / $25` for `2000-code-red-leaderboard-7582tql1zt` (Nov 30–Dec 30, 2026), automatically adopted on fresh start and on upgrading an unconfigured `data/state.json` without ever overwriting explicit admin edits.
-* **Fast Automatic Updates & Fixed Shuffle Sync:**
-  * Serialized Shuffle API requests (`shuffle_lock`) + 15s history startup yield so historical backfill never collides with live standings.
-  * Automatic 45-second timeout fallback on slow live Shuffle responses, 45-second live polling cadence (`SHUFFLE_POLL_SECONDS`), 15-second cold-start recovery, instant manual refresh, and fast conditional `ETag`/`304` browser auto-sync (12s normal / 3s when loading or delayed; 10s / 2s in Admin).
-* **Working Admin Credentials:** Preserves `gingrsnaps` login, fixes localhost HTTP cookie drops, self-heals broken v2 placeholders, and includes `python wager_backend.py --reset-password`.
+* **Zero UI Clutter:** Removed search / `Ctrl K` command palette, theme switcher, timezone switcher, manual sync button, calculator, and per-row micro-buttons. Pure obsidian dark design.
+* **Pure Wagers (Zero Red Status Bars):** Removed all red volume bars on table rows, podium progress bars, and countdown progress bars—leaving razor-clean, tabular-aligned USD wager and prize columns with crisp lead/gap indicators on the Top-3 podium.
+* **Clean Hero & `S` / `E` Partner Badges:** Restored crisp `S` and `E` monogram badges for Shuffle and EmpireDrop, aligned the `Use code RED` pill with `COMMUNITY LEADERBOARDS` (removing `"Copy"` text while keeping silent click-to-copy), and refined typography and card hierarchy.
+* **Exact Prizes Preserved:** Shuffle Top 15 (`$5,000.00` total) and EmpireDrop Top 10 (`$2,000.00` total: `$1,000 / $450 / $200 / $125 / $75 / $50 / $25 × 4`) preserved across fresh boots and upgrades.
+* **Fast Automatic Updates & Working Admin:** Keeps `shuffle_lock` + 15s history yield, 45s timeout fallback retry, 45s live cadence, 12s/3s conditional `ETag` auto-sync, simplified sidebar Admin Control Plane, and working `gingrsnaps` credentials.
 
 ---
 

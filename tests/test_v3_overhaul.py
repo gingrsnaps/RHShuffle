@@ -37,7 +37,7 @@ def at(text):
 
 class V3OverhaulTests(unittest.TestCase):
     def test_release_and_manifest_hashes_match(self):
-        self.assertEqual(RELEASE, '2026.12.19-v3-clean')
+        self.assertEqual(RELEASE, '2026.12.19-v3-refined')
         manifest = json.loads((ROOT / 'BUILD_MANIFEST.json').read_text(encoding='utf-8'))
         self.assertEqual(manifest['release'], RELEASE)
         for rel, expected in manifest['files'].items():
@@ -246,6 +246,31 @@ class V3OverhaulTests(unittest.TestCase):
                     '4': '$125.00', '5': '$75.00', '6': '$50.00',
                     '7': '$25.00', '8': '$25.00', '9': '$25.00', '10': '$25.00',
                 })
+
+
+
+    def test_v3_refined_cleanups_no_search_bars_theme_tz_sync_and_se_badges(self):
+        idx = (ROOT / 'templates/index.html').read_text(encoding='utf-8')
+        v3js = (ROOT / 'static/v3-experience.js').read_text(encoding='utf-8')
+        dual = (ROOT / 'static/dual-modern.css').read_text(encoding='utf-8')
+        ds = (ROOT / 'static/design-system.css').read_text(encoding='utf-8')
+
+        # S and E monograms restored
+        self.assertIn('<span class="sponsor-symbol" aria-hidden="true">S</span>', idx)
+        self.assertIn('<span class="sponsor-symbol" aria-hidden="true">E</span>', idx)
+        # Aligned "Use code RED" without "Copy" text
+        self.assertIn('Use code RED', idx)
+        self.assertNotIn('Use code: RED · Copy', idx)
+        # No red status/wager/progress bars
+        self.assertNotIn('race-progress-fill', idx)
+        self.assertNotIn('--bar-pct', dual)
+        self.assertNotIn('--bar-pct', v3js)
+        self.assertNotIn('podium-meter', dual)
+        self.assertNotIn('podium-meter', v3js)
+        # No search, cmdk, theme switcher, timezone toggle, or manual sync button
+        for forbidden in ('cmdkTrigger', 'playerSearchInput', 'timezoneToggle', 'manualSyncBtn', 'themeCycleBtn', 'historyPlayerFilter'):
+            self.assertNotIn(forbidden, v3js, f'Removed feature still present: {forbidden}')
+        self.assertNotIn('data-theme="light"', ds)
 
 
 @unittest.skipUnless(HAS_FLASK, 'Install Flask/Waitress dependencies to run HTTP v3 tests')
