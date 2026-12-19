@@ -1,6 +1,22 @@
 {% extends 'base.html' %}
 {% from 'public_components.html' import countdown, podium_card with context %}
 {% block attributes %}data-page="public" data-feed="/public-state" data-bootstrap="{{ data|tojson|forceescape }}"{% endblock %}
+{% block top_banner %}
+<div id="kickLiveBar" class="kick-bar" {% if not (data.stream.available and data.stream.live) %}hidden{% endif %}>
+  <div class="shell kick-bar-inner">
+    <div class="kick-bar-meta">
+      <span class="kick-live-pill">LIVE ON KICK</span>
+      <span id="kickBarTitle" class="kick-bar-title">{{ data.stream.title or 'Live stream active' }}</span>
+      <span id="kickBarStats" class="kick-bar-stats">{% if data.stream.viewers %}{{ '{:,}'.format(data.stream.viewers) }} watching{% endif %}{% if data.stream.category %} · {{ data.stream.category }}{% endif %}</span>
+    </div>
+    <div class="kick-bar-actions">
+      <button type="button" id="kickTogglePlayer" class="button small">Preview stream</button>
+      <a id="kickBarWatch" class="button small primary" href="{{ data.site.stream_url }}" target="_blank" rel="noopener">Open Kick ↗</a>
+    </div>
+  </div>
+  <div id="kickEmbedDrawer" class="shell kick-embed-drawer" hidden></div>
+</div>
+{% endblock %}
 {% block content %}
 {% set empire_provider = data.empiredrop.provider_race|default({}, true) %}
 {% set empire_capacity = data.empiredrop.rows_limit|default(empire_provider.provider_rows_limit, true)|default(0, true)|int %}
@@ -12,29 +28,40 @@
 <main id="main" class="shell public-main">
   <section class="hero" aria-labelledby="raceTitle">
     <div class="hero-copy">
-      <p class="eyebrow">CODE RED. YOUR COMMUNITY.</p>
+      <div class="hero-pill-row">
+        <p class="eyebrow" style="margin:0">CODE RED · COMMUNITY LEADERBOARDS</p>
+        <button type="button" class="code-pill" data-copy-code="Red" aria-label="Copy affiliate code Red">Use code: RED · Copy</button>
+      </div>
       <h1 id="raceTitle">RedHunllef Wager Race</h1>
       <p id="raceDescription" class="lead">{% if empire_selected %}Follow the EmpireDrop race, track your place, and see the rewards in USD.{% else %}{{ data.site.race_description }}{% endif %}</p>
       <div class="hero-links">
-        <a id="sponsorLink" class="sponsor" href="{{ data.site.sponsor_url }}" target="_blank" rel="noopener"><span class="sponsor-symbol" aria-hidden="true">S</span><span><small>Powered by</small><strong id="sponsorName">{{ data.site.sponsor_name }}</strong></span></a>
-        <a class="sponsor empire-sponsor" href="https://empiredrop.com/c/red" target="_blank" rel="noopener noreferrer sponsored"><span class="sponsor-symbol" aria-hidden="true">E</span><span><small>Partner · code Red</small><strong>EmpireDrop</strong></span></a>
+        <a id="sponsorLink" class="sponsor" href="{{ data.site.sponsor_url }}" target="_blank" rel="noopener"><span class="sponsor-symbol" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></span><span><small>Powered by</small><strong id="sponsorName">{{ data.site.sponsor_name }}</strong></span></a>
+        <a class="sponsor empire-sponsor" href="https://empiredrop.com/c/red" target="_blank" rel="noopener noreferrer sponsored"><span class="sponsor-symbol" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg></span><span><small>Partner · code Red</small><strong>EmpireDrop</strong></span></a>
       </div>
       <span class="hero-stream muted" id="streamStatus">Checking Kick</span>
     </div>
     <aside id="shuffleRaceClock" class="race-clock panel" {% if empire_selected %}hidden{% endif %} aria-label="Shuffle race schedule">
       <div class="clock-heading"><span class="eyebrow" id="clockLabel">RACE ENDS IN</span><span id="raceBadge" class="badge state-{{ data.site.race_state }}">{{ data.site.race_state|capitalize }}</span></div>
       {{ countdown('countdown', data.site, data.server_time, 'Shuffle') }}
+      <div class="race-progress-wrap" aria-hidden="true">
+        <div class="race-progress-meta"><span id="shuffleProgressLabel">Race progress</span><span id="shuffleProgressPct">0% elapsed</span></div>
+        <div class="race-progress-track"><div id="shuffleProgressFill" class="race-progress-fill"></div></div>
+      </div>
       <p class="clock-mode" id="shuffleRaceMode">Eastern Time · USD</p>
       <p id="raceWindow" class="race-window">{{ data.site.start_et }} → {{ data.site.end_et }}</p>
       <div class="race-prize-summary" id="shufflePrizeSummary" data-announced="true">
         <div><span class="eyebrow">Prize pool · USD</span><strong id="poolTotal">{{ data.site.total_prize }}</strong></div>
         <span id="shufflePositions">15 leaderboard positions</span>
       </div>
-      <a class="text-link race-details-link" href="#shuffleRules">View race rules</a>
+      <a class="text-link race-details-link" href="#shuffleSimulator">Wager simulator &amp; rules →</a>
     </aside>
     <aside id="empireRaceClock" class="race-clock panel" {% if not empire_selected %}hidden{% endif %} aria-label="EmpireDrop race schedule">
       <div class="clock-heading"><span class="eyebrow" id="empireClockLabel">RACE ENDS IN</span><span class="badge" id="empireRaceBadge">Active</span></div>
       {{ countdown('empireCountdown', data.empiredrop.schedule, data.server_time, 'EmpireDrop') }}
+      <div class="race-progress-wrap" aria-hidden="true">
+        <div class="race-progress-meta"><span id="empireProgressLabel">Race progress</span><span id="empireProgressPct">0% elapsed</span></div>
+        <div class="race-progress-track"><div id="empireProgressFill" class="race-progress-fill"></div></div>
+      </div>
       <p class="clock-mode" id="empireRaceMode">Eastern Time · USD</p>
       <p id="empireRaceWindow" class="race-window">{{ data.empiredrop.schedule.start_et }} → {{ data.empiredrop.schedule.end_et }}</p>
       <div class="race-prize-summary" id="empirePrizeSummary" data-announced="{{ 'true' if empire_pool.announced and empire_pool.currency == 'USD' else 'false' }}">
@@ -46,12 +73,12 @@
   </section>
 
   <section id="leaderboard" aria-labelledby="leaderboardTitle">
-    <div class="section-title leaderboard-heading"><div><p class="eyebrow">EVERY WAGER COUNTS</p><h2 id="leaderboardTitle">The leaderboard.</h2></div><span class="leaderboard-currency">All amounts in USD</span></div>
+    <div class="section-title leaderboard-heading"><div><p class="eyebrow">LIVE STANDINGS · EVERY WAGER COUNTS</p><h2 id="leaderboardTitle">The leaderboard.</h2></div><span class="leaderboard-currency">All amounts in USD</span></div>
     <div class="provider-tabs" role="tablist" aria-label="Choose leaderboard provider"><button id="shuffleTab" class="button{% if not empire_selected %} active{% endif %}" type="button" role="tab" aria-selected="{{ 'false' if empire_selected else 'true' }}" aria-controls="shuffleBoard" tabindex="{{ '-1' if empire_selected else '0' }}">Shuffle · Top 15</button><button id="empireTab" class="button{% if empire_selected %} active{% endif %}" type="button" role="tab" aria-selected="{{ 'true' if empire_selected else 'false' }}" aria-controls="empireBoard" tabindex="{{ '0' if empire_selected else '-1' }}">EmpireDrop{% if empire_capacity > 0 %} · Top {{ empire_limit }}{% endif %}</button></div>
     <p id="networkError" class="notice warning" role="status" hidden></p>
 
     <div id="shuffleBoard" role="tabpanel" aria-labelledby="shuffleTab" {% if empire_selected %}hidden{% endif %}>
-      <div class="board-toolbar"><div class="board-context"><strong>Shuffle</strong><p>Weighted wagers · USD</p></div><a id="shuffleJoinLink" class="button" href="{{ data.site.sponsor_url }}" target="_blank" rel="noopener sponsored">Join on Shuffle</a></div>
+      <div class="board-toolbar"><div class="board-context"><strong>Shuffle</strong><p>Weighted wagers · USD</p></div><a id="shuffleJoinLink" class="button primary" href="{{ data.site.sponsor_url }}" target="_blank" rel="noopener sponsored">Join on Shuffle</a></div>
       <div class="board-status"><span id="dataState" class="provider-state" role="status">{{ data.freshness.label }}</span><span id="sourceTime" class="provider-verified">{{ 'Last verified: ' ~ fmt_et(data.freshness.updated_at) if data.freshness.updated_at else 'No verified update yet' }}</span></div>
       <p id="sourceWarning" class="notice warning" role="status" {% if not data.freshness.warning %}hidden{% endif %}>{{ data.freshness.warning }}</p>
       <p id="leaderboardMessage" class="notice" role="status" {% if not data.leaderboard_message or data.freshness.warning %}hidden{% endif %}>{{ data.leaderboard_message }}</p>
@@ -61,12 +88,30 @@
       <div class="panel public-table table-scroll" tabindex="0" role="region" aria-label="Shuffle places four through fifteen"><table><thead><tr><th scope="col">Place</th><th scope="col">Player</th><th scope="col" class="number">Weighted wager <span class="table-unit">USD</span></th><th scope="col" class="number">Place reward <span class="table-unit">USD</span></th></tr></thead><tbody>
         {% for n in range(4,16) %}{% set r=data.rows|selectattr('rank','equalto',n)|first %}<tr data-rank="{{ n }}"><td class="rank">{{ '%02d'|format(n) }}</td><td><strong data-name>{{ r.username if r else 'Open position' }}</strong></td><td class="number" data-wager>{{ r.wager if r else '—' }}</td><td class="number accent" data-prize>{{ money(data.site.prizes[n|string]) }}</td></tr>{% endfor %}
       </tbody></table></div>
+
+      <section class="sim-panel" id="shuffleSimulator" aria-labelledby="simTitle">
+        <div class="sim-head">
+          <div><p class="eyebrow">INTERACTIVE CALCULATOR</p><h3 id="simTitle">RTP &amp; Target-Rank Wager Simulator</h3></div>
+          <span class="tag">Uses live standings</span>
+        </div>
+        <div class="sim-controls">
+          <div><label for="simTargetRank">Target Leaderboard Position</label><select id="simTargetRank">{% for n in range(1,16) %}<option value="{{ n }}">Overtake #{{ n }} ({{ money(data.site.prizes[n|string]) }} reward)</option>{% endfor %}</select></div>
+          <div><label for="simRtpTier">Game RTP Weighting Tier</label><select id="simRtpTier"><option value="1">RTP ≤ 98% (100% counts)</option><option value="0.5">98% &lt; RTP &lt; 99% (50% counts)</option><option value="0.1">RTP ≥ 99% (10% counts)</option></select></div>
+          <div><label for="simCurrentWager">Your Current Weighted Wager (USD)</label><input id="simCurrentWager" type="number" min="0" step="10" value="0" placeholder="0"></div>
+        </div>
+        <div class="sim-results" aria-live="polite">
+          <div class="sim-metric"><small>Weighted wager needed</small><strong id="simWeightedGap">$0.00</strong></div>
+          <div class="sim-metric highlight"><small>Raw wager needed at tier</small><strong id="simRawRequired">$0.00</strong></div>
+          <div class="sim-metric"><small>Target reward &amp; effective back</small><strong id="simTargetReward">—</strong></div>
+        </div>
+      </section>
+
       <div class="leaderboard-foot"><span>Usernames protected · weighted affiliate data</span><span>Page checks every 90 seconds · <span id="shuffleNext">Scheduling</span></span></div>
       <details class="panel explanation" id="shuffleRules"><summary>How this race works <span aria-hidden="true">+</span></summary><div class="weighting-grid">{% for rule in weighting %}<div><strong>{{ rule.range }}</strong><p>{{ rule.counts }}</p></div>{% endfor %}</div><p class="muted small">Rankings cover the published race window. Results and prizes may be reviewed or adjusted. Independently operated; not affiliated with Shuffle.com.</p></details>
     </div>
 
     <div id="empireBoard" role="tabpanel" aria-labelledby="empireTab" {% if not empire_selected %}hidden{% endif %}>
-      <div class="board-toolbar"><div class="board-context"><strong>EmpireDrop</strong><p>Wager totals · USD</p></div><a class="button" href="https://empiredrop.com/c/red" target="_blank" rel="noopener noreferrer sponsored">Join with code Red</a></div>
+      <div class="board-toolbar"><div class="board-context"><strong>EmpireDrop</strong><p>Wager totals · USD</p></div><a class="button primary" href="https://empiredrop.com/c/red" target="_blank" rel="noopener noreferrer sponsored">Join with code Red</a></div>
       <div class="board-status"><span id="empireMessage" class="provider-state" role="status">{{ 'Up to date' if data.empiredrop.label == 'Updated' else data.empiredrop.label }}</span><span id="empireChecked" class="provider-verified">{{ 'Last verified: ' ~ fmt_et(data.empiredrop.updated_at) if data.empiredrop.updated_at else 'No verified update yet' }}</span></div>
       <p id="empireWarning" class="notice warning" role="status" {% if not data.empiredrop.label.startswith('Updates delayed') %}hidden{% endif %}>{{ data.empiredrop.label }}</p>
       <div class="podium" id="empirePodium" aria-label="EmpireDrop top three">

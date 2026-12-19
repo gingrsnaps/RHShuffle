@@ -129,3 +129,30 @@ class Providers:
 
     def last_http_status(self):
         return getattr(self.local, "http_status", None)
+
+    def discord_webhook(self, webhook_url, title, description, *, fields=None, color=0xF43F5E):
+        url = str(webhook_url or "").strip()
+        if not url.startswith(("https://discord.com/api/webhooks/", "https://discordapp.com/api/webhooks/")):
+            raise ProviderError("Configure a valid https://discord.com/api/webhooks/... URL first.", kind="configuration")
+        embed = {
+            "title": str(title)[:256],
+            "description": str(description)[:3500],
+            "color": color,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "footer": {"text": "RedHunllef Wager Race"},
+        }
+        if fields:
+            embed["fields"] = [
+                {"name": str(k)[:256], "value": str(v)[:1024], "inline": bool(inline)}
+                for k, v, inline in fields[:12]
+            ]
+        if not hasattr(self.local, "session"):
+            self.local.session = requests.Session()
+            self.local.session.headers.update(Accept="application/json", **{"User-Agent": "RedHunllef/9"})
+        try:
+            resp = self.local.session.post(url, json={"embeds": [embed]}, timeout=(5, 10), allow_redirects=False)
+            if not 200 <= resp.status_code < 300:
+                raise ProviderError(f"Discord returned HTTP {resp.status_code}.", status=resp.status_code, kind="http")
+            return True
+        except requests.RequestException:
+            raise ProviderError("Could not reach Discord webhook endpoint.", kind="connection") from None

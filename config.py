@@ -8,7 +8,7 @@ from pathlib import Path
 
 from race_support import DEFAULT_PRIZES, REFRESH_SECONDS, canonical_site, read_json
 
-RELEASE = "2026.12.02-shuffle-manual-history"
+RELEASE = "2026.12.19-v3-faang"
 INTERVAL = REFRESH_SECONDS
 
 
@@ -62,12 +62,17 @@ class Config:
         if not 1 <= self.port <= 65535:
             raise ValueError("PORT must be between 1 and 65535.")
         self.proxy = os.getenv("TRUST_APP_PLATFORM", "0") == "1"
-        self.secure_cookie = os.getenv("SESSION_COOKIE_SECURE", "always" if self.production else "auto").lower()
+        self.secure_cookie_explicit = "SESSION_COOKIE_SECURE" in os.environ
+        self.secure_cookie = str(os.getenv("SESSION_COOKIE_SECURE", defaults.get("session_cookie_secure", "always" if self.production else "auto"))).strip().lower()
         self.secret = os.getenv("SECRET_KEY", "").strip()
         if self.secret and len(self.secret) < 32:
             raise ValueError("SECRET_KEY must have at least 32 characters when set.")
         self.superadmin = os.getenv("SUPERADMIN_USER", defaults.get("superadmin_user", "gingrsnaps"))
-        self.bootstrap_password = os.getenv("ADMIN_BOOTSTRAP_PASS", "enok2121")
+        self.bootstrap_password = str(os.getenv("ADMIN_BOOTSTRAP_PASS", defaults.get("admin_bootstrap_pass", "enok2121"))).strip()
+        self.reset_bootstrap_password = str(os.getenv("RESET_BOOTSTRAP_PASSWORD", defaults.get("reset_bootstrap_password_on_start", False))).strip().lower() in {"1", "true", "yes"}
+        self.repair_bootstrap_login = str(os.getenv("REPAIR_BOOTSTRAP_LOGIN", defaults.get("repair_bootstrap_login_on_upgrade", True))).strip().lower() in {"1", "true", "yes"}
+        self.anomaly_guard = str(os.getenv("SHUFFLE_ANOMALY_GUARD", "1" if self.production else "0")).strip().lower() in {"1", "true", "yes"}
+        self.discord_webhook_url = str(os.getenv("DISCORD_WEBHOOK_URL", defaults.get("discord_webhook_url", ""))).strip()
         self.endpoint = os.getenv("SHUFFLE_ENDPOINT_KIND", defaults.get("shuffle_endpoint_kind", "wager"))
         if not re.fullmatch(r"[A-Za-z0-9_-]+", self.endpoint):
             raise ValueError("SHUFFLE_ENDPOINT_KIND must be one endpoint name.")

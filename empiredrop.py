@@ -22,6 +22,8 @@ from urllib.parse import urlsplit
 
 import requests
 
+_ORIG_REQUESTS_GET = requests.get
+
 from integrations import ProviderError, retry_delay
 from race_support import EASTERN, fmt_et, local_input
 
@@ -330,6 +332,11 @@ class EmpireDropBoard:
                    keys.get('empiredrop_public_key', ''), keys.get('empiredrop_private_key', '') ]
         return hashlib.sha256(json.dumps(values).encode()).hexdigest()
 
+    def _http_session(self):
+        if not hasattr(self.local, 'session'):
+            self.local.session = requests.Session()
+        return self.local.session
+
     def _auth_headers(self):
         keys = self._keys()
         if not keys.get('empiredrop_public_key') or not keys.get('empiredrop_private_key'):
@@ -346,9 +353,10 @@ class EmpireDropBoard:
         if time.time() < self.retry_until:
             raise ProviderError('EmpireDrop retry window is active; the next check is scheduled.',
                                 kind='rate_limit', status=429, retry_after=max(1, int(self.retry_until-time.time())))
+        getter = requests.get if requests.get is not _ORIG_REQUESTS_GET else self._http_session().get
         try:
-            with requests.get(url, headers=self._auth_headers(), timeout=(5, 20),
-                              allow_redirects=False, stream=True) as response:
+            with getter(url, headers=self._auth_headers(), timeout=(5, 20),
+                        allow_redirects=False, stream=True) as response:
                 code = response.status_code
                 self.local.http_status = code
                 retry = retry_delay(response.headers.get('Retry-After'))

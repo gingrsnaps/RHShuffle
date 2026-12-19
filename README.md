@@ -1,3 +1,30 @@
+# RedHunllef Wager Race — v3 Ground-Up FAANG Overhaul
+
+Release **2026.12.19-v3-faang**. Complete visual, interactive, and admin control-plane overhaul featuring:
+
+* **FAANG Visual Identity & Multi-Theme Engine:** Purged 38 KB of legacy/boss CSS and rebuilt on a clean token architecture with instant **Obsidian Dark**, **OLED Black**, and **Clean Light** themes, frosted-glass navigation, subtle hero dot-grid texture, custom SVG partner marks, and tabular numeric precision.
+* **Live Kick Broadcast Theater Bar:** Surfaces live Kick stream title, viewer count, and category (previously discarded) with an opt-in embedded Kick stream preview drawer.
+* **Financial-Grade Leaderboard:** Asymmetric elevated Top-3 podium with live `#1` lead and gap callouts, order-book wager depth bars on every table row, animated **Race Progress Scrubber Bar** with a **Final 24h Sprint** highlight, **Pin/Watch Position** mode (updates browser tab title), **1-Click Copy Code: RED**, and an in-browser **1200×630 PNG Shareable Rank Card** generator.
+* **Interactive Shuffle RTP & Wager Simulator:** Select any target rank (`#1`–`#15`), choose an RTP tier (`100%` / `50%` / `10%`), and calculate the exact weighted & raw wager needed plus effective prize cashback %.
+* **`⌘K` / `Ctrl+K` Command Palette:** Instant keyboard navigation across providers, search, simulator, theme, timezone (`ET` ↔ Local), history, and admin.
+* **Multi-Provider Race History & All-Time Hall of Fame:** `/history` now includes an Archive Highlights KPI strip plus a provider switcher for both **Shuffle** and sanitized **EmpireDrop** completed races, live filtering, and CSV export.
+* **Nicer, Simplified Admin Control Plane:** Redesigned into a Stripe/Linear-style left sidebar workspace with grouped navigation (`Dashboard`, `Shuffle`, `EmpireDrop`, `System`), **1-click Shuffle & EmpireDrop prize pool presets**, **1-click Copy Discord Winners Recap**, **EmpireDrop CSV settlement export**, optional **Discord Webhook announcements**, and a sleek Sign-in screen with password show/hide toggle.
+* **Fixed & Self-Healing Admin Credentials:** Preserves your working `gingrsnaps` login out of the box, fixes localhost HTTP cookie drops when `PORT` is set, supports `RESET_BOOTSTRAP_PASSWORD=1` and `python wager_backend.py --reset-password`, and automatically heals stale v2 placeholder hashes without touching any race data.
+* **Accuracy & Performance:** Keep-alive HTTP connection pooling for EmpireDrop, multi-heuristic Shuffle mid-cycle anomaly guard (blocks sudden zero-record wipeouts and >35% mid-race drops), conditional `ETag`/`304` on `/history-state`, plus `Dockerfile`, `docker-compose.yml`, and GitHub Actions CI.
+
+## Quick Launch & Security Reminder
+
+```bash
+python -m pip install -r requirements.txt
+python wager_backend.py --check
+python wager_backend.py
+```
+
+* **Localhost Admin Login:** Visit `http://localhost:8080/admin` and sign in with your existing `gingrsnaps` credentials from `private/settings.json`. To change or recover your password at any time from terminal without losing data, run `python wager_backend.py --reset-password`.
+* **Production Security Tip:** Your existing `private/settings.json` and `private/admin_store.seed.json` are included so local startup works immediately. Before pushing to a **public** GitHub repository, rotate your API keys and move them into DigitalOcean App Platform encrypted environment variables (`SECRET_KEY`, `ADMIN_BOOTSTRAP_PASS`, `SHUFFLE_API_KEY`, `KICK_CLIENT_ID`, `KICK_CLIENT_SECRET`, `EMPIREDROP_PUBLIC_KEY`, `EMPIREDROP_PRIVATE_KEY`, `DISCORD_WEBHOOK_URL`) using `private/settings.example.json` as reference.
+
+---
+
 # RedHunllef Wager Race
 
 Release **2026.12.02-shuffle-manual-history**. A single Python application with JSON storage, independent Shuffle and EmpireDrop leaderboards, and a verified race editor.

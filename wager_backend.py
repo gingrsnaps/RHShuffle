@@ -89,10 +89,14 @@ def create_app(root=None, testing=False):
 
     class Cookies(SecureCookieSessionInterface):
         def get_cookie_secure(self, app):
-            if config.secure_cookie in {"1", "true", "always"}:
-                return True
             if config.secure_cookie in {"0", "false", "never"}:
                 return False
+            # Prevent broken local login when PORT is set in dev over plain HTTP.
+            host = (request.host or "").split(":", 1)[0].lower()
+            if not request.is_secure and host in {"localhost", "127.0.0.1", "::1"} and not getattr(config, "secure_cookie_explicit", False):
+                return False
+            if config.secure_cookie in {"1", "true", "always"}:
+                return True
             return request.is_secure
     app.session_interface = Cookies()
 
@@ -167,11 +171,13 @@ def create_app(root=None, testing=False):
                       g.request_id, request.endpoint or 'unmatched', response.status_code, elapsed)
         response.headers.update({"X-Content-Type-Options":"nosniff", "X-Frame-Options":"DENY",
             "Referrer-Policy":"strict-origin-when-cross-origin", "X-RedHunllef-Release":RELEASE,
-            "Content-Security-Policy":"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+            "Permissions-Policy":"camera=(), microphone=(), geolocation=(), payment=()",
+            "Cross-Origin-Opener-Policy":"same-origin",
+            "Content-Security-Policy":"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; frame-src https://player.kick.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
             "Cache-Control":"public, max-age=31536000, immutable" if request.path.startswith("/static/") and request.args.get("v") == assets else "no-store"})
         if request.is_secure:
-            response.headers["Strict-Transport-Security"] = "max-age=31536000"
-        if request.path == "/public-state" and response.status_code in {200, 304}:
+            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+        if request.path in {"/public-state", "/history-state", "/api/v1/history/empiredrop"} and response.status_code in {200, 304}:
             response.headers["Cache-Control"] = "public, no-cache"
         if request.path.startswith("/admin"):
             response.headers["X-Robots-Tag"] = "noindex, nofollow"
@@ -185,7 +191,7 @@ def create_app(root=None, testing=False):
     def context():
         return dict(release=RELEASE, asset_version=assets, csrf=csrf, money=money, fmt_et=fmt_et,
                     local_input=local_input, tabs=TABS, weighting=WEIGHTING_RULES,
-                    local_storage=not runtime.store.pg, hosted_local=config.production and not runtime.store.pg)
+                    local_storage=not runtime.store.pg, hosted_local=config.production and not runtime.store.pg, discord_configured=bool(config.discord_webhook_url))
 
     @app.errorhandler(StoreError)
     def storage_error(error):
@@ -214,13 +220,30 @@ def create_app(root=None, testing=False):
 
     @app.get('/history')
     def public_history():
-        # This request reads a small saved snapshot; it never calls Shuffle.
+        # This request reads saved snapshots only; it never calls upstream providers.
+        shuffle_hist = runtime.history.public(request.args.get('week'))
+        empire_hist = runtime.store.public_empire_history()
         return render_template('history.html', data=runtime.public(),
-                               history=runtime.history.public(request.args.get('week')))
+                               history=shuffle_hist, empire_history=empire_hist,
+                               hall_of_fame=runtime.hall_of_fame(shuffle_hist, empire_hist))
 
     @app.get('/history-state')
     def history_state():
-        return jsonify(release=RELEASE, **runtime.history.public(request.args.get('week')))
+        payload = dict(release=RELEASE, **runtime.history.public(request.args.get('week')))
+        server_time = payload.get('server_time', int(time.time()))
+        stable = {k: v for k, v in payload.items() if k != 'server_time'}
+        response = jsonify(payload)
+        response.set_etag(token(stable))
+        response.headers['X-Server-Time'] = str(server_time)
+        return response.make_conditional(request)
+
+    @app.get('/api/v1/history/empiredrop')
+    def public_empire_history_api():
+        records = runtime.store.public_empire_history()
+        payload = dict(release=RELEASE, records=records)
+        response = jsonify(payload)
+        response.set_etag(token(payload))
+        return response.make_conditional(request)
 
     @app.post('/admin/history/refresh')
     @protected
@@ -672,6 +695,65 @@ def create_app(root=None, testing=False):
         except (ValueError, RuntimeError, UnicodeDecodeError) as exc:
             return render_admin('settings', errors={'recovery':str(exc)}, status=422)
 
+    @app.get("/admin/empiredrop/export.csv")
+    @protected
+    def export_empiredrop():
+        state = runtime.empiredrop.private_status(g.admin["site_settings"])
+        pool = state.get("prize_pool") or {}
+        rewards = pool.get("rewards") if pool.get("rewards_configured") and pool.get("currency") == "USD" else {}
+        output = io.StringIO(newline="")
+        writer = csv.writer(output)
+        writer.writerow(["position", "provider_rank", "username", "provider_id", "wager_usd", "place_reward_usd", "race_slug", "last_confirmed_et", "status"])
+        slug = (state.get("provider_race") or {}).get("race_slug") or (state.get("configuration") or {}).get("race_slug") or ""
+        confirmed = fmt_et(state.get("updated_at")) if state.get("updated_at") else "Unconfirmed"
+        for row in state.get("rows", []):
+            src_rank = row.get("source_rank", row.get("rank"))
+            writer.writerow([
+                row.get("rank", ""), src_rank, csv_text(row.get("username", "")),
+                csv_text(row.get("provider_id", "")), row.get("wager", ""),
+                rewards.get(str(src_rank), ""), csv_text(slug), confirmed, state.get("label", ""),
+            ])
+        return Response("\ufeff" + output.getvalue(), mimetype="text/csv",
+                        headers={"Content-Disposition": "attachment; filename=redhunllef-empiredrop-standings.csv"})
+
+    @app.post("/admin/discord/post")
+    @protected
+    def post_discord_recap():
+        require_csrf()
+        if not config.discord_webhook_url:
+            return json_error("Set DISCORD_WEBHOOK_URL in environment variables to enable Discord announcements.", 422, "configuration")
+        provider = request.form.get("provider", "shuffle")
+        public = runtime.public()
+        try:
+            if provider == "empiredrop":
+                ed = public["empiredrop"]
+                top = ed.get("rows", [])[:5]
+                lines = [f"**#{r.get('source_rank', r['rank'])}** `{r['username']}` — **{r['wager']}**" for r in top] or ["No confirmed wagers yet."]
+                runtime.providers.discord_webhook(
+                    config.discord_webhook_url,
+                    "EmpireDrop Wager Race Update · Code Red",
+                    "\n".join(lines),
+                    fields=[
+                        ("Prize Pool", ed.get("prize_pool", {}).get("formatted", "Not announced"), True),
+                        ("Window (ET)", f"{ed['schedule']['start_et']} → {ed['schedule']['end_et']}", False),
+                    ],
+                )
+            else:
+                top = public.get("rows", [])[:5]
+                lines = [f"**#{r['rank']}** `{r['username']}` — **{r['wager']}**" for r in top] or ["No confirmed wagers yet."]
+                runtime.providers.discord_webhook(
+                    config.discord_webhook_url,
+                    "Shuffle Wager Race Update · Code Red",
+                    "\n".join(lines),
+                    fields=[
+                        ("Prize Pool", public["site"].get("total_prize", "—"), True),
+                        ("Window (ET)", f"{public['site']['start_et']} → {public['site']['end_et']}", False),
+                    ],
+                )
+            return admin_saved("Posted formatted standings update to Discord.", "settings", "configurationDetails")
+        except ProviderError as exc:
+            return render_admin("settings", errors={"form": str(exc)}, status=422)
+
     @app.get("/admin/export.csv")
     @protected
     def export():
@@ -891,6 +973,21 @@ def main():
         if '--check' in sys.argv:
             LOG.info('RELEASE Checked %s Python modules and %s templates. No accounts or game state changed.', checked['python_modules'], checked['templates'])
             return 0
+        if '--reset-password' in sys.argv:
+            import getpass
+            cfg = Config()
+            from storage import Store
+            st = Store(cfg)
+            try:
+                pw = getpass.getpass(f"Enter new password for Superadmin ({cfg.superadmin}, min 12 chars): ")
+                confirm = getpass.getpass("Confirm new password: ")
+                if pw != confirm or len(pw) < 12:
+                    raise ValueError("Passwords must match and be at least 12 characters.")
+                account_name = st.reset_superadmin_password(pw)
+                LOG.info("ACCOUNTS Password reset for %s. A pre-change recovery backup was saved.", account_name)
+                return 0
+            finally:
+                st.close()
         app = create_app()
         config, runtime = app.extensions["settings"], app.extensions["runtime"]
         from waitress import create_server

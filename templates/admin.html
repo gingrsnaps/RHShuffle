@@ -2,70 +2,89 @@
 {% block title %}{{ tabs[tab] }} · RedHunllef Admin{% endblock %}
 {% block attributes %}data-page="admin" data-admin-tab="{{ tab }}" data-feed="/admin/status" data-bootstrap="{{ {'server_time':data.server_time,'site':data.site}|tojson|forceescape }}"{% endblock %}
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static',filename='admin-modern.css',v=asset_version) }}">{% endblock %}
-{% block scripts %}<script src="{{ url_for('static',filename='admin-health.js',v=asset_version) }}" defer></script>{% if tab=='empiredrop' %}<script src="{{ url_for('static',filename='admin-empiredrop.js',v=asset_version) }}" defer></script>{% endif %}<script src="{{ url_for('static',filename='admin-feedback.js',v=asset_version) }}" defer></script>{% endblock %}
-{% block navigation %}<a href="{{ '/?provider=empiredrop#leaderboard' if tab == 'empiredrop' else '/#leaderboard' }}" target="_blank" rel="noopener">Public races <svg class="external-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M4 12 12 4M4 4h8v8"/></svg></a><form method="post" action="/admin/logout"><input type="hidden" name="csrf" value="{{ csrf() }}"><button class="text-button" type="submit">Sign out</button></form>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static',filename='admin-health.js',v=asset_version) }}" defer></script>{% if tab=='empiredrop' %}<script src="{{ url_for('static',filename='admin-empiredrop.js',v=asset_version) }}" defer></script>{% endif %}<script src="{{ url_for('static',filename='admin-feedback.js',v=asset_version) }}" defer></script><script src="{{ url_for('static',filename='admin-v3.js',v=asset_version) }}" defer></script>{% endblock %}
+{% block navigation %}<a href="{{ '/?provider=empiredrop#leaderboard' if tab == 'empiredrop' else '/#leaderboard' }}" target="_blank" rel="noopener">View public site <svg class="external-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M4 12 12 4M4 4h8v8"/></svg></a><form method="post" action="/admin/logout"><input type="hidden" name="csrf" value="{{ csrf() }}"><button class="text-button" type="submit">Sign out</button></form>{% endblock %}
 {% block content %}
 {% set navigation = {
-  'overview': ('Overview', 'Both races'),
-  'shuffle': ('Shuffle status', 'Connection & top 15'),
+  'overview': ('Overview', 'Both races at a glance'),
+  'shuffle': ('Shuffle status', 'Live top 15 & sync'),
+  'race': ('Schedule & prizes', 'Dates, pool & links'),
+  'players': ('Players & edits', 'Search, export & overrides'),
   'empiredrop': ('EmpireDrop', 'Dates, rewards & IDs'),
-  'race': ('Shuffle setup', 'Schedule & prizes'),
-  'players': ('Shuffle players', 'Standings & adjustments'),
-  'settings': ('Settings', 'Access & recovery')
+  'settings': ('Settings & backups', 'Security, Discord & recovery')
 } %}
 {% set descriptions = {
-  'overview': 'Published races, connection status, and your next action.',
-  'shuffle': 'Check the connection and review the top 15 players in the current race.',
-  'empiredrop': 'Manage the race, USD rewards, and protected player IDs.',
-  'race': 'Review the calendar, placement prizes, and public links.',
-  'players': 'Find players, export standings, and manage adjustments.',
-  'settings': 'Manage access, saved data, and connection details.'
+  'overview': 'Published races, live connection status, and quick actions.',
+  'shuffle': 'Check live Shuffle sync status and top 15 standings.',
+  'empiredrop': 'Guided editor for EmpireDrop race link, dates, USD rewards, and user IDs.',
+  'race': 'Set Shuffle dates, pick a prize preset, and configure public links.',
+  'players': 'Search full usernames, export CSV, and apply weighted adjustments.',
+  'settings': 'Manage admin accounts, Discord alerts, backups, and recovery.'
 } %}
 {% set jump_links = {
-  'overview': [('overviewRaces','Both races'),('overviewSettings','Race defaults'),('diagnostics','Diagnostics')],
-  'shuffle': [('shuffleConnection','Connection'),('shuffleTop15','Top 15 players'),('shuffleScheduleGuide','Weekly schedule'),('diagnostics','Diagnostics')],
-  'empiredrop': [('empireDatesTitle','Schedule'),('empireRewardsEditor','Rewards'),('empireStandings','Players & IDs'),('empireConnectionDetails','Connection')],
-  'race': [('shuffleSchedule','Schedule'),('prizes','Prizes'),('shuffleChannels','Public links'),('raceSave','Review & save')],
-  'players': [('shuffleParticipants','Players'),('override','Adjustments'),('codeRed','Code Red')],
-  'settings': [('accountSecurity','Your password'),('adminAccounts','Accounts'),('raceBackups','Race backups'),('recovery','Recovery'),('configurationDetails','Connections'),('accessControls','Access logs')]
+  'overview': [('overviewRaces','Races'),('overviewSettings','Defaults'),('diagnostics','Diagnostics')],
+  'shuffle': [('shuffleConnection','Status'),('shuffleTop15','Top 15'),('diagnostics','Diagnostics')],
+  'empiredrop': [('empireDatesTitle','Editor'),('empireRewardsEditor','Rewards'),('empireStandings','Standings & IDs'),('empireConnectionDetails','Connection')],
+  'race': [('shuffleSchedule','Dates'),('prizes','Prizes'),('shuffleChannels','Links'),('raceSave','Publish')],
+  'players': [('shuffleParticipants','Participants'),('override','Adjustments'),('codeRed','Code Red')],
+  'settings': [('recovery','Recovery'),('accountSecurity','Password'),('raceBackups','Backups'),('configurationDetails','Connections')]
 } %}
-<main id="main" class="shell admin-main">
-  <div class="admin-heading">
-    <div><p class="eyebrow">REDHUNLLEF ADMIN</p><h1>{{ navigation[tab][0] }}</h1><p class="admin-page-description">{{ descriptions[tab] }}</p></div>
-    <p class="muted admin-session">{{ user }} <span class="tag">{{ 'Superadmin' if superadmin else 'Admin' }}</span></p>
-  </div>
-  <nav class="tabs" aria-label="Administration">
-  {% for key,label in tabs.items() %}
-    <a href="{{ url_for('login',tab=key) }}" {% if tab==key %}aria-current="page"{% endif %}><span>{{ navigation[key][0] }}</span><small>{{ navigation[key][1] }}</small></a>
-  {% endfor %}
-  </nav>
-{% if hosted_local and tab=='settings' %}<p class="notice warning">Local storage is active. On App Platform, saved changes can be lost when the app is redeployed or replaced. {% if superadmin %}<a class="text-link" href="/admin?tab=settings#recovery">Save a private recovery file →</a>{% else %}Ask the Superadmin to save a private recovery file after important changes.{% endif %}</p>{% endif %}
-{% with messages=get_flashed_messages() %}{% for message in messages %}<p class="notice success" role="status">{{ message }}</p>{% endfor %}{% endwith %}
-{% if errors %}<div class="notice warning" role="alert"><strong>Review before saving.</strong><ul>{% for key,message in errors.items() %}<li>{{ message }}</li>{% endfor %}</ul></div>{% endif %}
-{% if tab in ['overview','race','players'] %}<p id="leaderboardMessage" class="notice" role="status" {% if not data.leaderboard_message %}hidden{% endif %}>{{ data.leaderboard_message }}</p>{% endif %}
-{% include 'admin_attention.html' %}
-<nav class="admin-jumps" aria-label="On this page"><span>Jump to</span>{% for target,label in jump_links[tab] %}{% if superadmin or target not in ['adminAccounts','recovery'] %}<a href="#{{ target }}" data-admin-jump>{{ label }}</a>{% endif %}{% endfor %}</nav>
-{% if tab in ['overview','race','players'] %}<div id="endedNotice" class="notice ended-notice" {% if data.site.race_state!='ended' %}hidden{% endif %}><div><strong>This saved race has ended.</strong><span>New wagers outside its dates do not count toward these results.</span></div><a class="button small" href="{{ url_for('login',tab='race') }}">Prepare next race →</a></div>{% endif %}
-{% include 'admin_' ~ tab ~ '.html' %}
-<details class="panel admin-diagnostics" id="diagnostics" {% if admin_receipt and admin_receipt.target=='historyConnection' %}open{% endif %}>
-<summary><span><strong>Diagnostics</strong><small>Connections, history checks &amp; performance</small></span><span aria-hidden="true">+</span></summary>
-<div class="diagnostics-content">
-{% include 'admin_health.html' %}
-<p id="sourceWarning" class="notice warning" {% if not data.freshness.warning %}hidden{% endif %}>{{ data.freshness.warning }}</p>
-<details class="panel refresh-progress" id="connectionDetails" >
-<summary class="connection-summary"><span><strong>Live connections</strong><span class="connection-chips"><span id="shuffleSummary">Shuffle · {{ 'Needs attention' if data.jobs.shuffle.error else 'Checking automatically' }}</span><span id="kickSummary">Kick · {{ 'Needs attention' if data.jobs.kick.error else 'Checking automatically' }}</span></span></span><span class="small muted">Details <span aria-hidden="true">⌄</span></span></summary>
-<div class="connection-details"><div class="progress-heading"><p id="publishedWindow" class="muted small">Published window: {{ data.site.start_et }} → {{ data.site.end_et }}</p><a class="text-link" href="/admin/diagnostics">Download diagnostics</a></div>
-<div class="progress-services">{% for name,label in [('shuffle','Shuffle · Leaderboard'),('kick','Kick · Stream status')] %}<div><strong>{{ label }}</strong><p id="{{ name }}Freshness" class="small muted"></p><p id="{{ name }}Progress" role="status">{{ data.jobs[name].error or 'Automatic check queued.' }}</p><form method="post" action="/admin/action" data-refresh>{{ form_fields('refresh',tab,revision) }}<input type="hidden" name="service" value="{{ name }}"><button class="text-button small" type="submit">Check {{ name|capitalize }} now</button></form></div>{% endfor %}</div></div>
-</details>
-<details class="panel refresh-progress" id="historyConnection" {% if admin_receipt and admin_receipt.target=='historyConnection' %}open{% endif %}>
-<summary class="connection-summary"><strong>Completed-week history</strong><span class="small muted">Four weeks · details ⌄</span></summary>
-<div class="connection-details">{{ action_feedback('historyConnection') }}
-<p class="muted small">Each week is checked separately. Saved results stay visible during retries. Access errors and provider rate limits delay the shared queue.</p>
-<div id="historyDiagnostics" class="history-diagnostics">{% for week in data.history.weeks %}<article><strong>{{ week.label }}</strong><p>{{ week.message or 'Results confirmed.' }}{% if week.http_status %} HTTP {{ week.http_status }}.{% endif %}</p><small class="muted">Last result: {{ fmt_et(week.updated_at) }}{% if week.retry_at %} · Retry: {{ fmt_et(week.retry_at) }}{% endif %}</small></article>{% endfor %}</div>
-<form method="post" action="/admin/history/refresh"><input type="hidden" name="csrf" value="{{ csrf() }}"><button class="button" type="submit">Check history now</button> <a class="text-link" href="/history" target="_blank" rel="noopener">View public history <svg class="external-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M4 12 12 4M4 4h8v8"/></svg></a></form>
-</div></details>
-</div></details>
+<div class="shell admin-shell-grid admin-main">
+  <aside class="admin-sidebar" aria-label="Administration sections">
+    <div class="admin-user-pill"><strong>{{ user }}</strong><span class="tag">{{ 'Superadmin' if superadmin else 'Admin' }}</span></div>
+    <nav class="tabs" aria-label="Administration">
+      <span class="admin-nav-label">Dashboard</span>
+      <a href="{{ url_for('login',tab='overview') }}" {% if tab=='overview' %}aria-current="page"{% endif %}><span>{{ navigation['overview'][0] }}</span><small>{{ navigation['overview'][1] }}</small></a>
+      <span class="admin-nav-label">Shuffle</span>
+      {% for key in ['shuffle','race','players'] %}
+      <a href="{{ url_for('login',tab=key) }}" {% if tab==key %}aria-current="page"{% endif %}><span>{{ navigation[key][0] }}</span><small>{{ navigation[key][1] }}</small></a>
+      {% endfor %}
+      <span class="admin-nav-label">EmpireDrop</span>
+      <a href="{{ url_for('login',tab='empiredrop') }}" {% if tab=='empiredrop' %}aria-current="page"{% endif %}><span>{{ navigation['empiredrop'][0] }}</span><small>{{ navigation['empiredrop'][1] }}</small></a>
+      <span class="admin-nav-label">System</span>
+      <a href="{{ url_for('login',tab='settings') }}" {% if tab=='settings' %}aria-current="page"{% endif %}><span>{{ navigation['settings'][0] }}</span><small>{{ navigation['settings'][1] }}</small></a>
+    </nav>
+  </aside>
 
-<div class="admin-foot"><span id="browserCheck">Connecting to automatic updates…</span><span>Release {{ release }}</span></div>
-<noscript><p class="notice">Forms and navigation work without JavaScript. Reload for current statistics.</p></noscript></main>{% endblock %}
+  <main id="main" class="admin-workspace">
+    <div class="admin-heading">
+      <div><p class="eyebrow">CONTROL PLANE</p><h1>{{ navigation[tab][0] }}</h1><p class="admin-page-description">{{ descriptions[tab] }}</p></div>
+      <nav class="admin-jumps" aria-label="On this page"><span>Jump to</span>{% for target,label in jump_links[tab] %}{% if superadmin or target not in ['adminAccounts','recovery'] %}<a href="#{{ target }}" data-admin-jump>{{ label }}</a>{% endif %}{% endfor %}</nav>
+    </div>
+
+    {% if hosted_local and tab=='settings' %}<p class="notice warning">Local storage is active. On App Platform, saved changes can be lost when the app is redeployed or replaced. {% if superadmin %}<a class="text-link" href="/admin?tab=settings#recovery">Save a private recovery file →</a>{% else %}Ask the Superadmin to save a private recovery file after important changes.{% endif %}</p>{% endif %}
+    {% with messages=get_flashed_messages() %}{% for message in messages %}<p class="notice success" role="status">{{ message }}</p>{% endfor %}{% endwith %}
+    {% if errors %}<div class="notice warning" role="alert"><strong>Review before saving.</strong><ul>{% for key,message in errors.items() %}<li>{{ message }}</li>{% endfor %}</ul></div>{% endif %}
+    {% if tab in ['overview','race','players'] %}<p id="leaderboardMessage" class="notice" role="status" {% if not data.leaderboard_message %}hidden{% endif %}>{{ data.leaderboard_message }}</p>{% endif %}
+    {% include 'admin_attention.html' %}
+    {% if tab in ['overview','race','players'] %}<div id="endedNotice" class="notice ended-notice" {% if data.site.race_state!='ended' %}hidden{% endif %}><div><strong>This saved race has ended.</strong><span>New wagers outside its dates do not count toward these results.</span></div><a class="button small primary" href="{{ url_for('login',tab='race') }}">Prepare next race →</a></div>{% endif %}
+
+    {% include 'admin_' ~ tab ~ '.html' %}
+
+    <details class="panel admin-diagnostics" id="diagnostics" {% if admin_receipt and admin_receipt.target=='historyConnection' %}open{% endif %}>
+      <summary><span><strong>System Diagnostics</strong><small class="muted">Provider health, latency &amp; completed-week checks</small></span><span aria-hidden="true">+</span></summary>
+      <div class="diagnostics-content">
+        {% include 'admin_health.html' %}
+        <p id="sourceWarning" class="notice warning" role="status" {% if not data.freshness.warning %}hidden{% endif %}>{{ data.freshness.warning }}</p>
+        <details class="panel refresh-progress" id="connectionDetails">
+          <summary class="connection-summary"><span><strong>Live connections</strong><span class="connection-chips"><span id="shuffleSummary">Shuffle · {{ 'Needs attention' if data.jobs.shuffle.error else 'Checking automatically' }}</span><span id="kickSummary">Kick · {{ 'Needs attention' if data.jobs.kick.error else 'Checking automatically' }}</span></span></span><span class="small muted">Details ⌄</span></summary>
+          <div class="connection-details"><div class="progress-heading"><p id="publishedWindow" class="muted small">Published window: {{ data.site.start_et }} → {{ data.site.end_et }}</p><a class="text-link" href="/admin/diagnostics">Download diagnostics</a></div>
+          <div class="progress-services">{% for name,label in [('shuffle','Shuffle · Leaderboard'),('kick','Kick · Stream status')] %}<div><strong>{{ label }}</strong><p id="{{ name }}Freshness" class="small muted"></p><p id="{{ name }}Progress" role="status">{{ data.jobs[name].error or 'Automatic check queued.' }}</p><form method="post" action="/admin/action" data-refresh>{{ form_fields('refresh',tab,revision) }}<input type="hidden" name="service" value="{{ name }}"><button class="text-button small" type="submit">Check {{ name|capitalize }} now</button></form></div>{% endfor %}</div></div>
+        </details>
+        <details class="panel refresh-progress" id="historyConnection" {% if admin_receipt and admin_receipt.target=='historyConnection' %}open{% endif %}>
+          <summary class="connection-summary"><strong>Completed-week history</strong><span class="small muted">Four weeks · details ⌄</span></summary>
+          <div class="connection-details">{{ action_feedback('historyConnection') }}
+          <p class="muted small">Each week is checked separately. Saved results stay visible during retries.</p>
+          <div id="historyDiagnostics" class="history-diagnostics">{% for week in data.history.weeks %}<article><strong>{{ week.label }}</strong><p>{{ week.message or 'Results confirmed.' }}{% if week.http_status %} HTTP {{ week.http_status }}.{% endif %}</p><small class="muted">Last result: {{ fmt_et(week.updated_at) }}{% if week.retry_at %} · Retry: {{ fmt_et(week.retry_at) }}{% endif %}</small></article>{% endfor %}</div>
+          <form method="post" action="/admin/history/refresh"><input type="hidden" name="csrf" value="{{ csrf() }}"><button class="button small" type="submit">Check history now</button> <a class="text-link" href="/history" target="_blank" rel="noopener">View public history ↗</a></form>
+          </div>
+        </details>
+      </div>
+    </details>
+
+    <div class="admin-foot"><span id="browserCheck">Connecting to automatic updates…</span><span>Release {{ release }}</span></div>
+    <noscript><p class="notice">Forms and navigation work without JavaScript. Reload for current statistics.</p></noscript>
+  </main>
+</div>
+{% endblock %}
 {% block site_footer %}{% endblock %}

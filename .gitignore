@@ -1,0 +1,20 @@
+# Runtime state & local locks
+data/
+*.lock
+*.sqlite3
+
+# Local overrides & recovery files (avoid pushing secrets to public Git)
+.env
+.env.*
+private/recovery.seed.json
+settings.json
+integrations.json
+admin_store.json
+
+# Python & editor artifacts
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.DS_Store

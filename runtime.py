@@ -104,7 +104,7 @@ class Runtime:
             rows = []
         available = bool(kick.get("updated_at") and not kick.get("error") and time.time() - kick["updated_at"] <= 180
                          and kick.get("channel") == site["kick_channel_slug"])
-        stream = {k: kick.get(k) for k in ("live", "title", "viewers", "updated_at")}
+        stream = {k: kick.get(k) for k in ("live", "title", "viewers", "category", "updated_at")}
         stream["available"] = available
         fresh = freshness(value)
         fresh.pop("error", None)
@@ -204,7 +204,31 @@ class Runtime:
                         LOG.info("SHUFFLE Checking saved window %s -> %s.", fmt_et(site["start_time"]), fmt_et(min(site["end_time"], now)))
                         incoming = normalize(self.providers.shuffle(site), site, self.config.raw_fallback)
                         status = self.providers.last_http_status()
+                        # Mid-cycle anomaly guard: protect active standings from sudden upstream wipeouts
+                        # or catastrophic mid-race total-wager regressions (>35% drop across Top 15).
+                        if (self.config.anomaly_guard
+                                and phase(site) == "active"
+                                and previous.get("key") == race_key(site)
+                                and previous.get("updated_at")
+                                and len(previous.get("rows", [])) >= 5):
+                            if incoming.get("received", 0) == 0:
+                                raise ProviderError(
+                                    "Shuffle returned an unexpected empty standings payload mid-race; last confirmed standings retained.",
+                                    status=status, kind="anomaly",
+                                )
                         value = calculate({**empty(site), **incoming, "updated_at":int(time.time()), "attempt_at":now, "ok":True}, admin, self.config)
+                        if (self.config.anomaly_guard
+                                and phase(site) == "active"
+                                and previous.get("key") == race_key(site)
+                                and previous.get("updated_at")
+                                and len(previous.get("rows", [])) >= 5):
+                            prev_sum = sum(Decimal(str(r.get("weighted_wager") or 0)) for r in previous["rows"][:15])
+                            next_sum = sum(Decimal(str(r.get("weighted_wager") or 0)) for r in value["rows"][:15])
+                            if prev_sum > Decimal("100") and next_sum < prev_sum * Decimal("0.65"):
+                                raise ProviderError(
+                                    "Shuffle returned an anomalous mid-race wager drop (>35%); last confirmed standings retained.",
+                                    status=status, kind="anomaly",
+                                )
                         value["changed_at"] = value["updated_at"] if previous["rows"] != value["rows"] else previous.get("changed_at", 0)
                         value["previous_top"] = previous["rows"][:15] if previous["rows"][:15] != value["rows"][:15] else previous.get("previous_top", [])
                         warning = value["warning"]
@@ -356,3 +380,51 @@ class Runtime:
             event.set()
         for thread in self.threads.values():
             thread.join(timeout=1)
+
+    def hall_of_fame(self, shuffle_history, empire_history):
+        """Compute truthful aggregate highlights from saved Shuffle & EmpireDrop archives."""
+        from race_support import decimal_amount
+        races_count = 0
+        total_prizes = Decimal("0")
+        top_wager = Decimal("0")
+        top_winner = ""
+        top_provider = ""
+        for week in (shuffle_history or {}).get("weeks", []):
+            rows = week.get("rows") or []
+            if rows:
+                races_count += 1
+                try:
+                    w = decimal_amount(rows[0].get("wager", "0"))
+                    if w > top_wager:
+                        top_wager, top_winner, top_provider = w, rows[0].get("username", ""), "Shuffle"
+                except ValueError:
+                    pass
+                for r in rows:
+                    try:
+                        if r.get("prize") and r["prize"] != "—":
+                            total_prizes += decimal_amount(r["prize"])
+                    except ValueError:
+                        pass
+        for rec in empire_history or []:
+            rows = rec.get("rows") or []
+            if rows:
+                races_count += 1
+                try:
+                    w = decimal_amount(rows[0].get("wager", "0"))
+                    if w > top_wager:
+                        top_wager, top_winner, top_provider = w, rows[0].get("username", ""), "EmpireDrop"
+                except ValueError:
+                    pass
+            pool = rec.get("prize_pool") or {}
+            if pool.get("announced") and pool.get("amount"):
+                try:
+                    total_prizes += decimal_amount(pool["amount"])
+                except ValueError:
+                    pass
+        return dict(
+            races_archived=races_count,
+            total_prizes_str=money(total_prizes) if total_prizes > 0 else "—",
+            top_wager_str=money(top_wager) if top_wager > 0 else "—",
+            top_winner=top_winner or "—",
+            top_provider=top_provider or "—",
+        )
