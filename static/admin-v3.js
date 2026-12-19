@@ -1,4 +1,4 @@
-/* RedHunllef v3 Admin Quality-of-Life Enhancements
+/* RedHunllef v4 Admin Quality-of-Life Enhancements
    - Show/Hide password toggle on Sign-in
    - 1-Click Prize Pool Presets for Shuffle (Top 15) & EmpireDrop (Top 10)
    - 1-Click Copy Discord Winners Recap for Shuffle & EmpireDrop */
@@ -28,7 +28,7 @@
 
   /* ---------- 2. Shuffle Top-15 Prize Presets ---------- */
   const SHUFFLE_PRESETS = {
-    standard4800: [1800, 1200, 800, 450, 200, 150, 90, 80, 70, 60, 20, 20, 20, 20, 20],
+    standard5000: [1800, 1200, 800, 450, 200, 150, 90, 80, 70, 60, 20, 20, 20, 20, 20],
     compact2500:  [1000, 600, 350, 200, 100, 75, 50, 35, 25, 15, 10, 10, 10, 10, 10],
     major10000:   [4000, 2250, 1250, 750, 500, 350, 250, 200, 150, 100, 40, 40, 40, 40, 40],
     clear:        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -49,7 +49,7 @@
 
   /* ---------- 3. EmpireDrop Top-10 Split Presets ---------- */
   const EMPIRE_PRESETS = {
-    standard2000: { pool: '2000.00', rewards: [700, 450, 300, 175, 125, 75, 50, 50, 40, 35] },
+    standard2000: { pool: '2000.00', rewards: [1000, 450, 200, 125, 75, 50, 25, 25, 25, 25] },
     standard1000: { pool: '1000.00', rewards: [350, 225, 150, 90, 65, 40, 25, 20, 20, 15] },
     even2000:     { pool: '2000.00', rewards: [200, 200, 200, 200, 200, 200, 200, 200, 200, 200] },
     clear:        { pool: '', rewards: ['', '', '', '', '', '', '', '', '', ''] },
@@ -108,8 +108,7 @@
         return;
       }
       try {
-        await navigator.clipboard.writeText(lines.join('
-'));
+        await navigator.clipboard.writeText(lines.join('\n'));
         toast('Discord formatted standings copied to clipboard.');
       } catch {
         toast('Clipboard unavailable in this browser.');

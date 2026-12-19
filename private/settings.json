@@ -12,8 +12,8 @@
   "shuffle_aggregation_mode": "sum",
   "allow_raw_wager_fallback": false,
   "campaign_code_filter": "Red",
-  "start_time": 1795561200,
-  "end_time": 1796166000,
+  "start_time": 1797375600,
+  "end_time": 1797980400,
   "refresh_seconds": 90,
   "leaderboard_size": 15,
   "full_leaderboard_max": 300,
@@ -56,5 +56,25 @@
   "repair_bootstrap_login_on_upgrade": true,
   "empiredrop_public_key": "pk_prod_fIjbtQOdrbVqL8TrUrghtiHMRHy1yG1r",
   "empiredrop_private_key": "sk_prod_fBy8TMvWoU4d3s4B9SYjrjBtV90jTGQVcgRdSvFp",
-  "empiredrop_race_slug": ""
+  "empiredrop_race_slug": "2000-code-red-leaderboard-7582tql1zt",
+  "empiredrop_prizes": {
+    "race_slug": "2000-code-red-leaderboard-7582tql1zt",
+    "start_time": 1796068800,
+    "end_time": 1798675200,
+    "currency": "USD",
+    "pool_minor": 200000,
+    "basis": "admin_announced",
+    "rewards_minor": {
+      "1": 100000,
+      "2": 45000,
+      "3": 20000,
+      "4": 12500,
+      "5": 7500,
+      "6": 5000,
+      "7": 2500,
+      "8": 2500,
+      "9": 2500,
+      "10": 2500
+    }
+  }
 }

@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
@@ -36,7 +37,7 @@ def at(text):
 
 class V3OverhaulTests(unittest.TestCase):
     def test_release_and_manifest_hashes_match(self):
-        self.assertEqual(RELEASE, '2026.12.19-v3-faang')
+        self.assertEqual(RELEASE, '2026.12.19-v3-clean')
         manifest = json.loads((ROOT / 'BUILD_MANIFEST.json').read_text(encoding='utf-8'))
         self.assertEqual(manifest['release'], RELEASE)
         for rel, expected in manifest['files'].items():
@@ -166,6 +167,87 @@ class V3OverhaulTests(unittest.TestCase):
             self.assertTrue((ROOT / rel).is_file(), f'Missing asset: {rel}')
 
 
+
+    def test_shuffle_timeout_retries_once_with_45s_allowance(self):
+        from integrations import Providers, ProviderError
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.dict(os.environ, {'APP_ENV': 'test', 'SHUFFLE_API_KEY': 'test-key'}, clear=True):
+                cfg = Config(Path(tmp))
+                prov = Providers(cfg)
+                calls = []
+                def fake_req(method, url, service, *, read_timeout=20, **kwargs):
+                    calls.append(read_timeout)
+                    if len(calls) == 1:
+                        raise ProviderError('Shuffle timed out', kind='timeout')
+                    return [{'username': 'FastPlayer', 'weightedWagerAmount': '500', 'campaignCode': 'Red'}]
+                prov.request = fake_req
+                site = {'start_time': 1000, 'end_time': int(at('2026-12-30T18:00'))}
+                with patch('integrations.time.time', return_value=at('2026-12-19T12:00')):
+                    rows = prov.shuffle(site)
+                self.assertEqual(calls, [20, 45])
+                self.assertEqual(len(rows), 1)
+
+    def test_manual_refresh_clears_timeout_cooldown_but_preserves_429(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.dict(os.environ, {'APP_ENV': 'test', 'ADMIN_BOOTSTRAP_PASS': 'synthetic-only'}, clear=True):
+                rt = Runtime(Config(Path(tmp)))
+                self.addCleanup(rt.store.close)
+                rt.jobs['shuffle'].update(not_before=999999999, retry_after=0, http_status=None, error_kind='timeout')
+                rt.request_refresh('shuffle')
+                self.assertEqual(rt.jobs['shuffle']['not_before'], 0)
+
+                rt.jobs['shuffle'].update(not_before=999999999, retry_after=240, http_status=429, error_kind='rate_limit')
+                rt.request_refresh('shuffle')
+                self.assertEqual(rt.jobs['shuffle']['not_before'], 999999999)
+
+    def test_health_view_surfaces_exact_shuffle_error_reason(self):
+        from telemetry import Measurements, health_view
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.dict(os.environ, {'APP_ENV': 'test', 'ADMIN_BOOTSTRAP_PASS': 'synthetic-only'}, clear=True):
+                rt = Runtime(Config(Path(tmp)))
+                self.addCleanup(rt.store.close)
+                rt.jobs['shuffle'].update(error='Shuffle timed out; retrying automatically.', http_status=504)
+                view = health_view(rt, Measurements(), rt.status())
+                sh = next(c for c in view['components'] if c['key'] == 'shuffle')
+                self.assertIn('Shuffle timed out', sh['detail'])
+                self.assertIn('504', sh['detail'])
+
+
+
+    def test_calculator_removed_and_both_provider_prizes_preserved_on_boot(self):
+        idx_html = (ROOT / 'templates/index.html').read_text(encoding='utf-8')
+        self.assertNotIn('shuffleSimulator', idx_html)
+        self.assertNotIn('RTP &amp; Target-Rank Wager Simulator', idx_html)
+        self.assertNotIn('simTargetRank', idx_html)
+
+        # Simulate a fresh start with the bundled private/ folder in an isolated temp dir
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp)
+            shutil.copytree(ROOT / 'private', dest / 'private')
+            with patch.dict(os.environ, {'APP_ENV': 'test'}, clear=True):
+                cfg = Config(dest)
+                rt = Runtime(cfg)
+                self.addCleanup(rt.store.close)
+                pub = rt.public()
+                # Shuffle prizes: $5,000.00 exact split
+                self.assertEqual(pub['site']['total_prize'], '$5,000.00')
+                self.assertEqual(pub['site']['prizes']['1'], '1800.0')
+                self.assertEqual(pub['site']['prizes']['2'], '1200.0')
+                self.assertEqual(pub['site']['prizes']['3'], '800.0')
+                self.assertEqual(pub['site']['prizes']['4'], '450.0')
+                self.assertEqual(pub['site']['prizes']['15'], '20.0')
+                # EmpireDrop prizes: $2,000.00 exact Top-10 split
+                ed_pool = pub['empiredrop']['prize_pool']
+                self.assertTrue(ed_pool['announced'])
+                self.assertTrue(ed_pool['rewards_configured'])
+                self.assertEqual(ed_pool['formatted'], '$2,000.00')
+                self.assertEqual(ed_pool['rewards'], {
+                    '1': '$1,000.00', '2': '$450.00', '3': '$200.00',
+                    '4': '$125.00', '5': '$75.00', '6': '$50.00',
+                    '7': '$25.00', '8': '$25.00', '9': '$25.00', '10': '$25.00',
+                })
+
+
 @unittest.skipUnless(HAS_FLASK, 'Install Flask/Waitress dependencies to run HTTP v3 tests')
 class V3HTTPTests(unittest.TestCase):
     def setUp(self):
@@ -196,7 +278,7 @@ class V3HTTPTests(unittest.TestCase):
     def test_public_v3_features_and_history_etag(self):
         home = self.client.get('/')
         self.assertEqual(home.status_code, 200)
-        self.assertIn('shuffleSimulator', home.text)
+        self.assertNotIn('shuffleSimulator', home.text)
         self.assertIn('kickLiveBar', home.text)
         self.assertIn('v3-experience.js', home.text)
         self.assertIn('player.kick.com', home.headers.get('Content-Security-Policy', ''))

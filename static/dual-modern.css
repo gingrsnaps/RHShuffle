@@ -27,7 +27,7 @@ body[data-page=public] .code-pill{
 }
 body[data-page=public] .code-pill:hover{background:rgba(244,63,94,.18);transform:translateY(-1px)}
 body[data-page=public] .hero h1{
-  font-size:clamp(2.45rem,4.6vw,4.15rem);font-weight:800;line-height:1.04;letter-spacing:-.048em;
+  font-size:clamp(2.25rem,3.85vw,3.55rem);font-weight:800;line-height:1.06;letter-spacing:-.045em;text-wrap:balance;
   max-width:46rem;margin:0 0 16px;
   background:var(--heading-grad);-webkit-background-clip:text;background-clip:text;color:transparent;
 }
@@ -178,22 +178,6 @@ tr:hover .row-micro-actions,.podium-card:hover .row-micro-actions,.row-micro-act
 }
 .micro-btn:hover,.micro-btn[aria-pressed="true"]{color:var(--text);border-color:var(--line-accent);background:rgba(244,63,94,.14)}
 
-/* Interactive Shuffle RTP & Wager Simulator */
-.sim-panel{
-  margin:22px 0;padding:22px;border-radius:var(--radius-lg);
-  background:linear-gradient(135deg,rgba(244,63,94,.07) 0%,var(--surface) 45%);
-  border:1px solid var(--line);box-shadow:var(--shadow-sm);
-}
-.sim-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
-.sim-head h3{margin:4px 0 0;font-size:1.125rem;font-weight:750;letter-spacing:-.02em}
-.sim-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:16px}
-.sim-controls label{display:block;font-size:.78rem;font-weight:650;color:var(--muted);margin-bottom:6px}
-.sim-results{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.sim-metric{padding:14px 16px;border-radius:12px;background:var(--bg-subtle);border:1px solid var(--line)}
-.sim-metric small{display:block;font-size:.75rem;font-weight:600;color:var(--muted);margin-bottom:4px}
-.sim-metric strong{display:block;font-size:1.2rem;font-weight:750;font-variant-numeric:tabular-nums;color:var(--text)}
-.sim-metric.highlight strong{color:var(--accent)}
-
 body[data-page=public] .leaderboard-foot{display:flex;align-items:flex-start;justify-content:space-between;gap:10px 24px;flex-wrap:wrap;margin:16px 0 20px;font-size:.8125rem;color:var(--muted)}
 body[data-page=public] .explanation{margin:0 0 28px;padding:0 20px;border-radius:var(--radius);background:var(--surface);border:1px solid var(--line)}
 body[data-page=public] .explanation summary{font-size:.9375rem;min-height:56px;padding:14px 0}
@@ -212,7 +196,6 @@ body[data-page=public] .weighting-grid p{margin:0;color:var(--muted)}
 @media(max-width:850px){
   body[data-page=public] .hero{grid-template-columns:1fr;padding-block:28px;gap:22px}
   body[data-page=public] .hero-copy,body[data-page=public] .hero-links,body[data-page=public] .provider-tabs{max-width:none}
-  .sim-controls,.sim-results{grid-template-columns:1fr}
 }
 @media(max-width:650px){
   body[data-page=public] .leaderboard-heading{flex-direction:column;align-items:stretch;gap:6px}
@@ -239,3 +222,15 @@ body[data-page=public] .weighting-grid p{margin:0;color:var(--muted)}
   body[data-page=public] .podium-card{padding:14px}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition-duration:0s!important;animation-duration:0s!important}}
+
+
+/* V3 Podium Shimmer, Meter & Muted Unannounced Rewards */
+body[data-page=public] .podium-card.place-1::before{
+  content:"";position:absolute;inset:0 18px auto;height:2px;border-radius:999px;
+  background:linear-gradient(90deg,transparent 0%,#f43f5e 35%,#fda4af 50%,#f43f5e 65%,transparent 100%);
+}
+.podium-meter{height:4px;border-radius:999px;background:var(--bg-subtle);overflow:hidden;margin:0 0 14px}
+.podium-meter span{display:block;height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#e11d48,#fb7185);transition:width .5s var(--ease-out)}
+.place-2 .podium-meter span{background:linear-gradient(90deg,#64748b,#cbd5e1)}
+.place-3 .podium-meter span{background:linear-gradient(90deg,#b45309,#fbbf24)}
+.is-unannounced{color:var(--muted)!important;font-weight:500!important;opacity:.75}

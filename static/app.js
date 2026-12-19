@@ -678,9 +678,9 @@
         );
       text(
         id("browserCheck"),
-        "Dashboard checked " +
+        "Dashboard synced " +
           date(value.server_time) +
-          " · next update in 90 seconds",
+          " · live auto-sync active (10s)",
       );
     } else {
       const rows = new Map((value.rows || []).map((row) => [row.rank, row]));
@@ -706,6 +706,7 @@
             ? "● Live on Kick"
             : "Kick offline",
       );
+      document.dispatchEvent(new CustomEvent('public:sync', { detail: value }));
     }
     clock();
   }
@@ -841,18 +842,22 @@
       );
     } finally {
       busy = false;
-      if (!next) next = began + 90000;
-      else if (next <= began)
-        next += 90000 * (Math.floor((began - next) / 90000) + 1);
-      if (next <= Date.now())
-        next += 90000 * (Math.floor((Date.now() - next) / 90000) + 1);
-      const urgent =
-        Date.now() < urgentUntil && Object.values(jobs).some(checkingSoon);
-      const delay = pollAgain
-        ? 50
-        : urgent
-          ? 2000
-          : Math.max(250, next - Date.now());
+      const baseMs = isAdmin ? 10000 : 12000;
+      const coldOrDelayed = !isAdmin && (
+        !sourceAt ||
+        (publicCache?.freshness?.state && publicCache.freshness.state !== "current")
+      );
+      const adminWorking = isAdmin && (
+        Object.values(jobs).some(checkingSoon) ||
+        (!sourceAt && site?.race_state === "active")
+      );
+      const targetMs = (isAdmin && (adminWorking || Date.now() < urgentUntil))
+        ? 2000
+        : coldOrDelayed
+          ? 3000
+          : baseMs;
+      next = Date.now() + targetMs;
+      const delay = pollAgain ? 50 : Math.max(250, next - Date.now());
       pollAgain = false;
       if (!document.hidden) timer = setTimeout(poll, delay);
     }
@@ -908,6 +913,10 @@
       next = 0;
       poll();
     }
+  });
+  document.addEventListener("redhunllef:sync-now", () => {
+    next = 0;
+    poll();
   });
   clock();
   setInterval(clock, 1000);

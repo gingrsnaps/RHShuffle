@@ -83,8 +83,13 @@ def health_view(runtime, measurements, status):
         # expected, not automatically a broken timer.
         delayed = bool(last and time.time()-last > max(3*INTERVAL,270))
         state = 'warning' if error or stalled or (delayed and not checking) or not last else 'good'
+        job_error = str(job.get('error') or '').strip()
+        http_code = job.get('http_status')
+        error_line = (f'{job_error} (HTTP {http_code})' if (job_error and http_code and f'HTTP {http_code}' not in job_error) else job_error)
         detail = ('Automatic worker stopped; check runtime logs.' if stalled else
-                  'Provider request is in progress; next check is scheduled after completion.' if checking else
+                  'Provider request is in progress; standings will update automatically on completion.' if checking else
+                  error_line if error_line else
+                  'Awaiting first confirmed response for the saved race window. Retrying automatically.' if not last else
                   'The provider has not confirmed a recent update. Saved data stays visible.' if state == 'warning' else
                   'Automatic checks run on the provider cadence; values may remain unchanged.')
         cards.append(dict(key=key, label=label, state=state,

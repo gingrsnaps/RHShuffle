@@ -1,7 +1,7 @@
 {
   "name": "RedHunllef Wager Race",
   "short_name": "RedHunllef",
-  "description": "Live Shuffle and EmpireDrop wager race leaderboards, USD prize pools, RTP simulator, and completed race history.",
+  "description": "Live Shuffle and EmpireDrop wager race leaderboards, USD prize pools, and completed race history.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#08080c",

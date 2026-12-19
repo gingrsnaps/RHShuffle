@@ -1,5 +1,5 @@
-/* RedHunllef v3 Interactive Experience Engine
-   100% CSP-compliant, zero external dependencies, progressive enhancement. */
+/* RedHunllef v3 Clean Interactive Experience Engine
+   100% CSP-compliant, zero external dependencies, strict progressive enhancement. */
 (() => {
   'use strict';
 
@@ -138,14 +138,12 @@
       const boot = JSON.parse(document.body.dataset.bootstrap || '{}');
       renderStream(boot.stream, boot.site);
     } catch {}
-    document.addEventListener('empiredrop:update', () => {
-      // Refresh bar if stream state changed via /public-state
-      const statusText = document.getElementById('streamStatus')?.textContent || '';
-      if (statusText.includes('Live on Kick')) bar.hidden = false;
+    document.addEventListener('public:sync', (e) => {
+      renderStream(e.detail?.stream, e.detail?.site);
     });
   };
 
-  /* ---------- 5. Canvas Shareable Rank Card PNG Generator ---------- */
+  /* ---------- 5. Canvas Shareable Rank Card PNG Generator (1200x630) ---------- */
   const downloadRankCard = (entry, provider) => {
     const canvas = document.createElement('canvas');
     canvas.width = 1200;
@@ -153,52 +151,43 @@
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Background obsidian gradient
     const bg = ctx.createLinearGradient(0, 0, 1200, 630);
     bg.addColorStop(0, '#09090e');
     bg.addColorStop(1, '#14141f');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, 1200, 630);
 
-    // Subtle crimson spotlight glow
     const glow = ctx.createRadialGradient(220, 120, 20, 220, 120, 560);
     glow.addColorStop(0, 'rgba(244, 63, 94, 0.28)');
     glow.addColorStop(1, 'rgba(244, 63, 94, 0)');
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, 1200, 630);
 
-    // Outer hairline card frame
     ctx.strokeStyle = 'rgba(255,255,255,0.12)';
     ctx.lineWidth = 2;
     ctx.strokeRect(44, 44, 1112, 542);
 
-    // Top crimson accent bar
     ctx.fillStyle = '#f43f5e';
     ctx.fillRect(44, 44, 1112, 6);
 
-    // Eyebrow & branding
     ctx.fillStyle = '#fb7185';
     ctx.font = '700 22px Inter, system-ui, sans-serif';
     ctx.fillText(`REDHUNLLEF WAGER RACE  ·  ${provider.toUpperCase()}  ·  CODE RED`, 96, 122);
 
-    // Big Rank Badge
     ctx.fillStyle = '#f43f5e';
     ctx.font = '800 118px Inter, system-ui, sans-serif';
     ctx.fillText(`#${String(entry.rank).padStart(2, '0')}`, 92, 265);
 
-    // Player Name
     ctx.fillStyle = '#f7f7fb';
     ctx.font = '800 66px Inter, system-ui, sans-serif';
     ctx.fillText(entry.name || 'Open position', 340, 248);
 
-    // Divider
     ctx.strokeStyle = 'rgba(255,255,255,0.1)';
     ctx.beginPath();
     ctx.moveTo(96, 330);
     ctx.lineTo(1104, 330);
     ctx.stroke();
 
-    // Wager & Prize columns
     ctx.fillStyle = '#8e91a5';
     ctx.font = '600 22px Inter, system-ui, sans-serif';
     ctx.fillText(provider === 'Shuffle' ? 'WEIGHTED WAGER (USD)' : 'WAGER TOTAL (USD)', 96, 392);
@@ -211,7 +200,6 @@
     ctx.fillStyle = '#fb7185';
     ctx.fillText(entry.prizeStr || '—', 640, 464);
 
-    // Footer
     ctx.fillStyle = '#8e91a5';
     ctx.font = '500 20px Inter, system-ui, sans-serif';
     ctx.fillText('Verified live standings · Usernames protected · Play responsibly (18+)', 96, 545);
@@ -228,7 +216,7 @@
     }, 'image/png');
   };
 
-  /* ---------- 6. Public Leaderboard Engine (Progress, Depth Bars, Deltas, Pin, Simulator, TZ) ---------- */
+  /* ---------- 6. Public Leaderboard Engine (V3 Clean) ---------- */
   let publicStateApi = null;
 
   const initPublicSuite = () => {
@@ -237,8 +225,11 @@
     if (!boardSection || !tabsEl) return;
 
     let windows = { shuffle: null, empiredrop: null };
+    let lastNowSec = Date.now() / 1000;
+
     try {
       const boot = JSON.parse(document.body.dataset.bootstrap || '{}');
+      if (boot.server_time) lastNowSec = Number(boot.server_time);
       if (boot.site?.start_time && boot.site?.end_time) {
         windows.shuffle = { start: boot.site.start_time, end: boot.site.end_time };
       }
@@ -250,7 +241,6 @@
       }
     } catch {}
 
-    // --- Race Progress Scrubber Bar updater ---
     const updateProgress = (prefix, pair, nowSec) => {
       const fill = document.getElementById(prefix + 'ProgressFill');
       const pctEl = document.getElementById(prefix + 'ProgressPct');
@@ -272,16 +262,7 @@
       }
     };
 
-    document.addEventListener('race:tick', (e) => {
-      const nowSec = e.detail?.now || Date.now() / 1000;
-      updateProgress('shuffle', windows.shuffle, nowSec);
-      updateProgress('empire', windows.empiredrop, nowSec);
-      updatePinnedTitle();
-    });
-    updateProgress('shuffle', windows.shuffle, Date.now() / 1000);
-    updateProgress('empire', windows.empiredrop, Date.now() / 1000);
-
-    // --- Utility Bar (Find My Rank + Timezone Switcher) ---
+    // --- Utility Bar (Find My Rank + Instant Sync + Timezone Switcher) ---
     const bar = document.createElement('div');
     bar.className = 'utility-bar';
     bar.setAttribute('role', 'region');
@@ -302,6 +283,17 @@
 
     const actions = document.createElement('div');
     actions.className = 'utility-actions';
+
+    const syncBtn = document.createElement('button');
+    syncBtn.type = 'button';
+    syncBtn.className = 'button tz-toggle';
+    syncBtn.id = 'manualSyncBtn';
+    syncBtn.textContent = '↻ Sync now';
+    syncBtn.addEventListener('click', () => {
+      document.dispatchEvent(new CustomEvent('redhunllef:sync-now'));
+      showToast('Checking for latest standings...');
+    });
+
     const tzBtn = document.createElement('button');
     tzBtn.type = 'button';
     tzBtn.className = 'button tz-toggle';
@@ -309,7 +301,7 @@
     tzBtn.dataset.tzMode = 'et';
     tzBtn.textContent = 'Times: Eastern (ET)';
     tzBtn.setAttribute('aria-pressed', 'false');
-    actions.append(tzBtn);
+    actions.append(syncBtn, tzBtn);
 
     bar.append(searchWrap, actions);
 
@@ -319,6 +311,7 @@
     gapBanner.setAttribute('role', 'status');
     gapBanner.setAttribute('aria-live', 'polite');
     gapBanner.hidden = true;
+
     tabsEl.after(bar, gapBanner);
 
     const activeProvider = () =>
@@ -333,7 +326,8 @@
           const rank = Number(el.dataset.rank);
           const nameNode = el.querySelector('[data-name]');
           const wagerStr = el.querySelector('[data-wager]')?.textContent?.trim() || '—';
-          const prizeStr = el.querySelector('[data-prize]')?.textContent?.trim() || '—';
+          const prizeNode = el.querySelector('[data-prize]');
+          const prizeStr = prizeNode?.textContent?.trim() || '—';
           entries.push({
             rank,
             name: nameNode?.textContent?.trim() || '',
@@ -343,6 +337,7 @@
             prizeStr,
             el,
             nameNode,
+            prizeNode,
           });
         });
       } else {
@@ -355,10 +350,10 @@
             el.querySelector(`[data-empire-wager="${rank}"]`) ||
             el.querySelector(`[data-empire-row-wager="${rank}"]`)
           )?.textContent?.trim() || '—';
-          const prizeStr = (
+          const prizeNode =
             el.querySelector(`[data-empire-prize="${rank}"]`) ||
-            el.querySelector(`[data-empire-row-prize="${rank}"]`)
-          )?.textContent?.trim() || '—';
+            el.querySelector(`[data-empire-row-prize="${rank}"]`);
+          const prizeStr = prizeNode?.textContent?.trim() || '—';
           entries.push({
             rank,
             name: nameNode?.textContent?.trim() || '',
@@ -368,13 +363,13 @@
             prizeStr,
             el,
             nameNode,
+            prizeNode,
           });
         });
       }
       return entries.sort((a, b) => a.rank - b.rank);
     };
 
-    // --- Pin/Watch Position state ---
     let pinned = null;
     try { pinned = JSON.parse(localStorage.getItem('rh_pinned') || 'null'); } catch {}
     const baseTitle = document.title;
@@ -405,7 +400,6 @@
       updatePinnedTitle();
     };
 
-    // --- Decorate Podium Lead/Gaps, Table Depth Bars, and Micro Actions (Pin + Share PNG) ---
     const decorateBoard = (provider) => {
       const entries = collectEntries(provider);
       const leader = entries.find((e) => e.rank === 1 && e.wager !== null);
@@ -417,10 +411,15 @@
         const isPinned = Boolean(pinned && pinned.provider === provider && pinned.rank === entry.rank);
         entry.el.classList.toggle('is-pinned', isPinned);
 
+        if (entry.prizeNode) {
+          entry.prizeNode.classList.toggle('is-unannounced', entry.prizeStr === '—');
+        }
+
+        const pct = maxWager > 0 && entry.wager !== null
+          ? Math.max(3, Math.min(100, (entry.wager / maxWager) * 100))
+          : 0;
+
         if (entry.el.tagName === 'TR') {
-          const pct = maxWager > 0 && entry.wager !== null
-            ? Math.max(2, Math.min(100, (entry.wager / maxWager) * 100))
-            : 0;
           entry.el.style.setProperty('--bar-pct', pct.toFixed(1) + '%');
         } else if (entry.el.classList.contains('podium-card')) {
           let delta = entry.el.querySelector('.podium-delta');
@@ -438,9 +437,20 @@
           } else {
             delta.textContent = '';
           }
+
+          let meter = entry.el.querySelector('.podium-meter');
+          if (!meter) {
+            meter = document.createElement('div');
+            meter.className = 'podium-meter';
+            meter.setAttribute('aria-hidden', 'true');
+            const fill = document.createElement('span');
+            meter.append(fill);
+            delta.after(meter);
+          }
+          const fill = meter.firstElementChild;
+          if (fill) fill.style.width = pct.toFixed(1) + '%';
         }
 
-        // Attach subtle Pin & Share Card micro-buttons once per row/card
         const host = entry.el.classList.contains('podium-card')
           ? entry.el.querySelector('.podium-top')
           : entry.nameNode?.parentElement;
@@ -480,38 +490,6 @@
       }
     };
 
-    // --- Interactive Shuffle RTP & Wager Simulator ---
-    const updateSimulator = () => {
-      const rankSel = document.getElementById('simTargetRank');
-      const rtpSel = document.getElementById('simRtpTier');
-      const curInput = document.getElementById('simCurrentWager');
-      if (!rankSel || !rtpSel || !curInput) return;
-
-      const targetRank = Number(rankSel.value) || 1;
-      const weight = Number(rtpSel.value) || 1;
-      const myWeighted = Math.max(0, Number(curInput.value) || 0);
-      const entries = collectEntries('shuffle');
-      const target = entries.find((e) => e.rank === targetRank);
-      const targetWager = target?.wager ?? 0;
-      const targetPrize = target?.prize ?? 0;
-
-      const weightedNeeded = Math.max(0, targetWager - myWeighted + (targetWager > 0 ? 0.01 : 1));
-      const rawNeeded = weightedNeeded / weight;
-      const roi = rawNeeded > 0 && targetPrize > 0 ? (targetPrize / rawNeeded) * 100 : 0;
-
-      const setTxt = (id, v) => { const n = document.getElementById(id); if (n) n.textContent = v; };
-      setTxt('simWeightedGap', fmtUsd(weightedNeeded));
-      setTxt('simRawRequired', fmtUsd(rawNeeded));
-      setTxt('simTargetReward', targetPrize > 0 ? `${fmtUsd(targetPrize)} (${roi.toFixed(2)}% back)` : '—');
-    };
-
-    ['simTargetRank', 'simRtpTier', 'simCurrentWager'].forEach((id) => {
-      const el = document.getElementById(id);
-      el?.addEventListener('input', updateSimulator);
-      el?.addEventListener('change', updateSimulator);
-    });
-
-    // --- Find My Rank Search ---
     const runSearch = (scrollToMatch = false) => {
       const query = input.value.trim().toLowerCase();
       document.querySelectorAll('.is-match').forEach((el) => el.classList.remove('is-match'));
@@ -571,7 +549,6 @@
       if (e.key === 'Enter') { e.preventDefault(); runSearch(true); }
     });
 
-    // --- Timezone Switcher ---
     const formatWindow = (pair, mode) => {
       if (!pair?.start || !pair?.end) return null;
       const opts = {
@@ -601,31 +578,40 @@
     };
     tzBtn.addEventListener('click', toggleTimezone);
 
-    // Sync on live updates
-    const onShuffleUpdate = () => { decorateBoard('shuffle'); updateSimulator(); runSearch(false); updatePinnedTitle(); };
-    const onEmpireUpdate = (event) => {
-      const sched = event?.detail?.schedule;
-      if (sched?.start_time && sched?.end_time) windows.empiredrop = { start: sched.start_time, end: sched.end_time };
-      if (event?.detail?.shuffle_site?.start_time && event?.detail?.shuffle_site?.end_time) {
-        windows.shuffle = { start: event.detail.shuffle_site.start_time, end: event.detail.shuffle_site.end_time };
+    document.addEventListener('race:tick', (e) => {
+      lastNowSec = e.detail?.now || Date.now() / 1000;
+      updateProgress('shuffle', windows.shuffle, lastNowSec);
+      updateProgress('empire', windows.empiredrop, lastNowSec);
+      updatePinnedTitle();
+    });
+
+    document.addEventListener('public:sync', (event) => {
+      const val = event.detail || {};
+      if (val.server_time) lastNowSec = Number(val.server_time);
+      if (val.site?.start_time && val.site?.end_time) {
+        windows.shuffle = { start: val.site.start_time, end: val.site.end_time };
       }
+      if (val.empiredrop?.schedule?.start_time && val.empiredrop?.schedule?.end_time) {
+        windows.empiredrop = {
+          start: val.empiredrop.schedule.start_time,
+          end: val.empiredrop.schedule.end_time,
+        };
+      }
+      decorateBoard('shuffle');
       decorateBoard('empiredrop');
       runSearch(false);
       updatePinnedTitle();
-    };
+    });
 
-    document.addEventListener('shuffle:update', onShuffleUpdate);
-    document.addEventListener('empiredrop:update', onEmpireUpdate);
     document.getElementById('shuffleTab')?.addEventListener('click', () => setTimeout(() => { decorateBoard('shuffle'); runSearch(false); }, 0));
     document.getElementById('empireTab')?.addEventListener('click', () => setTimeout(() => { decorateBoard('empiredrop'); runSearch(false); }, 0));
 
-    // Initial decoration
+    updateProgress('shuffle', windows.shuffle, lastNowSec);
+    updateProgress('empire', windows.empiredrop, lastNowSec);
     decorateBoard('shuffle');
     decorateBoard('empiredrop');
-    updateSimulator();
     updatePinnedTitle();
 
-    // "/" quick search shortcut
     document.addEventListener('keydown', (e) => {
       if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')) {
         e.preventDefault();
@@ -704,9 +690,7 @@
           rows.push(cells.map((td) => `"${td.textContent.trim().replace(/"/g, '""')}"`));
         }
       });
-      const csv = rows.map((r) => r.join(',')).join('
-') + '
-';
+      const csv = rows.map((r) => r.join(',')).join('\n') + '\n';
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -750,10 +734,10 @@
     document.body.append(backdrop);
 
     const commands = [
+      { label: 'Sync Live Standings Now', hint: 'Instant refresh', run: () => { document.dispatchEvent(new CustomEvent('redhunllef:sync-now')); showToast('Syncing standings...'); } },
       { label: 'Switch to Shuffle Leaderboard', hint: 'Top 15', run: () => { if (document.getElementById('shuffleTab')) { document.getElementById('shuffleTab').click(); document.getElementById('leaderboard')?.scrollIntoView({ behavior: 'smooth' }); } else { location.assign('/#leaderboard'); } } },
       { label: 'Switch to EmpireDrop Leaderboard', hint: 'Code Red', run: () => { if (document.getElementById('empireTab')) { document.getElementById('empireTab').click(); document.getElementById('leaderboard')?.scrollIntoView({ behavior: 'smooth' }); } else { location.assign('/?provider=empiredrop#leaderboard'); } } },
       { label: 'Find My Rank / Gap Calculator', hint: 'Shortcut /', run: () => { if (publicStateApi) publicStateApi.focusSearch(); else location.assign('/#leaderboard'); } },
-      { label: 'Jump to RTP & Wager Simulator', hint: 'Shuffle', run: () => { document.getElementById('shuffleTab')?.click(); document.getElementById('shuffleSimulator')?.scrollIntoView({ behavior: 'smooth' }); } },
       { label: 'Copy Affiliate Code "Red"', hint: 'Clipboard', run: async () => { try { await navigator.clipboard.writeText('Red'); showToast('Code "Red" copied.'); } catch { showToast('Affiliate code: Red'); } } },
       { label: 'Toggle Timezone (Eastern ↔ Local)', hint: 'Schedule', run: () => { if (publicStateApi) publicStateApi.toggleTimezone(); else showToast('Open the leaderboard page to switch timezones.'); } },
       { label: 'Cycle Visual Theme (Obsidian / OLED / Light)', hint: 'Appearance', run: cycleTheme },

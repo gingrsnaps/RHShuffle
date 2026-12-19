@@ -306,9 +306,9 @@ class Runtime:
             with self.lock:
                 job = self.jobs[service]
                 scope = race_key(self.admin["site_settings"]) if service == "shuffle" else self.admin["site_settings"]["kick_channel_slug"]
-                # A new race should not wait on an ordinary error from the old
-                # dates. Explicit provider Retry-After/429 limits remain binding.
-                if job["checked_scope"] != scope and not job["retry_after"] and job["http_status"] != 429:
+                # Explicit admin refresh or new race window clears ordinary error
+                # cooldowns immediately. Provider Retry-After/429 limits stay binding.
+                if not job["retry_after"] and job["http_status"] != 429:
                     job["not_before"] = 0
                 if not self.events[service].is_set():
                     job["requested"] += 1
@@ -339,12 +339,20 @@ class Runtime:
                 anchor = due
                 retry = self.check(name)
                 finished = time.monotonic()
+                cadence = getattr(self.config, "shuffle_poll_seconds", INTERVAL) if name == "shuffle" else INTERVAL
                 if retry:
-                    self.jobs[name]["not_before"] = finished + retry
-                    due = finished + retry
+                    with self.lock:
+                        job = self.jobs[name]
+                        cold = name == "shuffle" and not self.shuffle.get("updated_at")
+                        rate_limited = bool(job.get("retry_after")) or job.get("http_status") == 429
+                    # Recover rapidly from transient cold-start/new-window timeouts
+                    # while strictly respecting any HTTP 429 / Retry-After budget.
+                    effective_retry = min(retry, 15) if (cold and not rate_limited) else min(retry, cadence) if not rate_limited else retry
+                    self.jobs[name]["not_before"] = finished + effective_retry
+                    due = finished + effective_retry
                 else:
                     self.jobs[name]["not_before"] = 0
-                    due = anchor + (int(max(0, finished - anchor) // INTERVAL) + 1) * INTERVAL
+                    due = anchor + (int(max(0, finished - anchor) // cadence) + 1) * cadence
                 if self.events[name].is_set():
                     due = finished
         finally:

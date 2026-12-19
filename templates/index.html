@@ -53,7 +53,7 @@
         <div><span class="eyebrow">Prize pool · USD</span><strong id="poolTotal">{{ data.site.total_prize }}</strong></div>
         <span id="shufflePositions">15 leaderboard positions</span>
       </div>
-      <a class="text-link race-details-link" href="#shuffleSimulator">Wager simulator &amp; rules →</a>
+      <a class="text-link race-details-link" href="#shuffleRules">View race rules →</a>
     </aside>
     <aside id="empireRaceClock" class="race-clock panel" {% if not empire_selected %}hidden{% endif %} aria-label="EmpireDrop race schedule">
       <div class="clock-heading"><span class="eyebrow" id="empireClockLabel">RACE ENDS IN</span><span class="badge" id="empireRaceBadge">Active</span></div>
@@ -89,24 +89,8 @@
         {% for n in range(4,16) %}{% set r=data.rows|selectattr('rank','equalto',n)|first %}<tr data-rank="{{ n }}"><td class="rank">{{ '%02d'|format(n) }}</td><td><strong data-name>{{ r.username if r else 'Open position' }}</strong></td><td class="number" data-wager>{{ r.wager if r else '—' }}</td><td class="number accent" data-prize>{{ money(data.site.prizes[n|string]) }}</td></tr>{% endfor %}
       </tbody></table></div>
 
-      <section class="sim-panel" id="shuffleSimulator" aria-labelledby="simTitle">
-        <div class="sim-head">
-          <div><p class="eyebrow">INTERACTIVE CALCULATOR</p><h3 id="simTitle">RTP &amp; Target-Rank Wager Simulator</h3></div>
-          <span class="tag">Uses live standings</span>
-        </div>
-        <div class="sim-controls">
-          <div><label for="simTargetRank">Target Leaderboard Position</label><select id="simTargetRank">{% for n in range(1,16) %}<option value="{{ n }}">Overtake #{{ n }} ({{ money(data.site.prizes[n|string]) }} reward)</option>{% endfor %}</select></div>
-          <div><label for="simRtpTier">Game RTP Weighting Tier</label><select id="simRtpTier"><option value="1">RTP ≤ 98% (100% counts)</option><option value="0.5">98% &lt; RTP &lt; 99% (50% counts)</option><option value="0.1">RTP ≥ 99% (10% counts)</option></select></div>
-          <div><label for="simCurrentWager">Your Current Weighted Wager (USD)</label><input id="simCurrentWager" type="number" min="0" step="10" value="0" placeholder="0"></div>
-        </div>
-        <div class="sim-results" aria-live="polite">
-          <div class="sim-metric"><small>Weighted wager needed</small><strong id="simWeightedGap">$0.00</strong></div>
-          <div class="sim-metric highlight"><small>Raw wager needed at tier</small><strong id="simRawRequired">$0.00</strong></div>
-          <div class="sim-metric"><small>Target reward &amp; effective back</small><strong id="simTargetReward">—</strong></div>
-        </div>
-      </section>
 
-      <div class="leaderboard-foot"><span>Usernames protected · weighted affiliate data</span><span>Page checks every 90 seconds · <span id="shuffleNext">Scheduling</span></span></div>
+      <div class="leaderboard-foot"><span>Usernames protected · weighted affiliate data</span><span>Live auto-sync (12s) · <span id="shuffleNext">Scheduling</span></span></div>
       <details class="panel explanation" id="shuffleRules"><summary>How this race works <span aria-hidden="true">+</span></summary><div class="weighting-grid">{% for rule in weighting %}<div><strong>{{ rule.range }}</strong><p>{{ rule.counts }}</p></div>{% endfor %}</div><p class="muted small">Rankings cover the published race window. Results and prizes may be reviewed or adjusted. Independently operated; not affiliated with Shuffle.com.</p></details>
     </div>
 
@@ -127,7 +111,7 @@
           <tr data-empire-position="{{ n }}"><td class="rank">{{ '%02d'|format(source_rank) }}</td><td data-empire-row-name="{{ n }}">{{ r.username if r else 'Open position' }}</td><td class="number" data-empire-row-wager="{{ n }}">{{ r.wager if r else '—' }}</td><td class="number accent" data-empire-row-prize="{{ n }}">{{ empire_rewards.get(source_rank|string, '—') }}</td></tr>
         {% endfor %}
       </tbody></table></div>
-      <div class="leaderboard-foot"><span>Usernames protected · <span id="empireFxNote">{{ data.empiredrop.fx_note or 'Awaiting verified USD totals' }}</span></span><span>Page checks every 90 seconds · <span id="empireNext">{{ 'Next check: ' ~ fmt_et(data.empiredrop.next_check) if data.empiredrop.next_check else 'Next check pending' }}</span></span></div>
+      <div class="leaderboard-foot"><span>Usernames protected · <span id="empireFxNote">{{ data.empiredrop.fx_note or 'Awaiting verified USD totals' }}</span></span><span>Live auto-sync (12s) · <span id="empireNext">{{ 'Next check: ' ~ fmt_et(data.empiredrop.next_check) if data.empiredrop.next_check else 'Next check pending' }}</span></span></div>
       <details class="panel explanation" id="empireRules"><summary>How this race works <span aria-hidden="true">+</span></summary><p id="empireDescription">EmpireDrop wager totals for players using code Red, within the published race dates. All amounts are shown in USD.</p><p id="empireRewardsNote" class="muted small">{{ 'Players tied at the same provider place share that place’s reward.' if empire_rewards else 'Placement rewards have not been set.' }}</p><p id="empireProviderCache" class="muted small" {% if not empire_provider.cache_duration %}hidden{% endif %}>Provider cache: {{ empire_provider.cache_duration or 90 }} seconds</p><p class="muted small">The latest confirmed standings stay visible if the provider is delayed. Refer to the official race for final results and payout details.</p></details>
     </div>
     <noscript><p class="notice">Live screen updates require JavaScript. Reload to see the latest saved results.</p></noscript>

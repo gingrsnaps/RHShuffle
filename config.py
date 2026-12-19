@@ -8,7 +8,7 @@ from pathlib import Path
 
 from race_support import DEFAULT_PRIZES, REFRESH_SECONDS, canonical_site, read_json
 
-RELEASE = "2026.12.19-v3-faang"
+RELEASE = "2026.12.19-v3-clean"
 INTERVAL = REFRESH_SECONDS
 
 
@@ -49,6 +49,7 @@ class Config:
             "race_slug": str(os.getenv("EMPIREDROP_RACE_SLUG", defaults.get("empiredrop_race_slug", ""))).strip(),
             "currency": "USD",
         }
+        self.empiredrop_default_prizes = defaults.get("empiredrop_prizes") if isinstance(defaults.get("empiredrop_prizes"), dict) else None
         self.storage_mode, self.db_url = "local", ""
         self.ignored_database_url = bool(os.getenv("DATABASE_URL"))
         self.state_key = os.getenv("APP_STATE_KEY", "redhunllef")
@@ -73,6 +74,7 @@ class Config:
         self.repair_bootstrap_login = str(os.getenv("REPAIR_BOOTSTRAP_LOGIN", defaults.get("repair_bootstrap_login_on_upgrade", True))).strip().lower() in {"1", "true", "yes"}
         self.anomaly_guard = str(os.getenv("SHUFFLE_ANOMALY_GUARD", "1" if self.production else "0")).strip().lower() in {"1", "true", "yes"}
         self.discord_webhook_url = str(os.getenv("DISCORD_WEBHOOK_URL", defaults.get("discord_webhook_url", ""))).strip()
+        self.shuffle_poll_seconds = min(300, max(30, int(os.getenv("SHUFFLE_POLL_SECONDS", defaults.get("shuffle_poll_seconds", "45")))))
         self.endpoint = os.getenv("SHUFFLE_ENDPOINT_KIND", defaults.get("shuffle_endpoint_kind", "wager"))
         if not re.fullmatch(r"[A-Za-z0-9_-]+", self.endpoint):
             raise ValueError("SHUFFLE_ENDPOINT_KIND must be one endpoint name.")

@@ -329,6 +329,22 @@ class Store:
                 if not isinstance(archive, dict):
                     raise StoreError('An existing legacy archive has an invalid format. Original state untouched.')
                 archive.setdefault(field, updated.pop(field))
+        # If upgrading an existing state that has no saved EmpireDrop rewards yet,
+        # adopt bundled private/settings.json empiredrop_prizes ONLY when the race
+        # slug and dates match exactly (never overwrites explicit admin choices).
+        default_ed_prizes = getattr(self.config, 'empiredrop_default_prizes', None)
+        if default_ed_prizes and 'empiredrop_prizes' not in admin:
+            try:
+                checked_prizes = validate_prize_settings(default_ed_prizes)
+                period = empire_schedule(admin)
+                slug = (admin.get('empiredrop_api') or {}).get('race_slug', '')
+                if (checked_prizes
+                        and checked_prizes.get('race_slug') == slug
+                        and checked_prizes.get('start_time') == period['start_time']
+                        and checked_prizes.get('end_time') == period['end_time']):
+                    admin['empiredrop_prizes'] = checked_prizes
+            except ValueError:
+                pass
         updated['admin'] = admin
         return updated
 

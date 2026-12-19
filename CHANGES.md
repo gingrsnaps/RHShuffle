@@ -1,3 +1,11 @@
+# Changes — 2026.12.19-v3-clean
+
+- **Removed calculator completely:** Stripped the Shuffle RTP & Target-Rank Wager Simulator from `templates/index.html`, `static/dual-modern.css`, and `static/v3-experience.js`; kept V3's clean layout (without the extra V4 KPI strip).
+- **Preserved exact wager prizes for both providers:** Seeded exact Shuffle Top-15 prizes ($5,000.00) and exact EmpireDrop Top-10 prizes ($1,000 / $450 / $200 / $125 / $75 / $50 / $25 × 4 = $2,000.00) in `private/admin_store.seed.json`, `private/settings.json`, `private/settings.example.json`, and Admin presets, with automatic non-destructive upgrade adoption in `storage.py`.
+- **Retained all V4 stability & speed fixes:** Verified JS syntax across all 11 static scripts, `shuffle_lock` + 15s history startup yield, 45s timeout fallback, 45s live cadence, 15s cold-start retry, instant manual refresh, exact Shuffle health diagnostics, and fast conditional `ETag`/`304` browser auto-sync (12s / 3s).
+
+---
+
 # Changes — 2026.12.19-v3-faang
 
 ## Ground-Up Public FAANG Overhaul
