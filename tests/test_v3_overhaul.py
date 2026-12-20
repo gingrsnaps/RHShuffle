@@ -37,7 +37,7 @@ def at(text):
 
 class V3OverhaulTests(unittest.TestCase):
     def test_release_and_manifest_hashes_match(self):
-        self.assertEqual(RELEASE, '2026.12.19-v3-refined')
+        self.assertEqual(RELEASE, '2026.12.20-v3-final')
         manifest = json.loads((ROOT / 'BUILD_MANIFEST.json').read_text(encoding='utf-8'))
         self.assertEqual(manifest['release'], RELEASE)
         for rel, expected in manifest['files'].items():
@@ -271,6 +271,10 @@ class V3OverhaulTests(unittest.TestCase):
         for forbidden in ('cmdkTrigger', 'playerSearchInput', 'timezoneToggle', 'manualSyncBtn', 'themeCycleBtn', 'historyPlayerFilter'):
             self.assertNotIn(forbidden, v3js, f'Removed feature still present: {forbidden}')
         self.assertNotIn('data-theme="light"', ds)
+        # No 'leading by' or 'behind by' delta text on positions
+        for forbidden_delta in ('podium-delta', 'Leading #2 by', 'behind #1'):
+            self.assertNotIn(forbidden_delta, v3js)
+            self.assertNotIn(forbidden_delta, dual)
 
 
 @unittest.skipUnless(HAS_FLASK, 'Install Flask/Waitress dependencies to run HTTP v3 tests')

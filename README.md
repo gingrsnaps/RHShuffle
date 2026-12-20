@@ -1,9 +1,9 @@
-# RedHunllef Wager Race — V3 Refined (Clean Minimalist FAANG Edition)
+# RedHunllef Wager Race — V3 Final (Clean Minimalist FAANG Edition)
 
-Release **2026.12.19-v3-refined**. Streamlined, distraction-free FAANG design keeping all speed, accuracy, prize, and admin fixes:
+Release **2026.12.20-v3-final**. Streamlined, distraction-free FAANG design keeping all speed, accuracy, prize, and admin fixes:
 
 * **Zero UI Clutter:** Removed search / `Ctrl K` command palette, theme switcher, timezone switcher, manual sync button, calculator, and per-row micro-buttons. Pure obsidian dark design.
-* **Pure Wagers (Zero Red Status Bars):** Removed all red volume bars on table rows, podium progress bars, and countdown progress bars—leaving razor-clean, tabular-aligned USD wager and prize columns with crisp lead/gap indicators on the Top-3 podium.
+* **Pure Wagers (Zero Red Status Bars):** Removed all red volume bars on table rows, podium progress bars, and countdown progress bars—leaving razor-clean, tabular-aligned USD wager and prize columns across the Top-3 podium and leaderboard table.
 * **Clean Hero & `S` / `E` Partner Badges:** Restored crisp `S` and `E` monogram badges for Shuffle and EmpireDrop, aligned the `Use code RED` pill with `COMMUNITY LEADERBOARDS` (removing `"Copy"` text while keeping silent click-to-copy), and refined typography and card hierarchy.
 * **Exact Prizes Preserved:** Shuffle Top 15 (`$5,000.00` total) and EmpireDrop Top 10 (`$2,000.00` total: `$1,000 / $450 / $200 / $125 / $75 / $50 / $25 × 4`) preserved across fresh boots and upgrades.
 * **Fast Automatic Updates & Working Admin:** Keeps `shuffle_lock` + 15s history yield, 45s timeout fallback retry, 45s live cadence, 12s/3s conditional `ETag` auto-sync, simplified sidebar Admin Control Plane, and working `gingrsnaps` credentials.

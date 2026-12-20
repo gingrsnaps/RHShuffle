@@ -1,3 +1,9 @@
+# Changes — 2026.12.20-v3-final
+
+- Removed the `"Leading #2 by"` and `"behind #1"` delta labels from podium position cards (`static/v3-experience.js`, `static/dual-modern.css`) and rebalanced podium card vertical spacing.
+
+---
+
 # Changes — 2026.12.19-v3-refined
 
 - Removed public search inputs, Command Palette (`Ctrl K`), theme switcher, timezone toggle, and manual sync button for a cleaner, focused FAANG experience.

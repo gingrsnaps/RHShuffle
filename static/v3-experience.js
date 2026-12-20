@@ -1,22 +1,7 @@
-/* RedHunllef v3 Refined Public Experience
+/* RedHunllef v3 Final Public Experience
    100% CSP-compliant, lightweight, zero clutter. */
 (() => {
   'use strict';
-
-  const parseUsd = (text) => {
-    const cleaned = String(text || '').replace(/[^0-9.-]/g, '');
-    if (!cleaned) return null;
-    const n = Number(cleaned);
-    return Number.isFinite(n) ? n : null;
-  };
-
-  const fmtUsd = (amount) =>
-    new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(amount);
 
   const showToast = (msg) => {
     const node = document.getElementById('toast');
@@ -93,77 +78,22 @@
     });
   };
 
-  /* ---------- 3. Clean Podium Lead/Gap Text & Unannounced Reward Polish ---------- */
+  /* ---------- 3. Muted Styling for Unannounced Place Rewards ---------- */
   const initLeaderboardPolish = () => {
     if (!document.getElementById('leaderboard')) return;
 
-    const collectEntries = (provider) => {
-      const entries = [];
-      if (provider === 'shuffle') {
-        document.querySelectorAll('#shuffleBoard [data-rank]').forEach((el) => {
-          const rank = Number(el.dataset.rank);
-          const wagerStr = el.querySelector('[data-wager]')?.textContent?.trim() || '—';
-          const prizeNode = el.querySelector('[data-prize]');
-          const prizeStr = prizeNode?.textContent?.trim() || '—';
-          entries.push({ rank, wager: parseUsd(wagerStr), prizeStr, el, prizeNode });
-        });
-      } else {
-        document.querySelectorAll('#empireBoard [data-empire-position]').forEach((el) => {
-          const rank = Number(el.dataset.empirePosition);
-          const wagerStr = (
-            el.querySelector(`[data-empire-wager="${rank}"]`) ||
-            el.querySelector(`[data-empire-row-wager="${rank}"]`)
-          )?.textContent?.trim() || '—';
-          const prizeNode =
-            el.querySelector(`[data-empire-prize="${rank}"]`) ||
-            el.querySelector(`[data-empire-row-prize="${rank}"]`);
-          const prizeStr = prizeNode?.textContent?.trim() || '—';
-          entries.push({ rank, wager: parseUsd(wagerStr), prizeStr, el, prizeNode });
-        });
-      }
-      return entries.sort((a, b) => a.rank - b.rank);
+    const styleRewards = () => {
+      document.querySelectorAll('#shuffleBoard [data-prize], #empireBoard [data-empire-prize], #empireBoard [data-empire-row-prize]').forEach((node) => {
+        node.classList.toggle('is-unannounced', node.textContent?.trim() === '—');
+      });
     };
 
-    const decorateBoard = (provider) => {
-      const entries = collectEntries(provider);
-      const leader = entries.find((e) => e.rank === 1 && e.wager !== null);
-      const runnerUp = entries.find((e) => e.rank === 2 && e.wager !== null);
-
-      for (const entry of entries) {
-        if (entry.prizeNode) {
-          entry.prizeNode.classList.toggle('is-unannounced', entry.prizeStr === '—');
-        }
-        if (entry.el.classList.contains('podium-card')) {
-          let delta = entry.el.querySelector('.podium-delta');
-          if (!delta) {
-            delta = document.createElement('div');
-            delta.className = 'podium-delta';
-            entry.el.querySelector('.podium-name')?.after(delta);
-          }
-          if (entry.rank === 1 && leader && runnerUp) {
-            const lead = Math.max(0, leader.wager - runnerUp.wager);
-            delta.textContent = lead > 0 ? `Leading #2 by +${fmtUsd(lead)}` : 'Tied for #1';
-          } else if (entry.rank > 1 && leader && entry.wager !== null) {
-            const behind = Math.max(0, leader.wager - entry.wager);
-            delta.textContent = behind > 0 ? `${fmtUsd(behind)} behind #1` : 'Tied with #1';
-          } else {
-            delta.textContent = '';
-          }
-        }
-      }
-    };
-
-    const refreshAll = () => {
-      decorateBoard('shuffle');
-      decorateBoard('empiredrop');
-    };
-
-    document.addEventListener('public:sync', refreshAll);
-    document.addEventListener('shuffle:update', () => decorateBoard('shuffle'));
-    document.addEventListener('empiredrop:update', () => decorateBoard('empiredrop'));
-    document.getElementById('shuffleTab')?.addEventListener('click', () => setTimeout(() => decorateBoard('shuffle'), 0));
-    document.getElementById('empireTab')?.addEventListener('click', () => setTimeout(() => decorateBoard('empiredrop'), 0));
-    refreshAll();
+    document.addEventListener('public:sync', styleRewards);
+    document.addEventListener('shuffle:update', styleRewards);
+    document.addEventListener('empiredrop:update', styleRewards);
+    document.getElementById('shuffleTab')?.addEventListener('click', () => setTimeout(styleRewards, 0));
+    document.getElementById('empireTab')?.addEventListener('click', () => setTimeout(styleRewards, 0));
+    styleRewards();
   };
 
   /* ---------- 4. History Page: Clean Shuffle / EmpireDrop Archive Switcher ---------- */
