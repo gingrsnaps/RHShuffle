@@ -22,6 +22,8 @@ from urllib.parse import urlsplit
 
 import requests
 
+_ORIG_REQUESTS_GET = requests.get
+
 from integrations import ProviderError, retry_delay
 from race_support import EASTERN, fmt_et, local_input
 
@@ -330,6 +332,11 @@ class EmpireDropBoard:
                    keys.get('empiredrop_public_key', ''), keys.get('empiredrop_private_key', '') ]
         return hashlib.sha256(json.dumps(values).encode()).hexdigest()
 
+    def _http_session(self):
+        if not hasattr(self.local, 'session'):
+            self.local.session = requests.Session()
+        return self.local.session
+
     def _auth_headers(self):
         keys = self._keys()
         if not keys.get('empiredrop_public_key') or not keys.get('empiredrop_private_key'):
@@ -346,9 +353,10 @@ class EmpireDropBoard:
         if time.time() < self.retry_until:
             raise ProviderError('EmpireDrop retry window is active; the next check is scheduled.',
                                 kind='rate_limit', status=429, retry_after=max(1, int(self.retry_until-time.time())))
+        getter = requests.get if requests.get is not _ORIG_REQUESTS_GET else self._http_session().get
         try:
-            with requests.get(url, headers=self._auth_headers(), timeout=(5, 20),
-                              allow_redirects=False, stream=True) as response:
+            with getter(url, headers=self._auth_headers(), timeout=(5, 20),
+                        allow_redirects=False, stream=True) as response:
                 code = response.status_code
                 self.local.http_status = code
                 retry = retry_delay(response.headers.get('Retry-After'))
@@ -491,9 +499,7 @@ class EmpireDropBoard:
         limit = race.get('ranks_limit', 10)
         if type(limit) is not int or not 1 <= limit <= 1000:
             raise ProviderError('EmpireDrop returned an invalid ranking capacity.', kind='format')
-        number = race.get('number')
         return dict(race_slug=race['slug'], provider_name=str(race.get('name') or '')[:120],
-                    provider_number=number if type(number) is int and number > 0 else None,
                     provider_start_et=fmt_et(begin), provider_end_et=fmt_et(end),
                     start_time=begin, end_time=end, provider_end_time=final,
                     start_input=local_input(begin), end_input=local_input(end),
@@ -511,15 +517,13 @@ class EmpireDropBoard:
             self.observed_race = copy.deepcopy(metadata)
         return metadata
 
-    def inspect_draft(self, options, site, *, history_only=False):
+    def inspect_draft(self, options, site):
         """Read the actual draft; retain observed dates even on a mismatch.
 
         A preview never publishes settings or live rows. Identical inspections
         reuse the provider's advertised cache instead of spending rate limits.
         """
         slug = options['race_slug']
-        if history_only and not slug:
-            raise ValueError('Enter an official EmpireDrop race link or race ID.')
         if not slug:
             matches = [r for r in self.list_races() if self._matches(r, site)]
             chosen = self._preferred(matches)
@@ -536,15 +540,7 @@ class EmpireDropBoard:
         else:
             payload = self._request(API_ROOT + '/' + slug)
             checked_at = int(time.time())
-        if history_only:
-            # Looking up an old race must never replace the editor's observed dates.
-            observed = self.provider_metadata(payload.get('race') if isinstance(payload, dict) else None)
-            if observed['end_time'] > int(time.time()):
-                raise ValueError('This race has not ended. Only completed races can be added to history.')
-            if checked_at < observed['end_time']:
-                raise ValueError('The cached ranking predates the cutoff. Retry after the provider cache expires.')
-        else:
-            observed = self.observe(payload)
+        observed = self.observe(payload)
         if observed['race_slug'] != slug:
             raise ProviderError('EmpireDrop returned a different race identifier.', kind='format')
         actual = {'start_time': observed['start_time'], 'end_time': observed['end_time']}
@@ -557,31 +553,11 @@ class EmpireDropBoard:
                 self.preview_cache.pop(next(iter(self.preview_cache)))
             self.preview_cache[key] = {'payload': copy.deepcopy(payload), 'checked_at': checked_at,
                                        'expires': checked_at + observed['cache_duration']}
-        if history_only:
-            site = actual
         matches = self._dates_match(payload['race'], site)
         return dict(provider_race=observed, rows=rows, metadata=metadata, checked_at=checked_at,
                     qualified_players=len(rows), comparison=dict(matches=matches,
                         start_delta_seconds=actual['start_time']-site['start_time'],
                         end_delta_seconds=actual['end_time']-site['end_time']))
-
-    def retrieve_history(self, link, admin, revision):
-        """Fetch a finished partner race by ID without changing the published race."""
-        options = validate_settings({'race_slug': link})
-        signature = self._signature(options)
-        inspection = self.inspect_draft(options, None, history_only=True)
-        if not inspection['rows']:
-            raise ValueError('EmpireDrop returned no ranked players. Existing history was kept.')
-        if signature != self._signature(options):
-            raise ValueError('The EmpireDrop connection changed. Retry with the new connection.')
-        meta, checked = inspection['metadata'], inspection['checked_at']
-        slug = meta['race_slug']
-        snapshot = dict(meta, scope=scope_id(meta), source_signature=signature,
-                        rows=inspection['rows'], updated_at=checked, attempt_at=checked,
-                        changed_at=checked, error='', error_kind='', http_status=200,
-                        prize_announcement=prize_announcement(admin, meta, slug))
-        self.store.save_empire_history(snapshot, revision)
-        return slug + '.' + snapshot['scope'], len(snapshot['rows'])
 
     def verified_snapshot(self, inspection, admin):
         site, options = schedule(admin), self._settings(admin)
@@ -665,7 +641,7 @@ class EmpireDropBoard:
                 raise ProviderError('EmpireDrop ranking contains an invalid player.', kind='format')
             identity, name = item['user'].get('hash_id'), item['user'].get('name')
             rank, total, unit = item.get('rank'), item.get('total'), item.get('unit')
-            if (not isinstance(identity, str) or not identity.strip() or len(identity) > 160
+            if (not isinstance(identity, str) or not identity or len(identity) > 160
                     or not isinstance(name, str) or not name.strip() or len(name) > 128
                     or type(rank) is not int or rank < 1 or type(total) is not int or not 0 <= total <= 10**20
                     or unit != currency or identity in seen_ids):
@@ -751,8 +727,7 @@ class EmpireDropBoard:
                 else:
                     rows, metadata = self.fetch_details(site)
                     finished = int(time.time())
-                    if (not rows and old.get('rows') and old.get('race_slug') == metadata['race_slug']
-                            and (not metadata['provider_active'] or finished >= site['end_time'])):
+                    if not rows and not metadata['provider_active'] and old.get('rows'):
                         next_value = {**old, 'provider_active': False, 'attempt_at': finished,
                                       'error': 'Race closed; last confirmed standings retained.', 'error_kind': 'closed',
                                       'http_status': 200}
@@ -866,50 +841,11 @@ class EmpireDropBoard:
                 'fx_note': saved.get('fx_note', 'USD · waiting for verified data'), 'referral_url': REFERRAL_URL,
                 'source_url': source_url(selected), 'rows_limit': rows_limit,
                 'prize_pool': prize_public(prize_announcement(admin, site, selected)),
-                'provider_race': {k: saved.get(k) for k in ('race_slug', 'provider_name', 'provider_number', 'provider_start_et',
+                'provider_race': {k: saved.get(k) for k in ('race_slug', 'provider_name', 'provider_start_et',
                     'provider_end_et', 'cache_duration', 'provider_rows_limit', 'source_mode', 'source_currency',
                     'fx_date', 'fx_rate')},
                 'schedule': {k: site[k] for k in ('start_time', 'end_time', 'start_et', 'end_et', 'mode')},
                 'code': CODE, 'next_check': self.next_check, 'state': phase}
-
-    def history_entries(self, now=None):
-        if not hasattr(self.store, 'empire_history'):
-            return []
-        entries = self.store.empire_history(completed_at=int(time.time() if now is None else now))
-        for entry in entries:
-            entry['verified_usd'] = (entry.get('currency') == 'USD'
-                and entry.get('source_mode') in ('automatic_discovery', 'selected_race')
-                and all(row['wager'].startswith('$') for row in entry['rows']))
-            entry['public_ready'] = bool(entry['completed'] and entry['verified_usd']
-                                         and SLUG.fullmatch(entry['race_slug']))
-        return entries
-
-    def public_history(self, selected=None):
-        """Allowlist public fields. Never send archive snapshots or player IDs."""
-        races, chosen, players = [], None, []
-        for entry in self.history_entries():
-            slug = entry['race_slug']
-            if not entry['public_ready']:
-                continue
-            pool = entry['prize_pool']
-            item = dict(id=entry['id'], race_slug=slug, source_url=source_url(slug),
-                        name=entry.get('provider_name') or slug, number=entry.get('provider_number'),
-                        start_time=entry['start_time'], end_time=entry['end_time'],
-                        start_et=fmt_et(entry['start_time']), end_et=fmt_et(entry['end_time']),
-                        updated_at=entry['updated_at'], updated_et=fmt_et(entry['updated_at']),
-                        count=len(entry['rows']), prize_pool=pool['formatted'],
-                        rewards_known=pool['rewards_configured'])
-            races.append(item)
-            if chosen is None and (not selected or selected in (item['id'], slug)):
-                chosen = item
-                for row in entry['rows']:
-                    source = row.get('source_rank')
-                    rank = source if type(source) is int and source > 0 else row['rank']
-                    players.append(dict(rank=rank, username=row['username'][:2] + '******',
-                                        wager=row['wager'], prize=pool['rewards'].get(str(rank), '—')))
-        return dict(provider='empiredrop', races=races,
-                    selected=dict(chosen, rows=players) if chosen else None,
-                    missing=bool(selected and not chosen))
 
     def private_status(self, unused_shuffle_site=None):
         _, admin = self.store.admin()
@@ -926,7 +862,7 @@ class EmpireDropBoard:
                      next_action=NEXT_ACTIONS.get(saved.get('error_kind'), ''),
                      configuration=opts, configuration_token=self.configuration_token(admin),
                      observed_race=copy.deepcopy(self.observed_race or saved.get('observed_race') or {}),
-                     history=self.history_entries(now),
+                     history=self.store.empire_history() if hasattr(self.store, 'empire_history') else [],
                      next_period_policy=('This selected race stays published when it ends. Choose and verify the next race.'
                          if site['mode'] == 'custom' else
                          'Monthly dates advance automatically; a selected race must match each new period.' if opts['race_slug'] else

@@ -11,7 +11,7 @@
   <div class="button-row"><form method="post" action="/admin/action" data-refresh>{{ form_fields('refresh','shuffle',revision) }}<input type="hidden" name="service" value="shuffle"><button class="button primary" type="submit">Refresh Shuffle</button></form><a class="button" href="/admin?tab=race">Schedule &amp; prizes</a><a class="button" href="/admin?tab=players">Manage players</a></div>
 </section>
 <section class="panel form-panel" id="shuffleTop15" aria-labelledby="shuffleTop15Title">
-  <div class="section-title"><div><p class="eyebrow">SHUFFLE · CURRENT STANDINGS</p><h2 id="shuffleTop15Title">Top 15 players</h2></div><div class="button-row"><a class="button small" href="{{ url_for('export',view='top',sort='rank') }}">Export top 15</a><a class="button small" href="{{ url_for('login',tab='players',view='all') }}">View all players</a></div></div>
+  <div class="section-title"><div><p class="eyebrow">SHUFFLE · CURRENT STANDINGS</p><h2 id="shuffleTop15Title">Top 15 players</h2></div><div class="button-row"><button type="button" class="button small js-only" data-copy-discord="shuffle">Copy Discord recap</button><a class="button small" href="{{ url_for('export',view='top',sort='rank') }}">Export top 15</a><a class="button small" href="{{ url_for('login',tab='players',view='all') }}">View all players</a></div></div>
   {{ shuffle_standings_summary(data) }}
   <p class="muted small">Ranked by effective weighted wager, including saved adjustments. A player needs at least $0.01 in weighted wagers to qualify. Open positions have no qualifying player yet. Updates automatically every 90 seconds.</p>
   <div class="table-scroll" tabindex="0" role="region" aria-label="Shuffle top 15 players">

@@ -1,15 +1,41 @@
-# Changes for 2026.12.31-empiredrop-history-ids
+# Changes — 2026.12.20-v3-final
 
-## EmpireDrop history
+- Removed the `"Leading #2 by"` and `"behind #1"` delta labels from podium position cards (`static/v3-experience.js`, `static/dual-modern.css`) and rebalanced podium card vertical spacing.
 
-- Added provider navigation to History and kept the correct provider selected when returning to the leaderboard.
-- Included the currently published race as soon as its end time passes, with no need to publish another race. The next worker write saves the finished standings. Identical source and date combinations appear once.
-- Added historical USD standings, race links, identifiers, edition numbers when available and original placement rewards. An earlier snapshot shows its last confirmation and a closing warning.
-- Added the full-width History & IDs section in EmpireDrop admin. Search across races and copy exact provider player IDs. Search and expanded records survive background checks.
-- Added Superadmin retrieval by official slug or link, including a shortcut for the $2,000 race. A successful lookup preserves published settings and creates a local recovery copy before changing the archive.
-- Added 14 backend regression cases and a desktop and mobile history browser harness. Existing refresh intervals, credentials and dependency versions remain intact.
+---
 
-## Included from 2026.12.02-shuffle-manual-history
+# Changes — 2026.12.19-v3-refined
+
+- Removed public search inputs, Command Palette (`Ctrl K`), theme switcher, timezone toggle, and manual sync button for a cleaner, focused FAANG experience.
+- Removed all red status/wager bars (table row volume fill bars, podium meter bars, and countdown progress bars) so standings display pure, clean USD wagers.
+- Restored crisp `S` and `E` monogram badges for Shuffle and EmpireDrop cards with subtle external arrows (`↗`).
+- Aligned the `Use code RED` badge inline with `COMMUNITY LEADERBOARDS` and removed the `"Copy"` text.
+- Preserved exact Shuffle ($5,000) and EmpireDrop ($2,000 Top 10) prizes, fast Shuffle auto-sync fixes, simplified sidebar Admin Control Plane, and working admin credentials.
+
+---
+
+# Changes — 2026.12.19-v3-faang
+
+## Ground-Up Public FAANG Overhaul
+- Purged dead boss/gaming CSS and competing `:root` overrides from `static/style.css`; rebuilt `static/design-system.css`, `static/dual-modern.css`, and `static/history.css` with three instant themes (`Obsidian`, `OLED`, `Light`).
+- Added live **Kick Broadcast Theater Bar** (rendering stream title, viewers, category, and opt-in Kick player drawer) using `category` now forwarded by `runtime.public()`.
+- Added **Race Progress Scrubber Bars** with Final 24h Sprint highlights, **Copy Code: RED** pill, elevated asymmetric Top-3 podium with live lead/gap deltas, and order-book volume depth bars across table rows.
+- Added **Interactive Shuffle RTP & Wager Simulator**, **`⌘K` / `Ctrl+K` Command Palette**, **Find My Rank + Next-Tier Gap Banner**, **Timezone Switcher (ET ↔ Local)**, **Watch/Pin Position** mode, and **HTML5 Canvas PNG Rank Card** exporter in `static/v3-experience.js`.
+- Upgraded `/history` with an **All-Time Hall of Fame** summary strip, sanitized **EmpireDrop Public Archive** tab (`/api/v1/history/empiredrop`), live search filter, and CSV export.
+
+## Simplified Admin Control Plane & Fixed Credentials
+- Redesigned `/admin` into a clean Stripe/Linear-style left sidebar layout with grouped sections, calmer spacing, and collapsed diagnostics (`templates/admin.html`, `static/admin-modern.css`).
+- Added 1-click **Shuffle Top-15 Prize Presets**, **EmpireDrop Top-10 Split Presets**, **Copy Discord Winners Recap**, **EmpireDrop Settlement CSV Export** (`/admin/empiredrop/export.csv`), optional **Discord Webhook Announcements** (`/admin/discord/post`), and password Show/Hide toggle on `/admin/login` (`static/admin-v3.js`).
+- Fixed admin credential issues: preserved working `private/settings.json` & `private/admin_store.seed.json`, fixed localhost HTTP session cookie handling when `PORT` is set, implemented `RESET_BOOTSTRAP_PASSWORD=1` / `repair_bootstrap_login_on_upgrade` self-healing in `storage.py`, and added `python wager_backend.py --reset-password`.
+
+## Accuracy, Speed & DevOps
+- Added keep-alive `requests.Session()` pooling in `empiredrop.py` (preserving unit test `requests.get` mock compatibility).
+- Expanded Shuffle mid-cycle anomaly guard in `runtime.py` to block both zero-record wipeouts and catastrophic >35% mid-race wager regressions.
+- Added `ETag`/`304` on `/history-state`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, `Dockerfile`, `docker-compose.yml`, `.github/workflows/ci.yml`, and `tests/test_v3_overhaul.py`.
+
+---
+
+# Changes — 2026.12.02-shuffle-manual-history
 
 ## Shuffle dates remain under admin control
 

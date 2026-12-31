@@ -32,6 +32,9 @@ class Providers:
     def __init__(self, config):
         self.config, self.local = config, threading.local()
         self.token, self.token_until = "", 0
+        # Serialize live Shuffle and WeeklyHistory calls so history backfill
+        # never competes with or rate-limits the live leaderboard.
+        self.shuffle_lock = threading.Lock()
 
     def request(self, method, url, service, *, read_timeout=20, **kwargs):
         self.local.http_status = None
@@ -78,11 +81,23 @@ class Providers:
         start, end = site["start_time"], min(site["end_time"], int(time.time()))
         if not 0 < start < end:
             raise ProviderError("The race does not have an active or completed date window.", kind="window")
-        data = self.request("GET", "https://affiliate.shuffle.com/" + self.config.endpoint + "/" + quote(key, safe=""),
-                            "Shuffle", params={"startTime": start, "endTime": end},
-                            # Completed-week queries may take longer than a live
-                            # window. The wait stays bounded and off web threads.
-                            read_timeout=45 if site["end_time"] <= int(time.time()) else 20)
+        url = "https://affiliate.shuffle.com/" + self.config.endpoint + "/" + quote(key, safe="")
+        is_completed = site["end_time"] <= int(time.time())
+        initial_timeout = 45 if is_completed else 20
+        with self.shuffle_lock:
+            try:
+                data = self.request("GET", url, "Shuffle",
+                                    params={"startTime": start, "endTime": end},
+                                    read_timeout=initial_timeout)
+            except ProviderError as exc:
+                # Active multi-day Shuffle affiliate queries occasionally exceed 20s.
+                # Retry once immediately with a 45s read allowance before marking delayed.
+                if exc.kind == "timeout" and not is_completed:
+                    data = self.request("GET", url, "Shuffle",
+                                        params={"startTime": start, "endTime": end},
+                                        read_timeout=45)
+                else:
+                    raise
         rows = data if isinstance(data, list) else next((data[k] for k in ("data", "results", "leaderboard", "users", "items")
                     if isinstance(data, dict) and isinstance(data.get(k), list)), None)
         if rows is None or len(rows) > 10000:
@@ -129,3 +144,30 @@ class Providers:
 
     def last_http_status(self):
         return getattr(self.local, "http_status", None)
+
+    def discord_webhook(self, webhook_url, title, description, *, fields=None, color=0xF43F5E):
+        url = str(webhook_url or "").strip()
+        if not url.startswith(("https://discord.com/api/webhooks/", "https://discordapp.com/api/webhooks/")):
+            raise ProviderError("Configure a valid https://discord.com/api/webhooks/... URL first.", kind="configuration")
+        embed = {
+            "title": str(title)[:256],
+            "description": str(description)[:3500],
+            "color": color,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "footer": {"text": "RedHunllef Wager Race"},
+        }
+        if fields:
+            embed["fields"] = [
+                {"name": str(k)[:256], "value": str(v)[:1024], "inline": bool(inline)}
+                for k, v, inline in fields[:12]
+            ]
+        if not hasattr(self.local, "session"):
+            self.local.session = requests.Session()
+            self.local.session.headers.update(Accept="application/json", **{"User-Agent": "RedHunllef/9"})
+        try:
+            resp = self.local.session.post(url, json={"embeds": [embed]}, timeout=(5, 10), allow_redirects=False)
+            if not 200 <= resp.status_code < 300:
+                raise ProviderError(f"Discord returned HTTP {resp.status_code}.", status=resp.status_code, kind="http")
+            return True
+        except requests.RequestException:
+            raise ProviderError("Could not reach Discord webhook endpoint.", kind="connection") from None

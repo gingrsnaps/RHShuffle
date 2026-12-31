@@ -10,29 +10,29 @@
   },
   "overrides": {},
   "site_settings": {
-    "site_name": "RedHunllef",
+    "site_name": "RedHunllef Wager Race",
     "race_title": "RedHunllef Wager Race",
     "race_description": "Track the top weighted wagerers for RedHunllef's active race.",
-    "start_time": 1795561200,
-    "end_time": 1796166000,
+    "start_time": 1797375600,
+    "end_time": 1797980400,
     "refresh_seconds": 90,
     "leaderboard_size": 15,
     "prizes": {
-      "1": 1800.0,
-      "2": 1200.0,
-      "3": 800.0,
-      "4": 450.0,
-      "5": 200.0,
-      "6": 150.0,
-      "7": 90.0,
-      "8": 80.0,
-      "9": 70.0,
-      "10": 60.0,
-      "11": 20.0,
-      "12": 20.0,
-      "13": 20.0,
-      "14": 20.0,
-      "15": 20.0
+      "1": "1800.0",
+      "2": "1200.0",
+      "3": "800.0",
+      "4": "450.0",
+      "5": "200.0",
+      "6": "150.0",
+      "7": "90.0",
+      "8": "80.0",
+      "9": "70.0",
+      "10": "60.0",
+      "11": "20.0",
+      "12": "20.0",
+      "13": "20.0",
+      "14": "20.0",
+      "15": "20.0"
     },
     "kick_channel_slug": "redhunllef",
     "campaign_code_filter": "Red",
@@ -69,166 +69,268 @@
     "endpoint_kind": "wager"
   },
   "leaderboard_snapshots": {
+    "race_key": "3f554ed2034798bd80a55859",
+    "last_top15": [],
     "prev_top15": [],
-    "last_top15": [
-      {
-        "rank": 1,
-        "username": "swisscheez",
-        "weighted_wager": 119459.63509594648,
-        "wager": "$119,459.64",
-        "raw_wager": 130311.9709619956,
-        "raw_wager_str": "$130,311.97",
-        "source": "shuffle",
-        "row_count": 1
-      },
-      {
-        "rank": 2,
-        "username": "RedLovesMe",
-        "weighted_wager": 24707.208233709047,
-        "wager": "$24,707.21",
-        "raw_wager": 42293.792873268765,
-        "raw_wager_str": "$42,293.79",
-        "source": "shuffle",
-        "row_count": 1
-      },
-      {
-        "rank": 3,
-        "username": "lightningmcqueen",
-        "weighted_wager": 18496.683703336937,
-        "wager": "$18,496.68",
-        "raw_wager": 21542.298069083663,
-        "raw_wager_str": "$21,542.30",
-        "source": "shuffle",
-        "row_count": 1
-      },
-      {
-        "rank": 4,
-        "username": "NeverEnoughllef",
-        "weighted_wager": 4418.297924537552,
-        "wager": "$4,418.30",
-        "raw_wager": 5374.578288447698,
-        "raw_wager_str": "$5,374.58",
-        "source": "shuffle",
-        "row_count": 1
-      },
-      {
-        "rank": 5,
-        "username": "ClavicsRedsSlave",
-        "weighted_wager": 2517.4193723568037,
-        "wager": "$2,517.42",
-        "raw_wager": 6162.370911998532,
-        "raw_wager_str": "$6,162.37",
-        "source": "shuffle",
-        "row_count": 1
-      },
-      {
-        "rank": 6,
-        "username": "chalkeater",
-        "weighted_wager": 2419.574141415062,
-        "wager": "$2,419.57",
-        "raw_wager": 3417.150372848572,
-        "raw_wager_str": "$3,417.15",
-        "source": "shuffle",
-        "row_count": 1
-      },
-      {
-        "rank": 7,
-        "username": "WetBoxOfLemons",
-        "weighted_wager": 2280.631387650379,
-        "wager": "$2,280.63",
-        "raw_wager": 5238.313876503828,
-        "raw_wager_str": "$5,238.31",
-        "source": "shuffle",
-        "row_count": 1
-      },
-      {
-        "rank": 8,
-        "username": "Nathanfr",
-        "weighted_wager": 1627.8904496808987,
-        "wager": "$1,627.89",
-        "raw_wager": 2267.1644968089986,
-        "raw_wager_str": "$2,267.16",
-        "source": "shuffle",
-        "row_count": 1
-      },
-      {
-        "rank": 9,
-        "username": "sleepyagain",
-        "weighted_wager": 1241.7057630137851,
-        "wager": "$1,241.71",
-        "raw_wager": 1246.710083791074,
-        "raw_wager_str": "$1,246.71",
-        "source": "shuffle",
-        "row_count": 1
-      },
-      {
-        "rank": 10,
-        "username": "Geoghraphy",
-        "weighted_wager": 1166.06981698937,
-        "wager": "$1,166.07",
-        "raw_wager": 1954.7901524132,
-        "raw_wager_str": "$1,954.79",
-        "source": "shuffle",
-        "row_count": 1
-      },
-      {
-        "rank": 11,
-        "username": "SupraboigameZz",
-        "weighted_wager": 938.4793928362079,
-        "wager": "$938.48",
-        "raw_wager": 6114.410885837267,
-        "raw_wager_str": "$6,114.41",
-        "source": "shuffle",
-        "row_count": 1
-      },
-      {
-        "rank": 12,
-        "username": "IrmelaChinaMan",
-        "weighted_wager": 552.96779330065,
-        "wager": "$552.97",
-        "raw_wager": 687.6779330065,
-        "raw_wager_str": "$687.68",
-        "source": "shuffle",
-        "row_count": 1
-      },
-      {
-        "rank": 13,
-        "username": "MixWan",
-        "weighted_wager": 446.75887090376773,
-        "wager": "$446.76",
-        "raw_wager": 759.6830222636072,
-        "raw_wager_str": "$759.68",
-        "source": "shuffle",
-        "row_count": 1
-      },
-      {
-        "rank": 14,
-        "username": "infinityz",
-        "weighted_wager": 405.1713445673372,
-        "wager": "$405.17",
-        "raw_wager": 436.39835618060715,
-        "raw_wager_str": "$436.40",
-        "source": "shuffle",
-        "row_count": 1
-      },
-      {
-        "rank": 15,
-        "username": "nyqlcs2",
-        "weighted_wager": 370.951585070083,
-        "wager": "$370.95",
-        "raw_wager": 439.9866247215001,
-        "raw_wager_str": "$439.99",
-        "source": "shuffle",
-        "row_count": 1
-      }
-    ],
-    "updated_at": 1786043029
+    "updated_at": null
   },
   "updated_at": 1786043053,
   "empiredrop_race": {
-    "mode": "monthly",
-    "day": 28,
-    "hour": 18
+    "mode": "custom",
+    "start_time": 1796068800,
+    "end_time": 1798675200
   },
-  "shuffle_weekly": true
+  "shuffle_weekly": false,
+  "race_history": [
+    {
+      "site_settings": {
+        "site_name": "RedHunllef",
+        "race_title": "RedHunllef Wager Race",
+        "race_description": "Track the top weighted wagerers for RedHunllef's active race.",
+        "start_time": 1795561200,
+        "end_time": 1796166000,
+        "refresh_seconds": 90,
+        "leaderboard_size": 15,
+        "prizes": {
+          "1": "1800.0",
+          "2": "1200.0",
+          "3": "800.0",
+          "4": "450.0",
+          "5": "200.0",
+          "6": "150.0",
+          "7": "90.0",
+          "8": "80.0",
+          "9": "70.0",
+          "10": "60.0",
+          "11": "20.0",
+          "12": "20.0",
+          "13": "20.0",
+          "14": "20.0",
+          "15": "20.0"
+        },
+        "kick_channel_slug": "redhunllef",
+        "campaign_code_filter": "Red",
+        "sponsor_name": "Shuffle.com",
+        "sponsor_url": "https://shuffle.com/?r=Red",
+        "stream_url": "https://kick.com/redhunllef",
+        "community_name": "Discord",
+        "community_url": "https://discord.gg/nhCbCZQEMK",
+        "responsible_gambling_url": "https://www.ncpgambling.org/responsible-gambling/"
+      },
+      "overrides": {},
+      "leaderboard_snapshots": {
+        "race_key": "71656baf57908b54ad26fb78",
+        "last_top15": [
+          {
+            "rank": 1,
+            "username": "sleepyagain",
+            "weighted_wager": "291589.7233350973",
+            "wager": "$291,589.72",
+            "original_weighted_wager": "291589.7233350973",
+            "original_weighted_str": "$291,589.72",
+            "raw_wager": "542168.780572509",
+            "raw_wager_str": "$542,168.78",
+            "row_count": 1,
+            "source": "shuffle"
+          },
+          {
+            "rank": 2,
+            "username": "swisscheez",
+            "weighted_wager": "198532.61170688382",
+            "wager": "$198,532.61",
+            "original_weighted_wager": "198532.61170688382",
+            "original_weighted_str": "$198,532.61",
+            "raw_wager": "219615.3435657135",
+            "raw_wager_str": "$219,615.34",
+            "row_count": 1,
+            "source": "shuffle"
+          },
+          {
+            "rank": 3,
+            "username": "stinkyparty",
+            "weighted_wager": "61873.42017634664",
+            "wager": "$61,873.42",
+            "original_weighted_wager": "61873.42017634664",
+            "original_weighted_str": "$61,873.42",
+            "raw_wager": "108819.23703694713",
+            "raw_wager_str": "$108,819.24",
+            "row_count": 1,
+            "source": "shuffle"
+          },
+          {
+            "rank": 4,
+            "username": "lightningmcqueen",
+            "weighted_wager": "28868.56601680707",
+            "wager": "$28,868.57",
+            "original_weighted_wager": "28868.56601680707",
+            "original_weighted_str": "$28,868.57",
+            "raw_wager": "36840.98429479222",
+            "raw_wager_str": "$36,840.98",
+            "row_count": 1,
+            "source": "shuffle"
+          },
+          {
+            "rank": 5,
+            "username": "RedPigllef",
+            "weighted_wager": "24020.542544794607",
+            "wager": "$24,020.54",
+            "original_weighted_wager": "24020.542544794607",
+            "original_weighted_str": "$24,020.54",
+            "raw_wager": "28715.035993511552",
+            "raw_wager_str": "$28,715.04",
+            "row_count": 1,
+            "source": "shuffle"
+          },
+          {
+            "rank": 6,
+            "username": "BeccaLovesLamp",
+            "weighted_wager": "9320.04986824404",
+            "wager": "$9,320.05",
+            "original_weighted_wager": "9320.04986824404",
+            "original_weighted_str": "$9,320.05",
+            "raw_wager": "29722.97027683674",
+            "raw_wager_str": "$29,722.97",
+            "row_count": 1,
+            "source": "shuffle"
+          },
+          {
+            "rank": 7,
+            "username": "RedLovesMe",
+            "weighted_wager": "8155.983404267095",
+            "wager": "$8,155.98",
+            "original_weighted_wager": "8155.983404267095",
+            "original_weighted_str": "$8,155.98",
+            "raw_wager": "29392.83197292362",
+            "raw_wager_str": "$29,392.83",
+            "row_count": 1,
+            "source": "shuffle"
+          },
+          {
+            "rank": 8,
+            "username": "redstightywhitie",
+            "weighted_wager": "5432.035039283244",
+            "wager": "$5,432.04",
+            "original_weighted_wager": "5432.035039283244",
+            "original_weighted_str": "$5,432.04",
+            "raw_wager": "49373.34867977559",
+            "raw_wager_str": "$49,373.35",
+            "row_count": 1,
+            "source": "shuffle"
+          },
+          {
+            "rank": 9,
+            "username": "RedEger",
+            "weighted_wager": "4853.233318840613",
+            "wager": "$4,853.23",
+            "original_weighted_wager": "4853.233318840613",
+            "original_weighted_str": "$4,853.23",
+            "raw_wager": "10120.495993947117",
+            "raw_wager_str": "$10,120.50",
+            "row_count": 1,
+            "source": "shuffle"
+          },
+          {
+            "rank": 10,
+            "username": "Needfury",
+            "weighted_wager": "3972.559126166599",
+            "wager": "$3,972.56",
+            "original_weighted_wager": "3972.559126166599",
+            "original_weighted_str": "$3,972.56",
+            "raw_wager": "5232.774274542367",
+            "raw_wager_str": "$5,232.77",
+            "row_count": 1,
+            "source": "shuffle"
+          },
+          {
+            "rank": 11,
+            "username": "Unknooown0",
+            "weighted_wager": "3355.2350259559794",
+            "wager": "$3,355.24",
+            "original_weighted_wager": "3355.2350259559794",
+            "original_weighted_str": "$3,355.24",
+            "raw_wager": "3680.448040848824",
+            "raw_wager_str": "$3,680.45",
+            "row_count": 1,
+            "source": "shuffle"
+          },
+          {
+            "rank": 12,
+            "username": "NeverEnoughllef",
+            "weighted_wager": "2923.254852472849",
+            "wager": "$2,923.25",
+            "original_weighted_wager": "2923.254852472849",
+            "original_weighted_str": "$2,923.25",
+            "raw_wager": "4316.674706059492",
+            "raw_wager_str": "$4,316.67",
+            "row_count": 1,
+            "source": "shuffle"
+          },
+          {
+            "rank": 13,
+            "username": "ekobian383838",
+            "weighted_wager": "2826.1580118256093",
+            "wager": "$2,826.16",
+            "original_weighted_wager": "2826.1580118256093",
+            "original_weighted_str": "$2,826.16",
+            "raw_wager": "2839.2801182560943",
+            "raw_wager_str": "$2,839.28",
+            "row_count": 1,
+            "source": "shuffle"
+          },
+          {
+            "rank": 14,
+            "username": "Gkevz",
+            "weighted_wager": "2744.863882094513",
+            "wager": "$2,744.86",
+            "original_weighted_wager": "2744.863882094513",
+            "original_weighted_str": "$2,744.86",
+            "raw_wager": "5321.107271266825",
+            "raw_wager_str": "$5,321.11",
+            "row_count": 1,
+            "source": "shuffle"
+          },
+          {
+            "rank": 15,
+            "username": "Shmoneyuser",
+            "weighted_wager": "2207.091341702389",
+            "wager": "$2,207.09",
+            "original_weighted_wager": "2207.091341702389",
+            "original_weighted_str": "$2,207.09",
+            "raw_wager": "2512.113417023888",
+            "raw_wager_str": "$2,512.11",
+            "row_count": 1,
+            "source": "shuffle"
+          }
+        ],
+        "prev_top15": [],
+        "updated_at": 1797708951
+      },
+      "archived_at": 1797709027
+    }
+  ],
+  "empiredrop_api": {
+    "api_url": "https://api.empiredrop.com/api/v1/affiliate-partner/races",
+    "race_slug": "2000-code-red-leaderboard-7582tql1zt",
+    "currency": "USD"
+  },
+  "empiredrop_prizes": {
+    "race_slug": "2000-code-red-leaderboard-7582tql1zt",
+    "start_time": 1796068800,
+    "end_time": 1798675200,
+    "currency": "USD",
+    "pool_minor": 200000,
+    "basis": "admin_announced",
+    "rewards_minor": {
+      "1": 100000,
+      "2": 45000,
+      "3": 20000,
+      "4": 12500,
+      "5": 7500,
+      "6": 5000,
+      "7": 2500,
+      "8": 2500,
+      "9": 2500,
+      "10": 2500
+    }
+  }
 }

@@ -362,6 +362,9 @@ class WeeklyHistory:
 
     def loop(self):
         try:
+            # Give the live Shuffle leaderboard uncontested startup priority
+            # so historical queries never trigger a cold-start 429 or timeout.
+            self.wake_event.wait(15)
             while not self.stop_event.is_set():
                 self.wake_event.clear()
                 try:

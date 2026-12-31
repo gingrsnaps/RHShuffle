@@ -16,11 +16,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from wager_backend import create_app
 from empiredrop import API_ROOT
 
-history_fixture = '--history' in sys.argv
-if history_fixture:
-    # Fifteen minutes after the Dec 30 exclusive cutoff, with no next publication.
-    patch('time.time', return_value=1798676100).start()
-
 fixture = tempfile.TemporaryDirectory(prefix='redhunllef-ui-')
 atexit.register(fixture.cleanup)
 with patch.dict(os.environ, {'APP_ENV': 'test', 'ADMIN_BOOTSTRAP_PASS': 'browser-fixture-password',
@@ -50,19 +45,10 @@ second_race = {**race, 'slug':'red-next-fixture', 'name':'Red next fixture race'
 def provider_response(url):
     if url == API_ROOT:
         return {'races':[race, second_race]}
-    if history_fixture and url == API_ROOT + '/autumn-fixture':
-        older = {**race, 'slug':'autumn-fixture', 'name':'Autumn standings',
-                 'number':1, 'start_date':iso(1793476800), 'end_date':iso(1796068799)}
-        earlier = copy.deepcopy(rows[:2])
-        for n, row in enumerate(earlier):
-            row['user']['hash_id'] = '00Earlier-' + str(n)
-        return {'race':older, 'ranking':earlier}
     selected = second_race if url.endswith('/red-next-fixture') else race
     return {'race':selected, 'ranking':copy.deepcopy(rows)}
 rt.empiredrop._request = provider_response
 rt.empiredrop.check()
-if history_fixture:
-    rt.empiredrop.retrieve_history('autumn-fixture', rt.admin, rt.revision)
 
 @app.get('/_fixture/restarted-public')
 def restarted_public():

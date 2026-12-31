@@ -1,32 +1,67 @@
-# RedHunllef Wager Race
+# RedHunllef Wager Race — V3 Final (Clean Minimalist FAANG Edition)
 
-**Full project · 2026.12.31-empiredrop-history-ids**
+Release **2026.12.20-v3-final**. Streamlined, distraction-free FAANG design keeping all speed, accuracy, prize, and admin fixes:
 
-This folder includes the prior manual Shuffle schedule, Top 15 admin tables, Shuffle history, EmpireDrop reward editor, and the new EmpireDrop history and ID tools. No previous patch is required.
+* **Zero UI Clutter:** Removed search / `Ctrl K` command palette, theme switcher, timezone switcher, manual sync button, calculator, and per-row micro-buttons. Pure obsidian dark design.
+* **Pure Wagers (Zero Red Status Bars):** Removed all red volume bars on table rows, podium progress bars, and countdown progress bars—leaving razor-clean, tabular-aligned USD wager and prize columns across the Top-3 podium and leaderboard table.
+* **Clean Hero & `S` / `E` Partner Badges:** Restored crisp `S` and `E` monogram badges for Shuffle and EmpireDrop, aligned the `Use code RED` pill with `COMMUNITY LEADERBOARDS` (removing `"Copy"` text while keeping silent click-to-copy), and refined typography and card hierarchy.
+* **Exact Prizes Preserved:** Shuffle Top 15 (`$5,000.00` total) and EmpireDrop Top 10 (`$2,000.00` total: `$1,000 / $450 / $200 / $125 / $75 / $50 / $25 × 4`) preserved across fresh boots and upgrades.
+* **Fast Automatic Updates & Working Admin:** Keeps `shuffle_lock` + 15s history yield, 45s timeout fallback retry, 45s live cadence, 12s/3s conditional `ETag` auto-sync, simplified sidebar Admin Control Plane, and working `gingrsnaps` credentials.
 
-## Keep your saved results
+---
 
-Before updating an existing installation, download the **full private recovery export** in Admin → Settings and follow [UPDATE.md](UPDATE.md). Keep the server’s current data and private configuration. This package contains the earlier private setup files. Live results and later account changes belong to your installation.
+# RedHunllef Wager Race — v3 Ground-Up FAANG Overhaul
 
-From inside the extracted `redhunllef/` folder run the following commands.
+Release **2026.12.19-v3-faang**. Complete visual, interactive, and admin control-plane overhaul featuring:
 
-~~~bash
+* **FAANG Visual Identity & Multi-Theme Engine:** Purged 38 KB of legacy/boss CSS and rebuilt on a clean token architecture with instant **Obsidian Dark**, **OLED Black**, and **Clean Light** themes, frosted-glass navigation, subtle hero dot-grid texture, custom SVG partner marks, and tabular numeric precision.
+* **Live Kick Broadcast Theater Bar:** Surfaces live Kick stream title, viewer count, and category (previously discarded) with an opt-in embedded Kick stream preview drawer.
+* **Financial-Grade Leaderboard:** Asymmetric elevated Top-3 podium with live `#1` lead and gap callouts, order-book wager depth bars on every table row, animated **Race Progress Scrubber Bar** with a **Final 24h Sprint** highlight, **Pin/Watch Position** mode (updates browser tab title), **1-Click Copy Code: RED**, and an in-browser **1200×630 PNG Shareable Rank Card** generator.
+* **Interactive Shuffle RTP & Wager Simulator:** Select any target rank (`#1`–`#15`), choose an RTP tier (`100%` / `50%` / `10%`), and calculate the exact weighted & raw wager needed plus effective prize cashback %.
+* **`⌘K` / `Ctrl+K` Command Palette:** Instant keyboard navigation across providers, search, simulator, theme, timezone (`ET` ↔ Local), history, and admin.
+* **Multi-Provider Race History & All-Time Hall of Fame:** `/history` now includes an Archive Highlights KPI strip plus a provider switcher for both **Shuffle** and sanitized **EmpireDrop** completed races, live filtering, and CSV export.
+* **Nicer, Simplified Admin Control Plane:** Redesigned into a Stripe/Linear-style left sidebar workspace with grouped navigation (`Dashboard`, `Shuffle`, `EmpireDrop`, `System`), **1-click Shuffle & EmpireDrop prize pool presets**, **1-click Copy Discord Winners Recap**, **EmpireDrop CSV settlement export**, optional **Discord Webhook announcements**, and a sleek Sign-in screen with password show/hide toggle.
+* **Fixed & Self-Healing Admin Credentials:** Preserves your working `gingrsnaps` login out of the box, fixes localhost HTTP cookie drops when `PORT` is set, supports `RESET_BOOTSTRAP_PASSWORD=1` and `python wager_backend.py --reset-password`, and automatically heals stale v2 placeholder hashes without touching any race data.
+* **Accuracy & Performance:** Keep-alive HTTP connection pooling for EmpireDrop, multi-heuristic Shuffle mid-cycle anomaly guard (blocks sudden zero-record wipeouts and >35% mid-race drops), conditional `ETag`/`304` on `/history-state`, plus `Dockerfile`, `docker-compose.yml`, and GitHub Actions CI.
+
+## Quick Launch & Security Reminder
+
+```bash
 python -m pip install -r requirements.txt
 python wager_backend.py --check
 python wager_backend.py
-~~~
+```
 
-## Find the completed race
+* **Localhost Admin Login:** Visit `http://localhost:8080/admin` and sign in with your existing `gingrsnaps` credentials from `private/settings.json`. To change or recover your password at any time from terminal without losing data, run `python wager_backend.py --reset-password`.
+* **Production Security Tip:** Your existing `private/settings.json` and `private/admin_store.seed.json` are included so local startup works immediately. Before pushing to a **public** GitHub repository, rotate your API keys and move them into DigitalOcean App Platform encrypted environment variables (`SECRET_KEY`, `ADMIN_BOOTSTRAP_PASS`, `SHUFFLE_API_KEY`, `KICK_CLIENT_ID`, `KICK_CLIENT_SECRET`, `EMPIREDROP_PUBLIC_KEY`, `EMPIREDROP_PRIVATE_KEY`, `DISCORD_WEBHOOK_URL`) using `private/settings.example.json` as reference.
 
-- **Public** → choose EmpireDrop, then History. You can also open `/history?provider=empiredrop`. Confirmed standings become available at the end of the period without changing the selected race.
-- **Admin** → EmpireDrop → History & IDs. Search by race name, race ID, player name or EmpireDrop user ID. Select **Copy ID** beside the desired player. The official race ID appears above the table.
-- **Missing results or IDs** → as Superadmin, select **Use $2,000 race · Nov 30 – Dec 30, 2026** and then **Retrieve history**. For another finished race, paste its exact official Code Red race link or slug instead. The server saves verified results to public history and leaves both published boards and the draft unchanged.
+---
 
-Retrieval depends on the partner API still returning rankings with user IDs. If an ID is unavailable, the row says so. Keep any older full recovery exports that contain those IDs. Take another private export after a successful retrieval.
+# RedHunllef Wager Race
 
-## $2,000 Code Red race
+Release **2026.12.02-shuffle-manual-history**. A single Python application with JSON storage, independent Shuffle and EmpireDrop leaderboards, and a verified race editor.
 
-[Official race on EmpireDrop](https://empiredrop.com/c/red/2000-code-red-leaderboard-7582tql1zt) · `2000-code-red-leaderboard-7582tql1zt`
+## Uniform interface overhaul
+
+Shuffle and EmpireDrop now share the same race-summary card, four-part countdown, prominent USD prize pool, provider toolbar, compact connection status, podium, and leaderboard table. Both pages use one shared countdown renderer and one local one-second tick. Provider-specific wagers, schedules, rewards, and IDs stay independent.
+
+The public page, history, sign-in, and six admin sections share colors, typography, panel spacing, controls, and responsive widths. Admin now has clearer section names and direct links to each task, comparable provider summaries, readable forms, and local EmpireDrop player/name-ID search. Connection warnings show the actual available diagnostic information.
+
+This release is an interface and browser-efficiency update. It adds no production dependencies, changes no provider fetch cadence, and requires no data, prize, or date reset. See docs/INTERFACE_OVERHAUL.md for the component and workflow details.
+
+## EmpireDrop user IDs in admin
+
+Admin → EmpireDrop now shows each player's full EmpireDrop user ID below their name in published standings, the validation preview, and saved race history. **Copy ID** copies that exact value. The ID comes from the provider's `user.hash_id` field and is retained as `provider_id` in the saved snapshot. It distinguishes players even when the provider masks their names identically.
+
+Already saved IDs become visible immediately after updating. Older rows without a saved ID show **ID not available**; a later verified provider response can supply it for the current race. History never invents missing IDs. Existing snapshots and full private recovery retain the IDs through restart and restore.
+
+Public standings keep masked names and their separate opaque row identifiers. These admin IDs do not change schedules, prizes, provider selection, or refresh intervals. See docs/ADMIN_USER_IDS.md for the display and recovery behavior.
+
+## The EmpireDrop race in this release
+
+The current Red race is [2000-code-red-leaderboard-7582tql1zt](https://empiredrop.com/c/red/2000-code-red-leaderboard-7582tql1zt).
+
+An authorized read-only check confirmed a WAGER/RANKING race with native USD totals, 10 positions, and a 300-second provider cache. It returned eight participants at the recorded check; that count is a point-in-time observation, not bundled live standings.
 
 | Boundary | Eastern time | API / stored value |
 |---|---|---|
@@ -34,7 +69,25 @@ Retrieval depends on the partner API still returning rankings with user IDs. If 
 | Last included second | December 30, 2026, 6:59:59 PM EST | 1798675199 |
 | Website closing cutoff | December 30, 2026, 7 PM EST | 1798675200 |
 
-This selected custom period stays published until an admin publishes another race. The monthly template remains available for future races with matching provider dates. A different saved race or published period takes precedence over the default. See [docs/ADMIN_USER_IDS.md](docs/ADMIN_USER_IDS.md) for identity and retrieval rules.
+The current period is a selected custom race. The monthly 28th at 6 PM Eastern template remains available for future races, and requires a matching provider race before publication. The application never labels the new race's wagers as November 28–December 28 totals.
+
+## Updating an existing site
+
+Use **RedHunllef_Uniform_UI_Overhaul_Update.zip**. It contains every immutable application file, but no live data or private configuration.
+
+1. Download a private recovery checkpoint in Admin → Settings and retain a rollback copy.
+2. Extract the update into a clean application folder. Stop the old process, copy its current data/, private/, root settings.json, and integrations.json into the new folder, and keep the same deployment environment settings. Retain the previous folder as a rollback copy. A clean folder also prevents retired files from older releases being carried forward.
+3. Install requirements, validate the release, and launch:
+
+~~~bash
+python -m pip install -r requirements.txt
+python wager_backend.py --check
+python wager_backend.py
+~~~
+
+Untouched old automatic/monthly defaults migrate once to the verified current race. Deliberate custom schedules, explicit source selections, and prior schedule/source edits are preserved. If such a choice is retained, open EmpireDrop, choose **Use current Red race**, validate, and publish. That is one combined source-and-calendar publication, not separate saves.
+
+**RedHunllef_Uniform_UI_Overhaul_Full_Project.zip** also contains the existing private configuration and account seed for a new installation. It contains no runtime data/state.json. For a new instance with existing progress, place a current recovery export at private/recovery.seed.json before first startup. Existing live state always takes precedence over seeds.
 
 ## EmpireDrop prize pool and placement rewards
 
@@ -83,12 +136,12 @@ Schedule changes use Review & save settings, followed by Confirm and publish rac
 | Initial public tab | Shuffle; an explicit provider=empiredrop link opens EmpireDrop |
 | Shuffle | Exact saved start and end in Eastern Time; no automatic date advancement |
 | Tuesday-week shortcut | Fills a draft Tuesday 6 PM → next Tuesday 6 PM; requires review and confirmation |
-| Code Red reference race | Nov 30, 3 PM ET → Dec 30, 7 PM ET |
+| Current EmpireDrop race | Nov 30, 3 PM ET → Dec 30, 7 PM ET |
 | Future EmpireDrop monthly template | 28th at 6 PM ET → next 28th at 6 PM ET |
 | Wager currency | USD |
 | Public saved-data polling | 90 seconds |
 | Shuffle provider baseline | 90 seconds |
-| Code Red upstream interval | 300 seconds, as advertised by the provider |
+| Current EmpireDrop upstream interval | 300 seconds, as advertised by the provider |
 | Countdown | Local one-second tick |
 | Placement arrows | 45 seconds |
 | EmpireDrop admin status | Saved-status reads every 15 seconds |
@@ -116,7 +169,7 @@ JSON writes use file locking, revision checks, fsync, and atomic replacement. A 
 
 Shuffle history shows up to four recent completed periods, including explicitly saved custom dates. Exact-period saved snapshots appear immediately while the historical provider check is pending. These are labeled Saved standings and provisional until Shuffle confirms the period. Unknown historical prizes stay unannounced; current-race prize settings are not substituted into older periods. Provider failures retain the saved rows, and page views never trigger provider requests. History reads and refreshes do not change the published calendar.
 
-The app archives confirmed EmpireDrop results at closing and before a period or source is replaced. The archive holds up to 24 distinct date and source combinations, plus the published snapshot stored separately. It records the last confirmed ranking, conversion details and saved prize terms. Use the full private recovery export to transfer those results between installations.
+Confirmed EmpireDrop snapshots are archived before a period/source replacement. History retains up to 24 distinct periods/sources with their USD/FX provenance and last confirmed rows. These are labeled last confirmed, not provider-certified final settlement. History survives restart and is included in private recovery exports.
 
 Shuffle dates are always manual. Saving a Tuesday-to-Tuesday range, passing its cutoff, restarting, or restoring a backup never advances it. Legacy recurrence flags are retired while keeping the saved start/end, overrides, snapshots, and archives. The migration preserves valid historical dates as well. Publishing a different period explicitly archives the old race before selecting the new one.
 
@@ -133,5 +186,5 @@ python -m unittest discover -s tests -p 'test_*.py' -v
 node --test tests/test_frontend.cjs tests/test_admin_uniform.cjs tests/test_admin_top15_frontend.cjs tests/test_admin_schedule_frontend.cjs tests/test_history_frontend.cjs
 ~~~
 
-The optional history browser suite uses tests/serve_ui_fixture.py --history and tests/test_empire_history_browser.cjs with Playwright/Chromium as development tools. They are not production dependencies. Synthetic fixtures never include real provider credentials or modify production state.
+The optional browser suite uses tests/serve_ui_fixture.py and tests/test_ui_browser.cjs with Playwright/Chromium as development tools. They are not production dependencies. Synthetic fixtures never include real provider credentials or modify production state.
 
