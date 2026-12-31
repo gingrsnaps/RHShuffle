@@ -1,0 +1,58 @@
+{% macro saved_race(entry, first=False) %}
+<details class="archived-race" data-history-key="{{ entry.id or '' }}"{% if first %} open{% endif %}>
+  <summary>
+    <span class="archive-name">{{ entry.provider_name or entry.race_slug or 'Saved race' }}</span>
+    <span class="archive-summary">{{ 'Completed' if entry.completed else 'Saved snapshot' }} · {{ entry.provider_end_et or 'Dates unavailable' }} · {{ entry.rows|length }} {{ 'player' if entry.rows|length == 1 else 'players' }}</span>
+  </summary>
+  <div class="archive-context">
+    <div>
+      <p class="empire-race-identity">Race ID <code data-archive-slug>{{ entry.race_slug or 'Unavailable' }}</code><span data-archive-number>{% if entry.provider_number %} · Edition {{ entry.provider_number }}{% endif %}</span></p>
+      <p data-archive-dates>{{ entry.provider_start_et or '' }} → {{ entry.provider_end_et or '' }}</p>
+      <p data-archive-checked>Last confirmed {{ fmt_et(entry.updated_at) }}</p>
+    </div>
+    <div class="archive-money">
+      <span class="eyebrow">Prize pool · USD</span>
+      <strong class="archive-prize-pool">{{ entry.prize_pool.formatted if entry.prize_pool else 'Not announced' }}</strong>
+      <a class="text-link" data-archive-link {% if entry.public_ready %}href="{{ url_for('public_history', provider='empiredrop', race=entry.id) }}"{% else %}hidden{% endif %} target="_blank" rel="noopener">Public results ↗</a>
+    </div>
+  </div>
+  <p class="small muted" data-archive-warning {% if not (entry.completed and entry.updated_at < entry.end_time) %}hidden{% endif %}>Saved before closing. The final standings are unconfirmed.</p>
+  <div class="table-scroll" tabindex="0" role="region" aria-label="Archived EmpireDrop standings and player IDs">
+    <table class="empire-admin-table"><thead><tr><th scope="col">Place</th><th scope="col">Player &amp; EmpireDrop ID</th><th scope="col" class="number">Wager total{% if entry.verified_usd %} (USD){% endif %}</th></tr></thead>
+      <tbody>{{ empire_rows(entry.rows or [], 'No confirmed standings in this archive.') }}</tbody>
+    </table>
+  </div>
+</details>
+{% endmacro %}
+<section id="empireHistory" class="panel form-panel empire-history" aria-labelledby="empireHistoryTitle">
+  <div class="section-title">
+    <div><p class="eyebrow">EMPIREDROP · ARCHIVE</p><h2 id="empireHistoryTitle">History &amp; IDs <span class="muted" id="empireHistoryCount">{% if empire_admin.history %}({{ empire_admin.history|length }}){% endif %}</span></h2></div>
+    <a class="button small" href="/history?provider=empiredrop" target="_blank" rel="noopener">Public history ↗</a>
+  </div>
+  <p class="section-description">Completed races appear here even while they’re still published. Only signed-in admins can see full player IDs.</p>
+  <div class="archive-tools js-only">
+    <div class="field">
+      <label for="empireHistorySearch">Search saved races</label>
+      <input type="search" id="empireHistorySearch" placeholder="Player, race or ID" autocomplete="off">
+      <p class="small muted" id="empireHistoryMatches" role="status"></p>
+    </div>
+    {% if superadmin %}
+    <form id="empireHistoryLookup" method="post" action="/admin/empiredrop/history" autocomplete="off">
+      <input type="hidden" name="csrf" value="{{ csrf() }}">
+      <label for="empireHistoryLink">Retrieve a completed race</label>
+      <div class="archive-fetch">
+        <input id="empireHistoryLink" name="race_link" required maxlength="512" placeholder="Official race link or race ID">
+        <button class="button" type="submit">Retrieve history</button>
+      </div>
+      <button class="text-link" type="button" id="empireHistoryPreset" data-link="{{ empire_current_preset.race_link }}">Use $2,000 race · Nov 30 – Dec 30, 2026</button>
+      <p class="muted small">Saves verified results to public history. Published dates and standings stay unchanged.</p>
+      <p id="empireHistoryFeedback" class="notice" role="status" hidden></p>
+    </form>
+    {% endif %}
+  </div>
+  <template id="empireArchiveTemplate">{{ saved_race({}) }}</template>
+  <div id="empireHistoryList">
+    {% for entry in empire_admin.history %}{{ saved_race(entry, loop.first) }}{% endfor %}
+  </div>
+  <p id="empireHistoryEmpty" class="muted small" {% if empire_admin.history %}hidden{% endif %}>No saved results yet. A confirmed ranking appears here at the race cutoff.</p>
+</section>

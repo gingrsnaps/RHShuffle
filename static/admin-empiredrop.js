@@ -131,6 +131,11 @@
     expired = true; validation = preview = null; published = {};
     id('empireAdminRows')?.replaceChildren(); id('empireHistoryList')?.replaceChildren();
     id('empirePreviewRows')?.replaceChildren();
+    historySignature = '';
+    id('empireHistoryLookup')?.querySelectorAll('input,button').forEach(node => { node.disabled = true; });
+    if (id('empireHistorySearch')) { id('empireHistorySearch').value = ''; id('empireHistorySearch').disabled = true; }
+    text('empireHistoryCount', ''); text('empireHistoryMatches', 'Sign in to view history.');
+    show('empireHistoryFeedback', false);
     id('empirePublished')?.removeAttribute('data-state');
     if (id('empirePlayerSearch')) { id('empirePlayerSearch').value = ''; id('empirePlayerSearch').disabled = true; }
     text('empirePlayerSearchStatus', 'Sign in to view players.'); show('empirePlayerSearchEmpty', false);
@@ -237,44 +242,124 @@
     tableSignatures.set(container, next);
     if (container.id === 'empireAdminRows') filterPublishedPlayers();
   }
+  function filterHistory() {
+    const query = (id('empireHistorySearch')?.value || '').trim().toLowerCase();
+    let visible = 0, matches = 0;
+    for (const card of id('empireHistoryList').children) {
+      const wholeRace = !query || ['.archive-name', '[data-archive-slug]'].some(selector =>
+        card.querySelector(selector).textContent.toLowerCase().includes(query));
+      let found = 0;
+      for (const row of card.querySelectorAll('tbody tr')) {
+        const name = row.querySelector('.empire-player-name')?.textContent || '';
+        const user = row.querySelector('[data-empire-provider-id]')?.textContent || '';
+        row.hidden = !wholeRace && !name.toLowerCase().includes(query) && !user.toLowerCase().includes(query);
+        if (!row.hidden && name) found++;
+      }
+      card.hidden = !wholeRace && !found;
+      if (!card.hidden) { visible++; matches += found; }
+      if (query) {
+        if (!card.hasAttribute('data-prior-open')) card.dataset.priorOpen = String(card.open);
+        if (!card.hidden) card.open = true;
+      } else if (card.hasAttribute('data-prior-open')) {
+        card.open = card.dataset.priorOpen === 'true';
+        delete card.dataset.priorOpen;
+      }
+    }
+    text('empireHistoryMatches', !query ? '' : !visible ? 'No matches in saved races.' :
+      visible + (visible === 1 ? ' race' : ' races') + ' · ' + matches + (matches === 1 ? ' player' : ' players'));
+  }
+  id('empireHistorySearch')?.addEventListener('input', filterHistory);
+
   function renderHistory(history) {
     const entries = Array.isArray(history) ? history : [];
     const next = JSON.stringify(entries);
     if (next === historySignature) return;
-    historySignature = next;
-    text('empireHistoryCount', entries.length ? `(${entries.length})` : '');
-    const body = document.createDocumentFragment();
-    for (const entry of entries) {
-      const details = document.createElement('details'); details.className = 'archived-race';
-      const summary = document.createElement('summary');
-      summary.textContent = entry.provider_name || entry.name || entry.summary || entry.race_slug || 'Completed EmpireDrop race';
-      const period = entry.schedule || entry;
-      const dates = document.createElement('p'); dates.className = 'small muted';
-      dates.textContent = (period.start_et || period.end_et) ? windowText(period) :
-        [entry.provider_start_et, entry.provider_end_et].filter(Boolean).join(' → ');
-      const checked = document.createElement('p'); checked.className = 'small muted';
-      checked.textContent = 'Last successful response: ' + fmt(entry.updated_at || entry.last_success);
-      const announcement = document.createElement('p'); announcement.className = 'small archive-prize-pool';
-      announcement.textContent = 'Announced prize pool: ' + poolLabel(entry.prize_pool);
-      announcement.hidden = !entry.prize_pool;
-      const wrap = document.createElement('div'); wrap.className = 'table-scroll'; wrap.tabIndex = 0;
-      const table = document.createElement('table'); table.className = 'empire-admin-table';
-      const head = document.createElement('thead'), tr = document.createElement('tr');
+    const list = id('empireHistoryList');
+    const cards = new Map([...list.children].map(card => [card.dataset.historyKey, card]));
+    text('empireHistoryCount', entries.length ? '(' + entries.length + ')' : '');
+    show('empireHistoryEmpty', !entries.length);
+    entries.forEach((entry, index) => {
+      const key = entry.id || 'legacy-' + index;
+      let card = cards.get(key);
+      if (!card) {
+        card = id('empireArchiveTemplate').content.firstElementChild.cloneNode(true);
+        card.dataset.historyKey = key;
+        card.open = index === 0;
+      }
+      cards.delete(key);
       const rows = Array.isArray(entry.rows) ? entry.rows : [];
+      const period = entry.schedule || entry;
+      const dates = period.start_et ? windowText(period) :
+        [entry.provider_start_et, entry.provider_end_et].filter(Boolean).join(' → ');
+      const write = (selector, value) => {
+        const node = card.querySelector(selector);
+        if (node.textContent !== value) node.textContent = value;
+      };
+      write('.archive-name', entry.provider_name || entry.race_slug || 'Saved race');
+      write('.archive-summary', [entry.completed ? 'Completed' : 'Saved snapshot',
+        entry.provider_end_et || period.end_et || 'Dates unavailable', rows.length + (rows.length === 1 ? ' player' : ' players')].join(' · '));
+      write('[data-archive-slug]', entry.race_slug || 'Unavailable');
+      write('[data-archive-number]', entry.provider_number ? ' · Edition ' + entry.provider_number : '');
+      write('[data-archive-dates]', dates || 'Dates unavailable');
+      write('[data-archive-checked]', 'Last confirmed ' + fmt(entry.updated_at || entry.last_success));
+      write('.archive-prize-pool', poolLabel(entry.prize_pool));
+      card.querySelector('[data-archive-warning]').hidden = !(entry.completed && entry.updated_at < entry.end_time);
+      const link = card.querySelector('[data-archive-link]');
+      link.hidden = !entry.public_ready;
+      if (entry.public_ready) link.href = '/history?provider=empiredrop&race=' + encodeURIComponent(key);
+      else link.removeAttribute('href');
       const verifiedUSD = entry.currency === 'USD' && entry.status === 'last_confirmed' &&
         ['automatic_discovery', 'selected_race'].includes(entry.source_mode) &&
         rows.every(row => typeof row.wager === 'string' && row.wager.startsWith('$'));
-      for (const label of ['Place', 'Player', verifiedUSD ? 'Wager total (USD)' : 'Wager total']) {
-        const th = document.createElement('th'); th.textContent = label; tr.append(th);
-      }
-      tr.lastElementChild.className = 'number'; head.append(tr);
-      const tbody = document.createElement('tbody');
-      tbody.append(tableRows(rows, 'No confirmed standings in this archive.'));
-      table.append(head, tbody); wrap.append(table); details.append(summary, dates, announcement, checked, wrap); body.append(details);
-    }
-    if (!entries.length) { const p = document.createElement('p'); p.className = 'small muted'; p.textContent = 'No completed periods have been archived yet.'; body.append(p); }
-    id('empireHistoryList')?.replaceChildren(body);
+      write('thead th:last-child', verifiedUSD ? 'Wager total (USD)' : 'Wager total');
+      renderTableRows(card.querySelector('tbody'), rows, 'No confirmed standings in this archive.');
+      if (list.children[index] !== card) list.insertBefore(card, list.children[index] || null);
+    });
+    for (const stale of cards.values()) stale.remove();
+    historySignature = next;
+    filterHistory();
   }
+
+  const lookup = id('empireHistoryLookup');
+  id('empireHistoryPreset')?.addEventListener('click', event => {
+    id('empireHistoryLink').value = event.currentTarget.dataset.link;
+    id('empireHistoryLink').focus();
+  });
+  lookup?.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (busy || expired) return;
+    const raceLink = id('empireHistoryLink').value.trim();
+    const status = id('empireHistoryFeedback');
+    const restore = freeze();
+    generation++;
+    const controls = [...lookup.querySelectorAll('input,button')];
+    controls.forEach(node => { node.disabled = true; });
+    status.hidden = false; status.className = 'notice';
+    status.textContent = 'Checking the saved race with EmpireDrop…';
+    try {
+      const result = await post('/admin/empiredrop/history', {race_link: raceLink}, 60000);
+      if (expired) return;
+      id('empireHistorySearch').value = '';
+      renderHistory(result.history);
+      filterHistory();
+      const card = [...id('empireHistoryList').children].find(node => node.dataset.historyKey === result.race);
+      if (card) {
+        for (const node of id('empireHistoryList').children) node.open = node === card;
+        card.querySelector('summary').focus({preventScroll:true});
+      }
+      status.textContent = 'History saved with ' + result.count + (result.count === 1 ? ' player ID.' : ' player IDs.') +
+        ' The published race is unchanged.';
+      status.className = 'notice success';
+    } catch (error) {
+      if (!expired) {
+        status.textContent = error.name === 'AbortError' ? 'Check saved history before retrying. The request timed out.' : failure(error);
+        status.className = 'notice warning';
+      }
+    } finally {
+      controls.forEach(node => { node.disabled = expired; });
+      restore();
+    }
+  });
   function render(data) {
     if (expired || !data) return;
     published = data;
@@ -282,6 +367,7 @@
     text('empireSavedWindow', windowText(schedule));
     text('empireSavedMode', schedule.mode === 'monthly' ? 'Recurring monthly · 28th at 6 PM Eastern' : 'Selected race · custom period');
     text('empirePublishedName', provider.provider_name || 'RedHunllef Wager Race');
+    text('empirePublishedSlug', provider.race_slug || data.configuration?.race_slug || 'Pending confirmation');
     text('empirePublishedPool', poolLabel(data.prize_pool));
     text('empirePublishedPlayers', Array.isArray(data.rows) ? data.rows.length : 0);
     text('empireAdminStatus', data.label || 'Awaiting a confirmed update');

@@ -17,7 +17,7 @@ import tempfile
 import threading
 import time
 
-from werkzeug.security import check_password_hash, generate_password_hash
+from werkzeug.security import generate_password_hash
 from race_support import read_json, clean_snapshots, race_key, canonical_site, decimal_amount
 from store_schema import upgrade_store
 from race import empty
@@ -186,14 +186,10 @@ class Store:
                 updated = self.upgraded_document(existing)
                 if not existing['admin'].get('users'):
                     raise StoreError('Saved account store contains no accounts. It was not replaced.')
-                # Honor explicit RESET_BOOTSTRAP_PASSWORD / reset_bootstrap_password_on_start
-                # and automatically heal a broken v2 placeholder password if present.
-                repaired_login = self._maybe_repair_bootstrap_login(updated)
-                if updated != existing or repaired_login:
+                if updated != existing:
                     # Persist a complete pre-migration recovery before touching
                     # accounts, schedules, or any provider cache.
-                    reason = 'bootstrap-password-repair' if repaired_login else 'recommended-defaults-migration'
-                    self.backup_in(updated, reason, existing)
+                    self.backup_in(updated, 'recommended-defaults-migration', existing)
                     # History-only preservation does not invalidate an admin
                     # draft or an in-flight provider request for unchanged dates.
                     if updated['admin'] != existing['admin']:
@@ -329,22 +325,6 @@ class Store:
                 if not isinstance(archive, dict):
                     raise StoreError('An existing legacy archive has an invalid format. Original state untouched.')
                 archive.setdefault(field, updated.pop(field))
-        # If upgrading an existing state that has no saved EmpireDrop rewards yet,
-        # adopt bundled private/settings.json empiredrop_prizes ONLY when the race
-        # slug and dates match exactly (never overwrites explicit admin choices).
-        default_ed_prizes = getattr(self.config, 'empiredrop_default_prizes', None)
-        if default_ed_prizes and 'empiredrop_prizes' not in admin:
-            try:
-                checked_prizes = validate_prize_settings(default_ed_prizes)
-                period = empire_schedule(admin)
-                slug = (admin.get('empiredrop_api') or {}).get('race_slug', '')
-                if (checked_prizes
-                        and checked_prizes.get('race_slug') == slug
-                        and checked_prizes.get('start_time') == period['start_time']
-                        and checked_prizes.get('end_time') == period['end_time']):
-                    admin['empiredrop_prizes'] = checked_prizes
-            except ValueError:
-                pass
         updated['admin'] = admin
         return updated
 
@@ -504,7 +484,7 @@ class Store:
         # Older caches omitted these fields. Enrich only the archived copy with
         # metadata we can prove, so a later recovery does not guess from a new race.
         record['snapshot'].setdefault('race_slug', slug)
-        for key in ('provider_name', 'source_mode', 'currency', 'source_currency',
+        for key in ('provider_name', 'provider_number', 'source_mode', 'currency', 'source_currency',
                     'fx_note', 'fx_rate', 'fx_date', 'provider_start_et', 'provider_end_et'):
             if key in snapshot:
                 record[key] = copy.deepcopy(snapshot[key])
@@ -574,95 +554,79 @@ class Store:
             else:
                 self.merge_empire_archive(conn, record)
 
-    def _maybe_repair_bootstrap_login(self, document):
-        """Repair or explicitly reset the Superadmin password without losing any data."""
-        if not self.config.bootstrap_password:
-            return False
-        admin = document.get('admin', {})
-        users = admin.get('users', {})
-        if not isinstance(users, dict):
-            return False
-        target = next((k for k in users if k.casefold() == self.config.superadmin.casefold()), None)
-        should_reset = getattr(self.config, 'reset_bootstrap_password', False)
-        broken_v2 = (
-            getattr(self.config, 'repair_bootstrap_login', False)
-            and target is not None
-            and self.config.bootstrap_password != 'local-dev-bootstrap-only'
-            and check_password_hash(users[target].get('pw_hash', ''), 'local-dev-bootstrap-only')
-        )
-        missing_super = getattr(self.config, 'repair_bootstrap_login', False) and target is None and not users
-        if not (should_reset or broken_v2 or missing_super):
-            return False
-        key = target or self.config.superadmin
-        record = users.get(key) or dict(auth_version=0, created_at=int(time.time()))
-        record.update(
-            pw_hash=generate_password_hash(self.config.bootstrap_password),
-            auth_version=int(record.get('auth_version', 1)) + 1,
-        )
-        users[key] = record
-        admin['superadmin'] = key
-        LOG.info('ACCOUNTS Superadmin credentials synchronized for %s.', key)
-        return True
-
-    def reset_superadmin_password(self, new_password, username=None):
-        """CLI-safe atomic Superadmin password reset with automatic recovery backup."""
-        if not isinstance(new_password, str) or not 8 <= len(new_password) <= 256:
-            raise ValueError('Password must be 8–256 characters.')
+    def save_empire_history(self, snapshot, expected_revision):
+        """Commit one checked, finished race without changing the live board or editor."""
         with self.connection(transaction=True) as conn:
-            self.backup_in(conn, 'before-cli-password-reset', copy.deepcopy(conn))
-            users = conn['admin'].setdefault('users', {})
-            desired = username or conn['admin'].get('superadmin') or self.config.superadmin
-            key = next((k for k in users if k.casefold() == desired.casefold()), desired)
-            record = users.get(key) or dict(auth_version=0, created_at=int(time.time()))
-            record.update(
-                pw_hash=generate_password_hash(new_password),
-                auth_version=int(record.get('auth_version', 1)) + 1,
-            )
-            users[key] = record
-            conn['admin']['superadmin'] = key
-            conn['revision'] += 1
-            return key
+            if conn['revision'] != expected_revision:
+                raise Conflict('Settings changed during the history check. Try again.')
+            record = self.empire_archive_record(snapshot, reason='history-lookup')
+            if (not record or not record.get('end_time') or record['end_time'] > int(time.time())
+                    or record['updated_at'] < record['end_time'] or not record['race_slug']
+                    or record.get('currency') != 'USD' or not snapshot['rows']
+                    or any(not row.get('provider_id') or not row['wager'].startswith('$')
+                           for row in snapshot['rows'])):
+                raise ValueError('No verified, completed EmpireDrop ranking was returned.')
+            identity = (record['scope'], record['race_slug'])
+            existing = next((item for item in conn.get('empiredrop_history', [])
+                             if (item['scope'], item['race_slug']) == identity), None)
+            live = conn['live'].get('empiredrop')
+            previous = existing
+            if live and self.empire_identity(live, conn['admin'], self.config.empiredrop) == identity:
+                candidate = self.empire_archive_record(live, conn['admin'])
+                if candidate and (not previous or candidate['updated_at'] > previous['updated_at']):
+                    previous = candidate
+            if previous:
+                if previous['updated_at'] > record['updated_at']:
+                    raise Conflict('Newer results have already been saved. Refresh history.')
+                before = previous['snapshot']
+                if len(snapshot['rows']) < len(before['rows']):
+                    raise ValueError('The provider returned fewer players. The saved results were kept.')
+                # Rebuild from complete provider rows. Never match IDs by rank or masked name.
+                if 'prize_announcement' in before:
+                    record['snapshot']['prize_announcement'] = copy.deepcopy(before['prize_announcement'])
+                    record['prize_pool'] = copy.deepcopy(previous['prize_pool'])
+                if existing and existing['updated_at'] == record['updated_at']:
+                    if existing['snapshot']['rows'] == snapshot['rows']:
+                        return
+                    raise Conflict('A result was already recorded at this time. Try again after the provider cache expires.')
+            self.backup_in(conn, 'before-empiredrop-history-lookup', {'admin': conn['admin'],
+                'live': conn['live'], 'empiredrop_history': conn.get('empiredrop_history', [])})
+            self.merge_empire_archive(conn, record)
 
-    def public_empire_history(self):
-        """Strictly sanitized public archive of completed EmpireDrop races (no provider_id)."""
-        records = self.empire_history(raw=False)
-        public = []
-        for rec in records:
-            rows = []
-            for r in rec.get('rows', [])[:25]:
-                name = str(r.get('username') or '')
-                masked = (name[:2] + '******') if len(name) >= 2 else (name[:1] + '******')
-                rows.append(dict(
-                    rank=r.get('rank'),
-                    source_rank=r.get('source_rank', r.get('rank')),
-                    username=masked,
-                    wager=r.get('wager', '—'),
-                ))
-            public.append(dict(
-                scope=rec.get('scope', ''),
-                race_slug=rec.get('race_slug', ''),
-                provider_name=rec.get('provider_name') or rec.get('race_slug') or 'EmpireDrop Race',
-                start_et=rec.get('provider_start_et') or fmt_et(rec.get('start_time', 0)),
-                end_et=rec.get('provider_end_et') or fmt_et(rec.get('end_time', 0)),
-                updated_et=fmt_et(rec.get('updated_at', 0)) if rec.get('updated_at') else 'Archived',
-                prize_pool=rec.get('prize_pool') or {},
-                rows=rows,
-                count=len(rows),
-            ))
-        return public
+    def empire_history(self, raw=False, *, completed_at=None):
+        """Private summaries. Include the just-finished live race even before replacement.
 
-    def empire_history(self, raw=False):
-        """Private history projection; public standings never include this data."""
+        Reading the combined view never writes to disk. The live record already
+        survives restart and export, and is archived atomically on replacement.
+        """
         with self.connection() as conn:
             records = copy.deepcopy(conn.get('empiredrop_history', []))
-        if raw:
-            return records
+            if raw:
+                return records
+            if completed_at is not None:
+                live = self.empire_archive_record(conn['live'].get('empiredrop'), conn['admin'],
+                                                  reason='finished-published')
+                if live and live.get('end_time') and live['end_time'] <= completed_at:
+                    live['archived_at'] = live['end_time']
+                    # Do not evict a saved race simply because the live period ended.
+                    by_key = {(r['scope'], r['race_slug']): r for r in records}
+                    key = (live['scope'], live['race_slug'])
+                    prior = by_key.get(key)
+                    if not prior or (live['updated_at'] > prior['updated_at']
+                                     and (live['snapshot']['rows'] or not prior['snapshot']['rows'])):
+                        by_key[key] = live
+                    records = list(by_key.values())
+                records.sort(key=lambda item: (item.get('end_time', 0), item['updated_at'],
+                                               item['race_slug'], item['scope']))
         result = []
-        fields = ('scope', 'race_slug', 'provider_name', 'start_time', 'end_time',
+        fields = ('scope', 'race_slug', 'provider_name', 'provider_number', 'start_time', 'end_time',
                   'provider_start_et', 'provider_end_et', 'currency', 'source_currency',
                   'source_mode', 'fx_note', 'fx_rate', 'fx_date', 'updated_at', 'archived_at', 'prize_pool')
         for record in reversed(records):
             summary = {key: record[key] for key in fields if key in record}
+            if completed_at is not None:
+                summary['completed'] = bool(record.get('end_time') and record['end_time'] <= completed_at)
+                summary['id'] = record['race_slug'] + '.' + record['scope']
             summary.update(status='last_confirmed', last_success=record['updated_at'],
                 rows=[{**{key: row[key] for key in ('rank', 'source_rank', 'username', 'wager') if key in row},
                        'provider_id': row.get('provider_id', '')}
@@ -762,6 +726,11 @@ class Store:
                     self.empire_identity(value, conn['admin'], self.config.empiredrop)
                     or (old and old.get('updated_at', 0) and not value.get('updated_at'))):
                 self.archive_empire_in(conn, old, before, reason='provider-window-replaced')
+            # Materialize completed standings on the normal worker write. Public
+            # readers can already see them from the exact cutoff between polls.
+            if (type(value.get('end_time')) is int and value['end_time'] <= int(time.time())
+                    and value.get('updated_at') and value.get('rows')):
+                self.archive_empire_in(conn, value, conn['admin'], reason='finished-published')
         conn['live'][service] = copy.deepcopy(value)
 
     def publish(self, service, value, expected_revision=None):
@@ -779,6 +748,11 @@ class Store:
                 saved_admin['empiredrop_prizes'] = validate_prize_settings(saved_admin['empiredrop_prizes'])
             if empire_snapshot is not None:
                 self.validate_empire_commit(empire_snapshot, saved_admin)
+                old = conn['live'].get('empiredrop') or {}
+                if (not empire_snapshot['rows'] and old.get('rows')
+                        and self.empire_identity(old) == self.empire_identity(empire_snapshot)
+                        and empire_schedule(saved_admin)['end_time'] <= int(time.time())):
+                    raise ValueError('The closed race returned no players. The previous standings were kept.')
             if backup_reason:
                 self.backup_in(conn, backup_reason, {'admin': conn['admin'], 'live': conn['live'],
                     'empiredrop_history': conn.get('empiredrop_history', [])})

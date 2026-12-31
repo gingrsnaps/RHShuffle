@@ -38,6 +38,7 @@
       item.classList.toggle('active',active);
       const panel = id(item.getAttribute('aria-controls')); if (panel) panel.hidden = !active;
     }
+    if (id('historyNav')) id('historyNav').href = tab === empireTab ? '/history?provider=empiredrop' : '/history';
     setHero(); if (focus) tab.focus();
     if (updateURL) {
       const url = new URL(window.location.href);

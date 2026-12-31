@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block title %}EmpireDrop history · RedHunllef Wager Race{% endblock %}
+{% block attributes %}data-page="history"{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='history.css', v=asset_version) }}">{% endblock %}
+{% block content %}
+<main id="main" class="shell history-page">
+  <header class="history-heading">
+    <div><p class="eyebrow">EMPIREDROP · COMPLETED RACES</p><h1>Race history</h1>
+      <p class="lead">Review saved standings and placement rewards for completed Code Red races.</p></div>
+    <a class="button" href="/?provider=empiredrop#leaderboard">Current leaderboard</a>
+  </header>
+  {% include 'history_tabs.html' %}
+  <p class="notice warning" id="empireHistoryNetwork" role="status" hidden></p>
+  {% include 'history_empire_results.html' %}
+  <div class="leaderboard-foot"><span>Eastern Time · USD</span><span>Page updates every 90 seconds</span></div>
+</main>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='history-empiredrop.js', v=asset_version) }}" defer></script>{% endblock %}

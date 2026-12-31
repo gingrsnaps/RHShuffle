@@ -1,6 +1,6 @@
 # Applied improvements and next steps
 
-## Implemented in this release
+## Included in the full project
 
 | Area | Result |
 |---|---|
@@ -9,7 +9,7 @@
 | Mobile readability | Readable dates and amounts, wrapped tables, unclipped admin controls |
 | Admin navigation | Clear task names and direct links into dates, rewards, players and connection details |
 | Provider overview | Comparable pools, participants, published periods and response times |
-| Empire identities | Full private IDs, copy controls and local name/ID search |
+| EmpireDrop history | Completed standings, official race IDs, archive search, private player IDs, copy controls and recovery by race link |
 | Draft editing | Existing validation/publication safeguards retained and reviewed |
 | Clock efficiency | One tick, shared server-time alignment, cached element references and changed-value-only rendering |
 | Scroll behavior | Anchors account for actual wrapped header height |

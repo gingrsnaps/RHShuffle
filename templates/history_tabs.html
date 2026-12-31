@@ -1,0 +1,4 @@
+<nav class="history-tabs" aria-label="History by provider">
+  <a href="/history"{% if not on_empire %} aria-current="page"{% endif %}>Shuffle</a>
+  <a href="/history?provider=empiredrop"{% if on_empire %} aria-current="page"{% endif %}>EmpireDrop</a>
+</nav>
